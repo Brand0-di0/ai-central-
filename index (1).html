@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d13">
+<title>AI Central</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#090d13;--panel:#111923;--line:#293847;--txt:#edf3fa;--muted:#91a0b1;--accent:#8b7cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,Arial,sans-serif}
+button,input,textarea,select{font:inherit}
+button{background:#1a2836;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.primary{background:linear-gradient(100deg,#2d8e70,#5266a8);border:0}
+button.danger{border-color:#76464b;color:#ffb5b5}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,textarea,select{width:100%;background:#0b131c;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px}
+textarea{min-height:90px;resize:vertical}
+.hide{display:none!important}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0c121add;border-bottom:1px solid var(--line)}
+header .brand{font-weight:800;font-size:17px;flex:1}
+header .brand span{color:var(--accent)}
+.pill{font-size:12px;border:1px solid #385d57;background:#17352f;color:#9be7c9;border-radius:30px;padding:4px 10px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#side{position:fixed;top:0;bottom:0;left:0;width:240px;background:#0c121a;border-right:1px solid var(--line);padding:70px 12px 20px;transform:translateX(-100%);transition:transform .2s;z-index:20;overflow:auto}
+body.open #side{transform:none}
+#scrim{display:none;position:fixed;inset:0;background:#0008;z-index:15}
+body.open #scrim{display:block}
+.nav button{display:block;width:100%;text-align:left;background:transparent;border:0;color:#aab7c6;margin:2px 0}
+.nav button.active{background:#1b2636;color:var(--accent)}
+.navlabel{font-size:10px;color:#718195;text-transform:uppercase;letter-spacing:1px;margin:16px 8px 6px}
+main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
+.page{display:none}
+.page.active{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.card h3{margin:0 0 8px;font-size:16px}
+.field{display:grid;gap:6px;margin:10px 0;color:#b7c5d2;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.post{border-top:1px solid var(--line);padding:12px 0}
+.post:first-child{border-top:0}
+.post p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed #3b4a59;border-radius:12px}
+.warn{border:1px solid #6d5a38;background:#2a2419;color:#f4d99e;padding:10px 12px;border-radius:12px;margin:12px 0;font-size:13px}
+.avatar{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#77d9b4,#6b75bc);display:grid;place-items:center;font-size:22px;font-weight:800;color:#101923;flex-shrink:0}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20382f;border:1px solid #477965;color:#d9ffed;padding:10px 14px;border-radius:12px;display:none;z-index:30;max-width:92%;text-align:center}
+</style>
+</head>
+<body>
+
+<header>
+  <button id="menuBtn" aria-label="Menüyü aç">☰</button>
+  <div class="brand">AI <span>CENTRAL</span></div>
+  <span class="pill" id="authPill">Misafir</span>
+</header>
+<div id="scrim"></div>
+
+<aside id="side">
+  <nav class="nav">
+    <button data-page="home" class="active">⌂ Ana sayfa</button>
+    <button data-page="account">👤 Hesap</button>
+    <button data-page="profile">♙ Profilim</button>
+    <button data-page="community">◎ Topluluk</button>
+    <button data-page="customize">✦ Arayüz</button>
+    <div class="navlabel">Yakında</div>
+    <button data-soon="Mesajlar">✉ Mesajlar</button>
+    <button data-soon="Sunucular">▦ Sunucular</button>
+    <button data-soon="Design Studio">✧ Design Studio</button>
+    <button data-soon="Verilerim">⇩ Verilerim</button>
+  </nav>
+</aside>
+
+<main>
+  <div id="configWarn" class="warn hide"></div>
+
+  <section class="page active" id="page-home">
+    <div class="card">
+      <h3>AI Central'a hoş geldin</h3>
+      <p class="muted">Topluluk gönderilerini oku, hesap aç ve profilini düzenle.</p>
+      <div class="row">
+        <button class="primary" data-page="community">Topluluğa git</button>
+        <button data-page="account">Giriş / Kayıt</button>
+      </div>
+    </div>
+    <h3>Son gönderiler</h3>
+    <div class="card" id="homePosts"><div class="empty">Yükleniyor...</div></div>
+  </section>
+
+  <section class="page" id="page-account">
+    <div id="authForms">
+      <div class="card">
+        <h3>Giriş yap</h3>
+        <label class="field">E-posta<input id="loginEmail" type="email" autocomplete="email"></label>
+        <label class="field">Parola<input id="loginPass" type="password" autocomplete="current-password"></label>
+        <button class="primary" id="btnLogin">Giriş yap</button>
+      </div>
+      <div class="card">
+        <h3>Kayıt ol</h3>
+        <label class="field">Kullanıcı adı<input id="regUser" maxlength="24" autocomplete="username"></label>
+        <label class="field">E-posta<input id="regEmail" type="email" autocomplete="email"></label>
+        <label class="field">Parola (en az 8 karakter)<input id="regPass" type="password" minlength="8" autocomplete="new-password"></label>
+        <button class="primary" id="btnRegister">Hesap oluştur</button>
+        <p class="small muted">Kayıttan sonra e-postana gelen doğrulama bağlantısına tıkla, sonra giriş yap.</p>
+      </div>
+    </div>
+    <div class="card hide" id="accountCard">
+      <h3>Hesabın</h3>
+      <p class="small muted" id="accEmail"></p>
+      <button id="btnLogout">Çıkış yap</button>
+    </div>
+  </section>
+
+  <section class="page" id="page-profile">
+    <div class="card" id="profileGuest">
+      <p>Profilini düzenlemek için <b>Hesap</b> sayfasından giriş yap.</p>
+    </div>
+    <div class="card hide" id="profileForm">
+      <div class="row">
+        <div class="avatar" id="pAvatarView">K</div>
+        <div>
+          <div id="pTitle"><b>Kullanıcı</b></div>
+          <div class="muted small" id="pHandle">@kullanici</div>
+        </div>
+      </div>
+      <label class="field">Görünen ad<input id="pName" maxlength="32"></label>
+      <label class="field">Kullanıcı adı<input id="pUser" maxlength="24"></label>
+      <p class="small muted">Kullanıcı adı 3-24 karakter: harf, rakam, _ . -</p>
+      <button class="primary" id="btnSaveProfile">Kaydet</button>
+    </div>
+  </section>
+
+  <section class="page" id="page-community">
+    <div class="card">
+      <h3>Gönderi paylaş</h3>
+      <textarea id="postInput" maxlength="800" placeholder="Aklındaki fikri paylaş..." disabled></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="btnPost" disabled>Paylaş</button>
+        <span class="small muted" id="postHint"></span>
+      </div>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:18px">
+      <h3 style="margin:0">Gönderiler</h3>
+      <span class="small muted" id="postCount">0 gönderi</span>
+    </div>
+    <div class="card" id="postList"><div class="empty">Yükleniyor...</div></div>
+    <button id="btnReload">Yenile</button>
+  </section>
+
+  <section class="page" id="page-customize">
+    <div class="card">
+      <h3>Tema</h3>
+      <div class="row">
+        <button data-theme="forest">🌲 Midnight Forest</button>
+        <button data-theme="violet">🌌 Cosmic Violet</button>
+        <button data-theme="ember">🔥 Ember Night</button>
+      </div>
+      <label class="field">Vurgu rengi<input type="color" id="accentInput" value="#8b7cff" style="height:44px"></label>
+      <button class="primary" id="btnAccent">Vurgu rengini uygula</button>
+      <p class="small muted">Bu tercih yalnızca bu cihazda saklanır.</p>
+    </div>
+  </section>
+
+  <section class="page" id="page-soon">
+    <div class="card">
+      <h3 id="soonTitle"></h3>
+      <p class="muted">Bu özellik henüz hazır değil. Backend aşamasında eklenecek.</p>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* AYAR: Supabase "Publishable key" değerini aşağıya yapıştır.
+   service_role / secret key ASLA bu dosyaya konmaz. */
+const SUPABASE_URL = 'https://tzbopbxjobrrlvdhaphf.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_WHPu2ZfCPXfTQrZy0g_1yw_W4_CiK55';
+
+const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,24}$/;
+const THEME_KEY = 'aicentral_theme_v1';
+const THEMES = {
+  forest: {bg: '#090d13', accent: '#8b7cff'},
+  violet: {bg: '#0d0b17', accent: '#b6a1ff'},
+  ember:  {bg: '#130e0e', accent: '#f0a17e'}
+};
+const TITLES = {home: 'Ana sayfa', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz'};
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+let sb = null;       // Supabase istemcisi
+let session = null;  // giriş yapmış kullanıcının oturumu
+let profile = null;  // profiles tablosundaki kullanıcı satırı
+let currentPage = 'home';
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.style.display = 'none'; }, 2800);
+}
+
+function showWarn(msg) {
+  const w = $('configWarn');
+  w.textContent = msg;
+  w.classList.remove('hide');
+}
+
+/* ---------- Başlatma ---------- */
+function init() {
+  applyTheme();
+  if (!window.supabase) {
+    showWarn('Supabase kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.');
+  } else if (!SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY.startsWith('BURAYA')) {
+    showWarn('Supabase anahtarı henüz girilmedi. Dosyada SUPABASE_PUBLISHABLE_KEY satırını doldur.');
+  } else {
+    try {
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}
+      });
+      sb.auth.onAuthStateChange(onAuthChange);
+    } catch (e) {
+      showWarn('Supabase bağlantısı kurulamadı: ' + e.message);
+    }
+  }
+  bind();
+  renderAuth();
+  loadHomePosts();
+}
+
+function bind() {
+  document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
+  document.querySelectorAll('[data-soon]').forEach(b => b.addEventListener('click', () => showSoon(b.dataset.soon)));
+  document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => saveTheme(b.dataset.theme, null)));
+  $('menuBtn').addEventListener('click', () => setSide(!document.body.classList.contains('open')));
+  $('scrim').addEventListener('click', () => setSide(false));
+  $('btnLogin').addEventListener('click', login);
+  $('btnRegister').addEventListener('click', register);
+  $('btnLogout').addEventListener('click', logout);
+  $('btnSaveProfile').addEventListener('click', saveProfile);
+  $('btnPost').addEventListener('click', addPost);
+  $('btnReload').addEventListener('click', loadPosts);
+  $('btnAccent').addEventListener('click', () => saveTheme(null, $('accentInput').value));
+}
+
+/* ---------- Oturum ---------- */
+function onAuthChange(event, s) {
+  session = s;
+  // Auth callback'i içinde beklemek sorun çıkarabileceği için işi ertele.
+  setTimeout(async () => {
+    if (s) await ensureProfile(s.user);
+    else profile = null;
+    renderAuth();
+    if (currentPage === 'profile' && !$('pUser').value) renderProfile();
+    if (currentPage === 'community') loadPosts();
+    loadHomePosts();
+  }, 0);
+}
+
+// Giriş yapan kullanıcının profiles satırı yoksa oluşturur (RLS: sadece kendi id'si).
+async function ensureProfile(user) {
+  const cols = 'id,username,display_name';
+  const {data, error} = await sb.from('profiles').select(cols).eq('id', user.id).maybeSingle();
+  if (error) { toast('Profil okunamadı: ' + error.message); return; }
+  if (data) { profile = data; return; }
+
+  const base = (user.user_metadata && user.user_metadata.username) || ('kullanici' + user.id.slice(0, 6));
+  const tries = [base, base + '-' + Math.floor(1000 + Math.random() * 9000)];
+  for (const uname of tries) {
+    const r = await sb.from('profiles').insert({id: user.id, username: uname, display_name: uname}).select(cols).single();
+    if (!r.error) { profile = r.data; return; }
+    if (r.error.code !== '23505') { toast('Profil oluşturulamadı: ' + r.error.message); return; }
+  }
+  toast('Profil oluşturulamadı, tekrar dene.');
+}
+
+function renderAuth() {
+  const on = !!session;
+  $('authPill').textContent = on ? ((profile && (profile.display_name || profile.username)) || 'Hesap') : 'Misafir';
+  $('authForms').classList.toggle('hide', on);
+  $('accountCard').classList.toggle('hide', !on);
+  $('accEmail').textContent = on ? 'Giriş yapılan e-posta: ' + session.user.email : '';
+  $('profileGuest').classList.toggle('hide', on);
+  $('profileForm').classList.toggle('hide', !on);
+  $('postInput').disabled = !on;
+  $('btnPost').disabled = !on;
+  $('postHint').textContent = on ? '' : 'Gönderi paylaşmak için giriş yap.';
+}
+
+async function login() {
+  if (!sb) return toast('Bağlantı ayarlı değil.');
+  const {error} = await sb.auth.signInWithPassword({email: $('loginEmail').value.trim(), password: $('loginPass').value});
+  if (error) return toast(/confirm/i.test(error.message) ? 'Önce e-postanı doğrula.' : 'Giriş yapılamadı: ' + error.message);
+  toast('Giriş yapıldı.');
+}
+
+async function register() {
+  if (!sb) return toast('Bağlantı ayarlı değil.');
+  const email = $('regEmail').value.trim();
+  const pass = $('regPass').value;
+  const un = $('regUser').value.trim();
+  if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
+  if (pass.length < 8) return toast('Parola en az 8 karakter olmalı.');
+  const {data, error} = await sb.auth.signUp({
+    email: email,
+    password: pass,
+    options: {emailRedirectTo: location.origin + location.pathname, data: {username: un}}
+  });
+  if (error) return toast(error.message);
+  toast(data.session ? 'Hesap oluşturuldu.' : 'Doğrulama maili gönderildi. Bağlantıya tıkla, sonra giriş yap.');
+}
+
+async function logout() {
+  if (!sb) return;
+  await sb.auth.signOut();
+  toast('Çıkış yapıldı.');
+}
+
+/* ---------- Profil ---------- */
+function renderProfile() {
+  if (!profile) return;
+  const name = profile.display_name || profile.username || 'Kullanıcı';
+  $('pAvatarView').textContent = name.charAt(0).toUpperCase();
+  $('pTitle').textContent = name;
+  $('pHandle').textContent = '@' + (profile.username || '');
+  $('pName').value = profile.display_name || '';
+  $('pUser').value = profile.username || '';
+}
+
+async function saveProfile() {
+  if (!session) return toast('Önce giriş yap.');
+  const un = $('pUser').value.trim().replace(/^@/, '');
+  const dn = $('pName').value.trim().slice(0, 32) || un;
+  if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
+  const {error} = await sb.from('profiles').update({display_name: dn, username: un}).eq('id', session.user.id);
+  if (error) return toast(error.code === '23505' ? 'Bu kullanıcı adı alınmış.' : 'Kaydedilemedi: ' + error.message);
+  profile = Object.assign({}, profile, {display_name: dn, username: un});
+  renderAuth();
+  renderProfile();
+  toast('Profil kaydedildi.');
+}
+
+/* ---------- Topluluk gönderileri ---------- */
+async function fetchPosts(limit) {
+  if (!sb) return {list: [], names: {}, err: 'Bağlantı ayarlı değil.'};
+  const {data, error} = await sb.from('posts')
+    .select('id,user_id,content,created_at')
+    .order('created_at', {ascending: false})
+    .limit(limit);
+  if (error) return {list: [], names: {}, err: error.message};
+  const ids = [...new Set(data.map(p => p.user_id))];
+  const names = {};
+  if (ids.length) {
+    const r = await sb.from('profiles').select('id,username,display_name').in('id', ids);
+    (r.data || []).forEach(p => { names[p.id] = p; });
+  }
+  return {list: data, names: names, err: null};
+}
+
+function postHtml(p, names, withDelete) {
+  const n = names[p.user_id];
+  const who = n ? (n.display_name || ('@' + n.username)) : 'Kullanıcı';
+  const mine = session && session.user.id === p.user_id;
+  const del = (withDelete && mine) ? '<button class="danger" data-del="' + esc(p.id) + '">Sil</button>' : '';
+  return '<article class="post"><b>' + esc(who) + '</b>' +
+    '<div class="small muted">' + esc(new Date(p.created_at).toLocaleString('tr-TR')) + '</div>' +
+    '<p>' + esc(p.content) + '</p>' + del + '</article>';
+}
+
+async function loadPosts() {
+  const {list, names, err} = await fetchPosts(50);
+  if (err) { $('postList').innerHTML = '<div class="empty">Gönderiler yüklenemedi: ' + esc(err) + '</div>'; return; }
+  $('postCount').textContent = list.length + ' gönderi';
+  $('postList').innerHTML = list.length
+    ? list.map(p => postHtml(p, names, true)).join('')
+    : '<div class="empty">Henüz gönderi yok.</div>';
+  $('postList').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => deletePost(b.dataset.del)));
+}
+
+async function loadHomePosts() {
+  const {list, names, err} = await fetchPosts(3);
+  $('homePosts').innerHTML = err
+    ? '<div class="empty">' + esc(err) + '</div>'
+    : (list.length ? list.map(p => postHtml(p, names, false)).join('') : '<div class="empty">Henüz gönderi yok.</div>');
+}
+
+async function addPost() {
+  if (!session) return toast('Gönderi için giriş yap.');
+  const text = $('postInput').value.trim().slice(0, 800);
+  if (!text) return toast('Önce bir şey yaz.');
+  const {error} = await sb.from('posts').insert({user_id: session.user.id, content: text});
+  if (error) return toast('Paylaşılamadı: ' + error.message);
+  $('postInput').value = '';
+  toast('Gönderi paylaşıldı.');
+  loadPosts();
+  loadHomePosts();
+}
+
+async function deletePost(id) {
+  if (!confirm('Bu gönderi silinsin mi?')) return;
+  // RLS yetkisiz silmede hata vermez, 0 satır döndürür; bu yüzden dönen satırı kontrol ediyoruz.
+  const {data, error} = await sb.from('posts').delete().eq('id', id).select('id');
+  if (error) return toast('Silinemedi: ' + error.message);
+  if (!data || !data.length) return toast('Silinemedi: bu gönderi sana ait değil.');
+  toast('Gönderi silindi.');
+  loadPosts();
+  loadHomePosts();
+}
+
+/* ---------- Tema (yalnızca bu cihazda) ---------- */
+function readTheme() {
+  try { return JSON.parse(localStorage.getItem(THEME_KEY) || '{}'); } catch (e) { return {}; }
+}
+
+function applyTheme() {
+  const t = readTheme();
+  const base = THEMES[t.theme] || THEMES.forest;
+  document.documentElement.style.setProperty('--bg', base.bg);
+  document.documentElement.style.setProperty('--accent', t.accent || base.accent);
+  $('accentInput').value = t.accent || base.accent;
+}
+
+function saveTheme(theme, accent) {
+  const cur = readTheme();
+  const next = theme ? {theme: theme, accent: null} : {theme: cur.theme || 'forest', accent: accent};
+  try { localStorage.setItem(THEME_KEY, JSON.stringify(next)); } catch (e) { /* depolama kapalıysa sadece bu oturumda uygulanır */ }
+  applyTheme();
+  toast(theme ? 'Tema uygulandı.' : 'Vurgu rengi uygulandı.');
+}
+
+/* ---------- Gezinme ---------- */
+function setSide(open) {
+  document.body.classList.toggle('open', open);
+}
+
+function go(id) {
+  if (!TITLES[id]) return;
+  currentPage = id;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + id));
+  document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === id));
+  setSide(false);
+  window.scrollTo(0, 0);
+  if (id === 'community') loadPosts();
+  if (id === 'home') loadHomePosts();
+  if (id === 'profile') renderProfile();
+}
+
+function showSoon(name) {
+  currentPage = 'soon';
+  $('soonTitle').textContent = name;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-soon'));
+  document.querySelectorAll('[data-page]').forEach(b => b.classList.remove('active'));
+  setSide(false);
+  window.scrollTo(0, 0);
+}
+
+init();
+</script>
+</body>
+</html>
