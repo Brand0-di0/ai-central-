@@ -60,6 +60,9 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
+  if (!["grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
+    return json({ error: "unsupported_action" }, 400);
+  }
   const userId = body.user_id;
   if (typeof userId !== "string" || !uuidPattern.test(userId)) {
     return json({ error: "invalid_user_id" }, 400);
@@ -91,6 +94,15 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "grant_pro") {
+    const { data: access, error: accessError } = await admin
+      .from("beta_access")
+      .select("expires_at, revoked_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (accessError) return json({ error: "beta_access_check_failed" }, 500);
+    if (!access || access.revoked_at || (access.expires_at && Date.parse(access.expires_at) <= Date.now())) {
+      return json({ error: "active_beta_access_required" }, 409);
+    }
     const days = body.days;
     if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > 30) {
       return json({ error: "pro_days_must_be_1_to_30" }, 400);
@@ -126,5 +138,4 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, action, user_id: userId });
   }
 
-  return json({ error: "unsupported_action" }, 400);
 });
