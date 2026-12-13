@@ -254,6 +254,10 @@ const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', account: 'Hesap', profi
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function safeHttpUrl(value) {
+  try { const u = new URL(String(value || '')); return ['https:', 'http:'].includes(u.protocol) ? u.href : null; }
+  catch (_) { return null; }
+}
 
 let sb = null;       // Supabase istemcisi
 let session = null;  // giriş yapmış kullanıcının oturumu
@@ -420,21 +424,6 @@ async function login() {
   toast('Giriş yapıldı.');
 }
 
-async function register() {
-  if (!sb) return toast('Bağlantı ayarlı değil.');
-  const email = $('regEmail').value.trim();
-  const pass = $('regPass').value;
-  const un = $('regUser').value.trim();
-  if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
-  if (pass.length < 8) return toast('Parola en az 8 karakter olmalı.');
-  const {data, error} = await sb.auth.signUp({
-    email: email,
-    password: pass,
-    options: {emailRedirectTo: location.origin + location.pathname, data: {username: un}}
-  });
-  if (error) return toast(error.message);
-  toast(data.session ? 'Hesap oluşturuldu.' : 'Doğrulama maili gönderildi. Bağlantıya tıkla, sonra giriş yap.');
-}
 
 async function logout() {
   if (!sb) return;
@@ -454,7 +443,7 @@ function renderProfile() {
 }
 
 async function saveProfile() {
-  if (!session) return toast('Önce giriş yap.');
+  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
   const un = $('pUser').value.trim().replace(/^@/, '');
   const dn = $('pName').value.trim().slice(0, 32) || un;
   if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
@@ -511,7 +500,7 @@ async function loadHomePosts() {
 }
 
 async function addPost() {
-  if (!session) return toast('Gönderi için giriş yap.');
+  if (!session || !betaAccess) return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
   const text = $('postInput').value.trim().slice(0, 800);
   if (!text) return toast('Önce bir şey yaz.');
   const {error} = await sb.from('posts').insert({user_id: session.user.id, content: text});
@@ -593,6 +582,7 @@ function updateCommissionPreview() {
 }
 
 async function loadProjects() {
+  if (!session || !betaAccess) { $('projectList').innerHTML = '<div class="empty">Projeleri görmek için aktif beta erişimi gerekli.</div>'; return; }
   if (!sb) { $('projectList').innerHTML = '<div class="empty">Projeleri yüklemek için Supabase bağlantısı gerekli.</div>'; return; }
   const {data,error} = await sb.from('projects').select('id,owner_id,title,description,category,price_try,project_url,created_at').order('created_at',{ascending:false}).limit(100);
   if (error) {
@@ -616,9 +606,11 @@ function renderProjectList() {
   $('projectList').innerHTML = items.length ? items.map(p => {
     const own = session && session.user.id===p.owner_id;
     const price = Number(p.price_try)===0 ? 'Ücretsiz' : Number(p.price_try).toLocaleString('tr-TR')+' TL';
+    const safeUrl = safeHttpUrl(p.project_url);
+    const projectLink = safeUrl ? '<a href="'+esc(safeUrl)+'" target="_blank" rel="noopener noreferrer">Projeyi incele ↗</a>' : '<span class="small muted">Geçersiz proje bağlantısı</span>';
     return '<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><b>'+esc(price)+'</b></div>'+
       '<div class="small muted">'+esc(p.category)+' · '+esc(new Date(p.created_at).toLocaleDateString('tr-TR'))+'</div>'+
-      '<p>'+esc(p.description)+'</p><div class="row"><a href="'+esc(p.project_url)+'" target="_blank" rel="noopener noreferrer">Projeyi incele ↗</a>'+
+      '<p>'+esc(p.description)+'</p><div class="row">'+projectLink+
       (own ? '<span class="small muted">Senin projen</span>' : '')+
       (Number(p.price_try)>0 ? '<span class="small muted">Satın alma: ödeme altyapısı bekleniyor</span>' : '')+
       '</div></article>';
@@ -626,7 +618,7 @@ function renderProjectList() {
 }
 
 async function publishProject() {
-  if (!session) return toast('Proje yayınlamak için giriş yapmalısın.');
+  if (!session || !betaAccess) return toast('Proje yayınlamak için aktif beta erişimi gerekli.');
   if (!sb) return toast('Veritabanı bağlantısı yok.');
   const title=$('projectTitle').value.trim(), description=$('projectDescription').value.trim();
   const project_url=$('projectUrl').value.trim(), category=$('projectNewCategory').value;
