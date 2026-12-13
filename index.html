@@ -67,6 +67,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 <aside id="side">
   <nav class="nav">
     <button data-page="home" class="active">⌂ Ana sayfa</button>
+    <button data-page="workspace">✧ AI Çalışma Alanı</button>
     <button data-page="account">👤 Hesap</button>
     <button data-page="profile">♙ Profilim</button>
     <button data-page="community">◎ Topluluk</button>
@@ -107,6 +108,30 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <p class="small muted">AIC'nin resmi sosyal medya hesabı ve test başvuru duyuruları yakında paylaşılacak.</p>
         <span class="small">İlk deneyenlerden biri olmak için duyuruları takip et.</span>
       </div>
+    </div>
+  </section>
+
+  <section class="page" id="page-workspace">
+    <div class="card">
+      <h3>✧ AI Çalışma Alanı</h3>
+      <p class="muted">Sohbetlerini, modellerini ve projelerini tek bir alanda yönet. AIC, bağladığın sağlayıcıları tek tek gösterecek.</p>
+      <div class="warn">AI bağlantısı henüz etkin değil. Bu ekranda sahte yanıt üretilmez; gerçek model bağlantısı kurulana kadar sohbet gönderimi kapalıdır.</div>
+      <label class="field">Model sağlayıcısı
+        <select disabled><option>Henüz bağlı sağlayıcı yok</option></select>
+      </label>
+      <label class="field">Sohbet adı<input value="Yeni sohbet" disabled></label>
+      <label class="field">Mesaj<textarea placeholder="AI sağlayıcısı bağlandığında burada sohbet edebileceksin..." disabled></textarea></label>
+      <button class="primary" disabled>Gönder</button>
+      <p class="small muted">ChatGPT, Claude ve diğer sağlayıcılar yalnızca resmî olarak desteklenen bağlantı yöntemleriyle eklenir. Tüketici aboneliği tek başına API erişimi sağlamaz.</p>
+    </div>
+    <div class="card">
+      <h3>Gizlilik ve bağlam izni</h3>
+      <p class="muted">Birden fazla AI birlikte çalıştığında her görev için hangi konuşmaların, dosyaların veya proje bilgilerinin paylaşılacağını sen seçersin.</p>
+      <ul class="small muted">
+        <li>Varsayılan olarak özel sohbetler başka ajanlara açılmaz.</li>
+        <li>Harici sağlayıcıya veri gönderilmeden önce hedef ve paylaşılacak içerik gösterilir.</li>
+        <li>Sağlayıcı parolaları, oturum çerezleri veya gizli anahtarlar sohbet alanına yazılmaz.</li>
+      </ul>
     </div>
   </section>
 
@@ -250,7 +275,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz', projects: 'Proje Pazarı'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz', projects: 'Proje Pazarı'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
