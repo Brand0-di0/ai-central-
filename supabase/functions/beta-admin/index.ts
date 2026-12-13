@@ -60,9 +60,11 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
+  if (!["check_owner", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
+  if (action === "check_owner") return json({ ok: true, is_owner: true });
+
   const userId = body.user_id;
   if (typeof userId !== "string" || !uuidPattern.test(userId)) {
     return json({ error: "invalid_user_id" }, 400);
