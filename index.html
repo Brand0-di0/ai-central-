@@ -44,6 +44,14 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 .empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed #3b4a59;border-radius:12px}
 .warn{border:1px solid #6d5a38;background:#2a2419;color:#f4d99e;padding:10px 12px;border-radius:12px;margin:12px 0;font-size:13px}
 .avatar{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#77d9b4,#6b75bc);display:grid;place-items:center;font-size:22px;font-weight:800;color:#101923;flex-shrink:0}
+.beta-hero{margin-top:6vh;padding:22px}
+.beta-mark{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#2d8e70,#6d6bd6);font-weight:900;font-size:20px;letter-spacing:1px}
+.beta-kicker{font-size:11px;letter-spacing:2px;color:#9be7c9;font-weight:800;margin:18px 0 6px}
+.beta-hero h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0 0 12px}
+.beta-points{display:grid;gap:10px;margin:20px 0}
+.beta-social{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+body.beta-locked #side,body.beta-locked #scrim,body.beta-locked #menuBtn{display:none!important}
+body.beta-locked main{max-width:520px;padding-top:12px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20382f;border:1px solid #477965;color:#d9ffed;padding:10px 14px;border-radius:12px;display:none;z-index:30;max-width:92%;text-align:center}
 </style>
 </head>
@@ -52,7 +60,7 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 <header>
   <button id="menuBtn" aria-label="Menüyü aç">☰</button>
   <div class="brand">AI <span>CENTRAL</span></div>
-  <span class="pill" id="authPill">Misafir</span>
+  <span class="pill" id="authPill">Kapalı Beta</span>
 </header>
 <div id="scrim"></div>
 
@@ -76,7 +84,32 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 <main>
   <div id="configWarn" class="warn hide"></div>
 
-  <section class="page active" id="page-home">
+  <section class="page active" id="page-beta">
+    <div class="card beta-hero">
+      <div class="beta-mark">AIC</div>
+      <p class="beta-kicker">DAVETLİ KAPALI BETA</p>
+      <h1>AI Central'ı ilk deneyenlerden biri ol.</h1>
+      <p class="muted">AIC şu anda herkese açık değil. İlk test kullanıcılarını biz seçeceğiz; geri bildirimleriyle platformu birlikte geliştireceğiz.</p>
+      <div class="beta-points">
+        <div>✦ Yeni özellikleri herkesten önce dene</div>
+        <div>✦ Geliştirme sürecine doğrudan katkı ver</div>
+        <div>✦ Seçilen test kullanıcılarına süreli Pro denemesi</div>
+      </div>
+      <div class="warn" id="betaStatus">Erişim yalnızca davet edilen test kullanıcılarına açıktır.</div>
+      <h3>Test kullanıcısı mısın?</h3>
+      <label class="field">E-posta<input id="betaLoginEmail" type="email" autocomplete="email" placeholder="Davet edildiğin e-posta"></label>
+      <label class="field">Parola<input id="betaLoginPass" type="password" autocomplete="current-password"></label>
+      <button class="primary" id="btnLogin">Giriş yap</button>
+      <p class="small muted">Genel kayıt kapalıdır. Davet almadan hesap oluşturulamaz.</p>
+      <div class="beta-social">
+        <b>AIC duyuruları</b>
+        <p class="small muted">AIC'nin resmi sosyal medya hesabı ve test başvuru duyuruları yakında paylaşılacak.</p>
+        <span class="small">İlk deneyenlerden biri olmak için duyuruları takip et.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="page-home">
     <div class="card">
       <h3>AI Central'a hoş geldin</h3>
       <p class="muted">Topluluk gönderilerini oku, hesap aç ve profilini düzenle.</p>
@@ -90,25 +123,10 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
   </section>
 
   <section class="page" id="page-account">
-    <div id="authForms">
-      <div class="card">
-        <h3>Giriş yap</h3>
-        <label class="field">E-posta<input id="loginEmail" type="email" autocomplete="email"></label>
-        <label class="field">Parola<input id="loginPass" type="password" autocomplete="current-password"></label>
-        <button class="primary" id="btnLogin">Giriş yap</button>
-      </div>
-      <div class="card">
-        <h3>Kayıt ol</h3>
-        <label class="field">Kullanıcı adı<input id="regUser" maxlength="24" autocomplete="username"></label>
-        <label class="field">E-posta<input id="regEmail" type="email" autocomplete="email"></label>
-        <label class="field">Parola (en az 8 karakter)<input id="regPass" type="password" minlength="8" autocomplete="new-password"></label>
-        <button class="primary" id="btnRegister">Hesap oluştur</button>
-        <p class="small muted">Kayıttan sonra e-postana gelen doğrulama bağlantısına tıkla, sonra giriş yap.</p>
-      </div>
-    </div>
     <div class="card hide" id="accountCard">
       <h3>Hesabın</h3>
       <p class="small muted" id="accEmail"></p>
+      <p class="small muted" id="accountPlan"></p>
       <button id="btnLogout">Çıkış yap</button>
     </div>
   </section>
@@ -231,7 +249,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {home: 'Ana sayfa', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz', projects: 'Proje Pazarı'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz', projects: 'Proje Pazarı'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -242,6 +260,8 @@ let profile = null;  // profiles tablosundaki kullanıcı satırı
 let currentPage = 'home';
 let projectItems = [];
 let projectFilter = 'all';
+let betaAccess = false;
+let proEntitlement = null;
 
 function toast(msg) {
   const t = $('toast');
@@ -275,8 +295,8 @@ function init() {
     }
   }
   bind();
+  showBetaGate('AIC kapalı beta aşamasında. Devam etmek için davetli hesabınla giriş yap.');
   renderAuth();
-  loadHomePosts();
 }
 
 function bind() {
@@ -286,7 +306,6 @@ function bind() {
   $('menuBtn').addEventListener('click', () => setSide(!document.body.classList.contains('open')));
   $('scrim').addEventListener('click', () => setSide(false));
   $('btnLogin').addEventListener('click', login);
-  $('btnRegister').addEventListener('click', register);
   $('btnLogout').addEventListener('click', logout);
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnPost').addEventListener('click', addPost);
@@ -303,15 +322,58 @@ function bind() {
 /* ---------- Oturum ---------- */
 function onAuthChange(event, s) {
   session = s;
-  // Auth callback'i içinde beklemek sorun çıkarabileceği için işi ertele.
   setTimeout(async () => {
-    if (s) await ensureProfile(s.user);
-    else profile = null;
+    betaAccess = false;
+    proEntitlement = null;
+    if (s) {
+      await ensureProfile(s.user);
+      await refreshBetaAccess();
+    } else {
+      profile = null;
+    }
     renderAuth();
-    if (currentPage === 'profile' && !$('pUser').value) renderProfile();
-    if (currentPage === 'community') loadPosts();
-    loadHomePosts();
+    if (betaAccess) {
+      document.body.classList.remove('beta-locked');
+      if (currentPage === 'beta') go('home');
+      if (currentPage === 'profile') renderProfile();
+      if (currentPage === 'community') loadPosts();
+      loadHomePosts();
+    } else {
+      showBetaGate(s ? 'Hesabın henüz test kullanıcıları listesinde değil. AIC ekibinden davet beklemelisin.' : 'Erişim yalnızca davet edilen test kullanıcılarına açıktır.');
+    }
   }, 0);
+}
+
+async function refreshBetaAccess() {
+  if (!sb || !session) return false;
+  const access = await sb.from('beta_access').select('user_id,expires_at,revoked_at')
+    .eq('user_id', session.user.id).maybeSingle();
+  if (access.error || !access.data || access.data.revoked_at ||
+      (access.data.expires_at && new Date(access.data.expires_at) <= new Date())) {
+    betaAccess = false;
+    return false;
+  }
+  betaAccess = true;
+  const entitlement = await sb.from('beta_entitlements')
+    .select('plan,status,starts_at,expires_at')
+    .eq('user_id', session.user.id).eq('status','active')
+    .eq('plan','pro').order('expires_at',{ascending:false}).limit(1).maybeSingle();
+  if (!entitlement.error && entitlement.data &&
+      new Date(entitlement.data.starts_at) <= new Date() &&
+      new Date(entitlement.data.expires_at) > new Date()) {
+    proEntitlement = entitlement.data;
+  }
+  return true;
+}
+
+function showBetaGate(message) {
+  betaAccess = false;
+  document.body.classList.add('beta-locked');
+  currentPage = 'beta';
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-beta'));
+  document.querySelectorAll('[data-page]').forEach(p => p.classList.remove('active'));
+  $('betaStatus').textContent = message;
+  window.scrollTo(0, 0);
 }
 
 // Giriş yapan kullanıcının profiles satırı yoksa oluşturur (RLS: sadece kendi id'si).
@@ -332,21 +394,24 @@ async function ensureProfile(user) {
 }
 
 function renderAuth() {
-  const on = !!session;
-  $('authPill').textContent = on ? ((profile && (profile.display_name || profile.username)) || 'Hesap') : 'Misafir';
-  $('authForms').classList.toggle('hide', on);
+  const on = !!session && betaAccess;
+  const name = profile && (profile.display_name || profile.username);
+  $('authPill').textContent = on ? (proEntitlement ? 'Pro Deneme' : (name || 'Test kullanıcısı')) : 'Kapalı Beta';
   $('accountCard').classList.toggle('hide', !on);
   $('accEmail').textContent = on ? 'Giriş yapılan e-posta: ' + session.user.email : '';
-  $('profileGuest').classList.toggle('hide', on);
+  $('accountPlan').textContent = proEntitlement
+    ? 'Geçici Pro erişimi ' + new Date(proEntitlement.expires_at).toLocaleDateString('tr-TR') + ' tarihine kadar.'
+    : 'Plan: Beta erişimi';
+  $('profileGuest').classList.toggle('hide', !on);
   $('profileForm').classList.toggle('hide', !on);
   $('postInput').disabled = !on;
   $('btnPost').disabled = !on;
-  $('postHint').textContent = on ? '' : 'Gönderi paylaşmak için giriş yap.';
+  $('postHint').textContent = on ? '' : 'Gönderi paylaşmak için beta erişimi gerekli.';
 }
 
 async function login() {
   if (!sb) return toast('Bağlantı ayarlı değil.');
-  const {error} = await sb.auth.signInWithPassword({email: $('loginEmail').value.trim(), password: $('loginPass').value});
+  const {error} = await sb.auth.signInWithPassword({email: $('betaLoginEmail').value.trim(), password: $('betaLoginPass').value});
   if (error) return toast(/confirm/i.test(error.message) ? 'Önce e-postanı doğrula.' : 'Giriş yapılamadı: ' + error.message);
   toast('Giriş yapıldı.');
 }
@@ -492,6 +557,7 @@ function setSide(open) {
 
 function go(id) {
   if (!TITLES[id]) return;
+  if (!betaAccess && id !== 'beta') return showBetaGate('Bu alan yalnızca davetli test kullanıcılarına açıktır.');
   currentPage = id;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + id));
   document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === id));
