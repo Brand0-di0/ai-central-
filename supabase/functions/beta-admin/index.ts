@@ -138,4 +138,5 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, action, user_id: userId });
   }
 
+  return json({ error: "unsupported_action" }, 400);
 });
