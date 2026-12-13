@@ -1,0 +1,34 @@
+# AI Central
+
+AI Central is a mobile-first web app. The current production preview is a small Supabase-backed community/profile prototype, not yet a complete AI platform.
+
+## Current verified foundation
+
+- GitHub Pages deployment from the `main` branch.
+- Supabase project is active and reachable by its management connection.
+- Existing frontend uses the Supabase publishable key (safe for browser use when RLS is correctly configured).
+- Existing database tables: `public.profiles` and `public.posts`, both with RLS enabled.
+- Existing frontend features: email/password sign-in and registration, profile editing, community posts, theme selection.
+
+## Not implemented yet
+
+- AI chat/model runtime.
+- Secure server-side AI provider integration.
+- Direct messages, servers, file storage, Design Studio, and data import/export.
+- Owner monitoring, scheduled health scans, and approval-based repair workflow.
+
+An AI model cannot be called merely because the frontend exists. A provider/runtime must be connected on the server side. Never put provider secret keys or Supabase service-role keys in `index.html`, local storage, or any public repository. Do not claim an AI response is real until a configured model has returned it.
+
+## Development safety
+
+- Work on feature branches; do not push unreviewed changes to `main`.
+- Production database changes require explicit owner approval.
+- Never deploy a migration automatically from a code edit.
+- Keep RLS enabled on every exposed table.
+- Use Supabase publishable keys in browser code; keep secret/service-role keys server-side only.
+
+## First audit findings
+
+The linked Supabase project currently reports a warning that `public.rls_auto_enable()` is a SECURITY DEFINER function executable by `anon` and `authenticated`. It also reports RLS policy performance warnings and a missing index on `posts.user_id`.
+
+A proposed hardening migration is in `supabase/migrations/20261213000100_security_hardening.sql`. It has **not** been applied to the live database.
