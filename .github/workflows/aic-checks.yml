@@ -21,3 +21,9 @@ jobs:
           node-version: 22
       - name: Validate inline JavaScript and beta safeguards
         run: node scripts/check-inline-js.mjs
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check owner-only beta admin function
+        run: deno check supabase/functions/beta-admin/index.ts
