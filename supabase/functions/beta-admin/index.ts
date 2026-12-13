@@ -50,9 +50,11 @@ Deno.serve(async (req: Request) => {
   if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
   if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
 
+  const rawBody = await req.text();
+  if (rawBody.length > 4096) return json({ error: "request_too_large" }, 413);
   let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    body = JSON.parse(rawBody) as Record<string, unknown>;
   } catch {
     return json({ error: "invalid_json" }, 400);
   }
@@ -72,7 +74,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "grant_access") {
     const days = body.days;
-    if (!Number.isInteger(days) || Number(days) < 1 || Number(days) > 90) {
+    if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > 90) {
       return json({ error: "days_must_be_1_to_90" }, 400);
     }
     const expiresAt = new Date(Date.now() + Number(days) * 86400000).toISOString();
@@ -84,13 +86,13 @@ Deno.serve(async (req: Request) => {
       revoked_at: null,
       note: "Granted by AIC owner beta-admin",
     }, { onConflict: "user_id" });
-    if (error) return json({ error: "beta_access_write_failed", detail: error.message }, 500);
+    if (error) return json({ error: "beta_access_write_failed" }, 500);
     return json({ ok: true, action, user_id: userId, expires_at: expiresAt });
   }
 
   if (action === "grant_pro") {
     const days = body.days;
-    if (!Number.isInteger(days) || Number(days) < 1 || Number(days) > 30) {
+    if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > 30) {
       return json({ error: "pro_days_must_be_1_to_30" }, 400);
     }
     const startsAt = new Date();
@@ -104,7 +106,7 @@ Deno.serve(async (req: Request) => {
       granted_by: ownerUserId,
       reason: "Closed beta Pro trial",
     });
-    if (error) return json({ error: "pro_entitlement_write_failed", detail: error.message }, 500);
+    if (error) return json({ error: "pro_entitlement_write_failed" }, 500);
     return json({ ok: true, action, user_id: userId, expires_at: expiresAt.toISOString() });
   }
 
@@ -112,7 +114,7 @@ Deno.serve(async (req: Request) => {
     const { error } = await admin.from("beta_access").update({
       revoked_at: new Date().toISOString(),
     }).eq("user_id", userId);
-    if (error) return json({ error: "beta_access_revoke_failed", detail: error.message }, 500);
+    if (error) return json({ error: "beta_access_revoke_failed" }, 500);
     return json({ ok: true, action, user_id: userId });
   }
 
@@ -120,7 +122,7 @@ Deno.serve(async (req: Request) => {
     const { error } = await admin.from("beta_entitlements").update({
       status: "revoked",
     }).eq("user_id", userId).eq("plan", "pro").eq("status", "active");
-    if (error) return json({ error: "pro_revoke_failed", detail: error.message }, 500);
+    if (error) return json({ error: "pro_revoke_failed" }, 500);
     return json({ ok: true, action, user_id: userId });
   }
 
