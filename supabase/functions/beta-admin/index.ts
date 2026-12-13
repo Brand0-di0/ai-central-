@@ -1,0 +1,128 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "https://brand0-di0.github.io",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+  });
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    const origin = req.headers.get("origin");
+    if (origin !== "https://brand0-di0.github.io") {
+      return new Response(null, { status: 403, headers: corsHeaders });
+    }
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (req.headers.get("origin") !== "https://brand0-di0.github.io") {
+    return json({ error: "origin_not_allowed" }, 403);
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const ownerUserId = Deno.env.get("AIC_OWNER_USER_ID");
+
+  if (!supabaseUrl || !anonKey || !serviceRoleKey || !ownerUserId || !uuidPattern.test(ownerUserId)) {
+    return json({ error: "server_not_configured" }, 503);
+  }
+
+  const authorization = req.headers.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) return json({ error: "unauthorized" }, 401);
+
+  const authClient = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: authData, error: authError } = await authClient.auth.getUser(token);
+  if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
+  if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+
+  const action = body.action;
+  const userId = body.user_id;
+  if (typeof userId !== "string" || !uuidPattern.test(userId)) {
+    return json({ error: "invalid_user_id" }, 400);
+  }
+  if (userId === ownerUserId) return json({ error: "cannot_change_owner_access" }, 400);
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
+  if (targetError || !target.user) return json({ error: "target_user_not_found" }, 404);
+
+  if (action === "grant_access") {
+    const days = body.days;
+    if (!Number.isInteger(days) || Number(days) < 1 || Number(days) > 90) {
+      return json({ error: "days_must_be_1_to_90" }, 400);
+    }
+    const expiresAt = new Date(Date.now() + Number(days) * 86400000).toISOString();
+    const { error } = await admin.from("beta_access").upsert({
+      user_id: userId,
+      granted_at: new Date().toISOString(),
+      granted_by: ownerUserId,
+      expires_at: expiresAt,
+      revoked_at: null,
+      note: "Granted by AIC owner beta-admin",
+    }, { onConflict: "user_id" });
+    if (error) return json({ error: "beta_access_write_failed", detail: error.message }, 500);
+    return json({ ok: true, action, user_id: userId, expires_at: expiresAt });
+  }
+
+  if (action === "grant_pro") {
+    const days = body.days;
+    if (!Number.isInteger(days) || Number(days) < 1 || Number(days) > 30) {
+      return json({ error: "pro_days_must_be_1_to_30" }, 400);
+    }
+    const startsAt = new Date();
+    const expiresAt = new Date(startsAt.getTime() + Number(days) * 86400000);
+    const { error } = await admin.from("beta_entitlements").insert({
+      user_id: userId,
+      plan: "pro",
+      status: "active",
+      starts_at: startsAt.toISOString(),
+      expires_at: expiresAt.toISOString(),
+      granted_by: ownerUserId,
+      reason: "Closed beta Pro trial",
+    });
+    if (error) return json({ error: "pro_entitlement_write_failed", detail: error.message }, 500);
+    return json({ ok: true, action, user_id: userId, expires_at: expiresAt.toISOString() });
+  }
+
+  if (action === "revoke_access") {
+    const { error } = await admin.from("beta_access").update({
+      revoked_at: new Date().toISOString(),
+    }).eq("user_id", userId);
+    if (error) return json({ error: "beta_access_revoke_failed", detail: error.message }, 500);
+    return json({ ok: true, action, user_id: userId });
+  }
+
+  if (action === "revoke_pro") {
+    const { error } = await admin.from("beta_entitlements").update({
+      status: "revoked",
+    }).eq("user_id", userId).eq("plan", "pro").eq("status", "active");
+    if (error) return json({ error: "pro_revoke_failed", detail: error.message }, 500);
+    return json({ ok: true, action, user_id: userId });
+  }
+
+  return json({ error: "unsupported_action" }, 400);
+});
