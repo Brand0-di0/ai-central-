@@ -100,6 +100,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">E-posta<input id="betaLoginEmail" type="email" autocomplete="email" placeholder="Davet edildiğin e-posta"></label>
       <label class="field">Parola<input id="betaLoginPass" type="password" autocomplete="current-password"></label>
       <button class="primary" id="btnLogin">Giriş yap</button>
+      <button id="btnBetaLogout" class="hide">Bu hesaptan çıkış yap</button>
       <p class="small muted">Genel kayıt kapalıdır. Davet almadan hesap oluşturulamaz.</p>
       <div class="beta-social">
         <b>AIC duyuruları</b>
@@ -306,6 +307,7 @@ function bind() {
   $('menuBtn').addEventListener('click', () => setSide(!document.body.classList.contains('open')));
   $('scrim').addEventListener('click', () => setSide(false));
   $('btnLogin').addEventListener('click', login);
+  $('btnBetaLogout').addEventListener('click', logout);
   $('btnLogout').addEventListener('click', logout);
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnPost').addEventListener('click', addPost);
@@ -398,6 +400,7 @@ function renderAuth() {
   const on = !!session && betaAccess;
   const name = profile && (profile.display_name || profile.username);
   $('authPill').textContent = on ? (proEntitlement ? 'Pro Deneme' : (name || 'Test kullanıcısı')) : 'Kapalı Beta';
+  $('btnBetaLogout').classList.toggle('hide', !session || on);
   $('accountCard').classList.toggle('hide', !on);
   $('accEmail').textContent = on ? 'Giriş yapılan e-posta: ' + session.user.email : '';
   $('accountPlan').textContent = proEntitlement
