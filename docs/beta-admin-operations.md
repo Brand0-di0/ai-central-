@@ -1,0 +1,56 @@
+# AIC Closed-Beta Admin Operations
+
+**Status:** source code exists at `supabase/functions/beta-admin/index.ts` on `aic-foundation`. It is not deployed. It requires the beta tables from `docs/closed-beta-rollout.md`; do not invoke it until those tables and RLS policies have been reviewed and installed in a development database.
+
+## What the function can do
+
+The function accepts only authenticated requests from the AIC GitHub Pages origin and only the single owner account configured server-side.
+
+Supported actions:
+
+- `grant_access`: grant an existing Auth user beta access for 1–90 days.
+- `grant_pro`: grant an existing Auth user a Pro trial for 1–30 days.
+- `revoke_access`: revoke an existing user's beta access.
+- `revoke_pro`: revoke active Pro entitlements for an existing user.
+
+It does not invite users, create Auth accounts, or grant access to anonymous visitors. The owner first invites a selected tester through Supabase Auth, then uses the tester's Auth user UUID for the grant operation.
+
+## Server secrets
+
+Supabase Edge Functions provide `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the function runtime. Confirm these are available in the project secrets before deployment.
+
+Set one additional secret:
+
+- `AIC_OWNER_USER_ID`: the UUID of the AIC owner account from Supabase Auth.
+
+Never place the service-role key or any of these secrets in `index.html`, browser storage, GitHub source, screenshots, or chat messages. The function fails closed if the owner UUID is missing or invalid.
+
+## Example request from an authenticated AIC client
+
+The call must be made only from an owner-only admin interface after the owner signs in. The function independently verifies the JWT and compares the authenticated user ID with `AIC_OWNER_USER_ID`; hiding the UI button is not the security boundary.
+
+```js
+const { data, error } = await supabase.functions.invoke("beta-admin", {
+  body: {
+    action: "grant_access",
+    user_id: "EXISTING_AUTH_USER_UUID",
+    days: 14
+  }
+});
+if (error) throw error;
+```
+
+Use `grant_pro` with a `days` value from 1 to 30 to issue a Pro trial. The example UUID above is a placeholder, not a real user.
+
+## Deployment checklist
+
+1. Create a Supabase development branch only after reviewing its quoted cost.
+2. Create and apply the beta schema through the official Supabase migration workflow in that isolated branch.
+3. Test all four actions with a non-owner JWT and confirm each is rejected.
+4. Test the four actions with the owner JWT against a test Auth user.
+5. Verify expired and revoked beta access is rejected by RLS and the frontend.
+6. Configure `AIC_OWNER_USER_ID` as an Edge Function secret.
+7. Deploy with JWT verification enabled.
+8. Only then add an owner-only admin panel to the AIC UI.
+
+The current production database has no `beta_access` or `beta_entitlements` tables, and the production function is not deployed. This source file alone does not grant anyone access.
