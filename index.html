@@ -63,6 +63,8 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
     <button data-page="profile">♙ Profilim</button>
     <button data-page="community">◎ Topluluk</button>
     <button data-page="customize">✦ Arayüz</button>
+    <div class="navlabel">Üretim ve keşif</div>
+    <button data-page="projects">✧ Proje Pazarı</button>
     <div class="navlabel">Yakında</div>
     <button data-soon="Mesajlar">✉ Mesajlar</button>
     <button data-soon="Sunucular">▦ Sunucular</button>
@@ -161,6 +163,49 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
     </div>
   </section>
 
+
+  <section class="page" id="page-projects">
+    <div class="card">
+      <h3>✧ AIC Proje Pazarı</h3>
+      <p class="muted">Oyunlar, yapay zekâ projeleri, web uygulamaları, manga, animasyon, 3D çalışmalar ve daha fazlasını keşfet.</p>
+      <div class="row">
+        <input id="projectSearch" placeholder="Proje ara..." aria-label="Proje ara" style="flex:1;min-width:180px">
+        <select id="projectCategory" style="flex:1;min-width:140px">
+          <option value="">Tüm kategoriler</option>
+          <option>Web / Uygulama</option><option>Oyun</option><option>Yapay zekâ</option>
+          <option>AI Manga</option><option>AI Anime / Animasyon</option><option>3D / Simülasyon</option>
+          <option>Generatif sanat</option><option>Eğitim</option><option>Diğer</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button data-project-filter="all" class="primary">Tümü</button>
+        <button data-project-filter="free">Ücretsiz</button>
+        <button data-project-filter="paid">Ücretli</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Projeni yayınla</h3>
+      <p class="small muted">Projenin bağlantısını ekle. Fiyatı sen belirlersin; ücretsiz yayınlamak da mümkün.</p>
+      <label class="field">Proje adı<input id="projectTitle" maxlength="80" placeholder="Örn. AI destekli çizgi roman aracı"></label>
+      <label class="field">Açıklama<textarea id="projectDescription" maxlength="1200" placeholder="Projen ne yapıyor?"></textarea></label>
+      <label class="field">Kategori<select id="projectNewCategory">
+        <option>Web / Uygulama</option><option>Oyun</option><option>Yapay zekâ</option>
+        <option>AI Manga</option><option>AI Anime / Animasyon</option><option>3D / Simülasyon</option>
+        <option>Generatif sanat</option><option>Eğitim</option><option>Diğer</option>
+      </select></label>
+      <label class="field">Proje bağlantısı<input id="projectUrl" type="url" placeholder="https://..."></label>
+      <label class="field">Fiyat (TL) — ücretsiz için 0<input id="projectPrice" type="number" min="0" max="100000" step="1" value="0"></label>
+      <div class="warn">Ücretli ilanları şimdilik yayınlayabilir ve fiyatlarını gösterebilirsin. Gerçek ödeme, dosya teslimi ve satıcıya para aktarımı henüz etkin değil; ödeme kuruluşu ve yaş/kimlik şartları tamamlanmadan alıcıdan para alınmayacak.</div>
+      <p id="commissionPreview" class="small muted">10 TL satışta örnek komisyon: 3 TL AIC, 7 TL üretici.</p>
+      <button class="primary" id="btnPublishProject">Projeyi yayınla</button>
+      <span class="small muted" id="projectPublishHint"></span>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:18px">
+      <h3 style="margin:0">Keşfet</h3><button id="btnReloadProjects">Yenile</button>
+    </div>
+    <div id="projectList" class="card"><div class="empty">Projeler yükleniyor...</div></div>
+  </section>
+
   <section class="page" id="page-soon">
     <div class="card">
       <h3 id="soonTitle"></h3>
@@ -186,7 +231,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {home: 'Ana sayfa', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz'};
+const TITLES = {home: 'Ana sayfa', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz', projects: 'Proje Pazarı'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -195,6 +240,8 @@ let sb = null;       // Supabase istemcisi
 let session = null;  // giriş yapmış kullanıcının oturumu
 let profile = null;  // profiles tablosundaki kullanıcı satırı
 let currentPage = 'home';
+let projectItems = [];
+let projectFilter = 'all';
 
 function toast(msg) {
   const t = $('toast');
@@ -245,6 +292,12 @@ function bind() {
   $('btnPost').addEventListener('click', addPost);
   $('btnReload').addEventListener('click', loadPosts);
   $('btnAccent').addEventListener('click', () => saveTheme(null, $('accentInput').value));
+  $('btnPublishProject').addEventListener('click', publishProject);
+  $('btnReloadProjects').addEventListener('click', loadProjects);
+  $('projectSearch').addEventListener('input', renderProjectList);
+  $('projectCategory').addEventListener('change', renderProjectList);
+  document.querySelectorAll('[data-project-filter]').forEach(b => b.addEventListener('click', () => { projectFilter = b.dataset.projectFilter; document.querySelectorAll('[data-project-filter]').forEach(x => x.classList.toggle('primary', x===b)); renderProjectList(); }));
+  $('projectPrice').addEventListener('input', updateCommissionPreview);
 }
 
 /* ---------- Oturum ---------- */
@@ -447,6 +500,7 @@ function go(id) {
   if (id === 'community') loadPosts();
   if (id === 'home') loadHomePosts();
   if (id === 'profile') renderProfile();
+  if (id === 'projects') loadProjects();
 }
 
 function showSoon(name) {
@@ -456,6 +510,65 @@ function showSoon(name) {
   document.querySelectorAll('[data-page]').forEach(b => b.classList.remove('active'));
   setSide(false);
   window.scrollTo(0, 0);
+}
+
+
+/* ---------- Proje pazarı ---------- */
+function updateCommissionPreview() {
+  const price = Math.max(0, Number($('projectPrice').value) || 0);
+  const fee = Math.round(price * 0.30 * 100) / 100;
+  $('commissionPreview').textContent = price > 0
+    ? price.toLocaleString('tr-TR') + ' TL örneğinde: ' + fee.toLocaleString('tr-TR') + ' TL AIC komisyonu, ' + (price-fee).toLocaleString('tr-TR') + ' TL üretici payı (örnek %30).'
+    : 'Ücretsiz paylaşım: AIC komisyonu yok.';
+}
+
+async function loadProjects() {
+  if (!sb) { $('projectList').innerHTML = '<div class="empty">Projeleri yüklemek için Supabase bağlantısı gerekli.</div>'; return; }
+  const {data,error} = await sb.from('projects').select('id,owner_id,title,description,category,price_try,project_url,created_at').order('created_at',{ascending:false}).limit(100);
+  if (error) {
+    $('projectList').innerHTML = '<div class="empty">Proje Pazarı veritabanı henüz kurulmadı veya erişim izni yok. Önce veritabanı kurulumu gerekiyor.</div>';
+    $('projectPublishHint').textContent = 'Yayınlama şu an veritabanı kurulumu bekliyor.';
+    return;
+  }
+  projectItems = data || [];
+  $('projectPublishHint').textContent = session ? '' : 'Yayınlamak için giriş yap.';
+  renderProjectList();
+}
+
+function renderProjectList() {
+  const q = ($('projectSearch').value || '').toLocaleLowerCase('tr-TR');
+  const cat = $('projectCategory').value;
+  const items = projectItems.filter(p => {
+    const text = (p.title+' '+p.description+' '+p.category).toLocaleLowerCase('tr-TR');
+    return (!q || text.includes(q)) && (!cat || p.category===cat) &&
+      (projectFilter==='all' || (projectFilter==='free' ? Number(p.price_try)===0 : Number(p.price_try)>0));
+  });
+  $('projectList').innerHTML = items.length ? items.map(p => {
+    const own = session && session.user.id===p.owner_id;
+    const price = Number(p.price_try)===0 ? 'Ücretsiz' : Number(p.price_try).toLocaleString('tr-TR')+' TL';
+    return '<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><b>'+esc(price)+'</b></div>'+
+      '<div class="small muted">'+esc(p.category)+' · '+esc(new Date(p.created_at).toLocaleDateString('tr-TR'))+'</div>'+
+      '<p>'+esc(p.description)+'</p><div class="row"><a href="'+esc(p.project_url)+'" target="_blank" rel="noopener noreferrer">Projeyi incele ↗</a>'+
+      (own ? '<span class="small muted">Senin projen</span>' : '')+
+      (Number(p.price_try)>0 ? '<span class="small muted">Satın alma: ödeme altyapısı bekleniyor</span>' : '')+
+      '</div></article>';
+  }).join('') : '<div class="empty">Bu filtrede henüz proje yok.</div>';
+}
+
+async function publishProject() {
+  if (!session) return toast('Proje yayınlamak için giriş yapmalısın.');
+  if (!sb) return toast('Veritabanı bağlantısı yok.');
+  const title=$('projectTitle').value.trim(), description=$('projectDescription').value.trim();
+  const project_url=$('projectUrl').value.trim(), category=$('projectNewCategory').value;
+  const price_try=Number($('projectPrice').value);
+  if (!title || !description || !project_url) return toast('Ad, açıklama ve proje bağlantısı gerekli.');
+  try { const u=new URL(project_url); if (!['https:','http:'].includes(u.protocol)) throw new Error(); }
+  catch(e) { return toast('Geçerli bir http/https proje bağlantısı gir.'); }
+  if (!Number.isFinite(price_try) || price_try<0 || price_try>100000) return toast('Fiyat 0-100.000 TL arasında olmalı.');
+  const {error}=await sb.from('projects').insert({owner_id:session.user.id,title,description,category,price_try,project_url});
+  if (error) return toast('Yayınlanamadı: '+error.message);
+  $('projectTitle').value=''; $('projectDescription').value=''; $('projectUrl').value=''; $('projectPrice').value='0';
+  updateCommissionPreview(); toast('Projen yayınlandı!'); loadProjects();
 }
 
 init();
