@@ -13,7 +13,7 @@ Supported actions:
 - `revoke_access`: revoke an existing user's beta access.
 - `revoke_pro`: revoke active Pro entitlements for an existing user.
 
-It does not invite users, create Auth accounts, or grant access to anonymous visitors. The owner first invites a selected tester through Supabase Auth, then uses the tester's Auth user UUID for the grant operation.
+It does not invite users, create Auth accounts, or grant access to anonymous visitors. The owner first invites a selected tester through Supabase Auth, then uses the tester's Auth user UUID for the grant operation. The branch frontend includes an owner-only Beta Management page; it appears only after the Edge Function confirms the signed-in user against `AIC_OWNER_USER_ID`.
 
 ## Server secrets
 
