@@ -611,10 +611,21 @@ function renderProjectList() {
     return '<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><b>'+esc(price)+'</b></div>'+
       '<div class="small muted">'+esc(p.category)+' · '+esc(new Date(p.created_at).toLocaleDateString('tr-TR'))+'</div>'+
       '<p>'+esc(p.description)+'</p><div class="row">'+projectLink+
-      (own ? '<span class="small muted">Senin projen</span>' : '')+
+      (own ? '<span class="small muted">Senin projen</span><button class="danger" data-project-del="'+esc(p.id)+'">Projeyi kaldır</button>' : '')+
       (Number(p.price_try)>0 ? '<span class="small muted">Satın alma: ödeme altyapısı bekleniyor</span>' : '')+
       '</div></article>';
   }).join('') : '<div class="empty">Bu filtrede henüz proje yok.</div>';
+  $('projectList').querySelectorAll('[data-project-del]').forEach(b => b.addEventListener('click', () => deleteProject(b.dataset.projectDel)));
+}
+
+async function deleteProject(id) {
+  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
+  if (!confirm('Bu proje ilanı kaldırılsın mı?')) return;
+  const {data,error} = await sb.from('projects').delete().eq('id',id).eq('owner_id',session.user.id).select('id');
+  if (error) return toast('Proje kaldırılamadı: '+error.message);
+  if (!data || !data.length) return toast('Proje kaldırılamadı: ilan sana ait değil veya artık yok.');
+  toast('Proje ilanı kaldırıldı.');
+  await loadProjects();
 }
 
 async function publishProject() {
