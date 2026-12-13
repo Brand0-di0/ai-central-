@@ -8,7 +8,8 @@ AI Central is a mobile-first web app. The current production preview is a small 
 - Supabase project is active and reachable by its management connection.
 - Existing frontend uses the Supabase publishable key (safe for browser use when RLS is correctly configured).
 - Existing database tables: `public.profiles` and `public.posts`, both with RLS enabled.
-- Existing frontend features: email/password sign-in and registration, profile editing, community posts, theme selection.
+- Existing frontend features: email/password sign-in, profile editing, community posts, theme selection.
+- Feature-branch preview adds an invite-only beta landing and removes public self-registration from the UI. The beta gate expects server-enforced `beta_access` and `beta_entitlements` tables; these are not yet present in production, so this branch is not ready to merge or deploy as a secure closed beta.
 
 ## Not implemented yet
 
@@ -16,6 +17,7 @@ AI Central is a mobile-first web app. The current production preview is a small 
 - Secure server-side AI provider integration.
 - Direct messages, servers, file storage, Design Studio, and data import/export.
 - Owner monitoring, scheduled health scans, and approval-based repair workflow.
+- Real Pro feature entitlements; the current beta Pro label is only an expiry-aware display hook.
 
 An AI model cannot be called merely because the frontend exists. A provider/runtime must be connected on the server side. Never put provider secret keys or Supabase service-role keys in `index.html`, local storage, or any public repository. Do not claim an AI response is real until a configured model has returned it.
 
