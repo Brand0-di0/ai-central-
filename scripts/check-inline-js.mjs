@@ -18,6 +18,7 @@ assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout || 'Inline JavaScr
 
 assert.match(html, /projects:\s*'Proje Pazarı'/, 'Project page must be registered in navigation.');
 assert.match(html, /function safeHttpUrl\(/, 'External project links must be protocol-checked.');
+assert.match(html, /async function deleteProject\(/, 'Project owners must be able to remove their own listing.');
 assert.doesNotMatch(html, /async function register\(/, 'Public self-registration must remain disabled during closed beta.');
 assert.doesNotMatch(html, /(?:const|let|var)\s+\w*(?:SERVICE_ROLE|service_role)\w*\s*=/i, 'A service-role key must never be assigned in client HTML.');
 
