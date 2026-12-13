@@ -588,6 +588,7 @@ function go(id) {
 }
 
 function showSoon(name) {
+  if (!betaAccess) return showBetaGate('Bu alan yalnızca davetli test kullanıcılarına açıktır.');
   currentPage = 'soon';
   $('soonTitle').textContent = name;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-soon'));
