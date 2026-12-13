@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const html = readFileSync('index.html', 'utf8');
-const inlineScripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1])
   .filter(code => code.trim());
 
@@ -17,8 +17,8 @@ try { unlinkSync(tempFile); } catch {}
 assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout || 'Inline JavaScript syntax check failed.');
 
 assert.match(html, /projects:\s*'Proje Pazarı'/, 'Project page must be registered in navigation.');
-assert.match(html, /function safeHttpUrl\\(/, 'External project links must be protocol-checked.');
-assert.doesNotMatch(html, /async function register\\(/, 'Public self-registration must remain disabled during closed beta.');
+assert.match(html, /function safeHttpUrl\(/, 'External project links must be protocol-checked.');
+assert.doesNotMatch(html, /async function register\(/, 'Public self-registration must remain disabled during closed beta.');
 assert.doesNotMatch(html, /service_role/i, 'A service-role key must never appear in the client HTML.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta registration guard, project navigation, safe links, and client-key safety.');
