@@ -57,3 +57,18 @@ The creator's account balance should not be treated as withdrawable money until 
 AIC must not bypass a payment provider's age, identity, or merchant eligibility rules. If the platform owner or a creator is under the provider's required age, use a legally eligible parent/guardian or adult business representative where the provider and local law permit it. No workaround using false identity or another person's credentials.
 
 This document is a product/security specification, not a claim that payment processing is live.
+
+
+## Provider-neutral payment foundation
+
+The detailed implementation blueprint is in [payment-provider-architecture.md](./payment-provider-architecture.md). The implementation must remain provider-neutral until a provider confirms, in writing, that it will onboard the legally eligible marketplace operator and supports the required seller/submerchant settlement model.
+
+### Current provider assessment (13 December 2026)
+
+- **Papara:** Its official merchant pages currently advertise online card/Papara acceptance and API-based mass payouts to bank or Papara accounts. This is promising for collection and later transfers, but those pages do not by themselves confirm a compliant marketplace split-payment/submerchant product for AIC. Treat Papara as a candidate, not as an approved integration.
+- **NomuPay Türkiye:** Its official marketplace page describes merchant onboarding, marketplace payment acceptance, seller commission payouts and reporting. This is a strong candidate to ask about for the marketplace model.
+- **Paynkolay:** Its official marketplace integration documentation describes payment collection and distribution between sellers and the marketplace. Confirm current licensing scope, contract eligibility, age/legal-representative requirements, fees, settlement and refund handling directly before selection.
+
+Provider selection is not based only on whether a personal wallet account works. It depends on the legal merchant entity, marketplace contract, seller onboarding, split settlement, refunds/chargebacks, and supported payout destinations. Do not route commercial revenue through a personal account to evade limits or eligibility requirements.
+
+No provider credentials, payment endpoints, checkout, webhook, or live transfer are configured in this branch.
