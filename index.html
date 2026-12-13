@@ -102,6 +102,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">Parola<input id="betaLoginPass" type="password" autocomplete="current-password"></label>
       <button class="primary" id="btnLogin">Giriş yap</button>
       <button id="btnBetaLogout" class="hide">Bu hesaptan çıkış yap</button>
+      <button id="btnOwnerAdmin" class="hide">AIC Yönetim Paneli</button>
       <p class="small muted">Genel kayıt kapalıdır. Davet almadan hesap oluşturulamaz.</p>
       <div class="beta-social">
         <b>AIC duyuruları</b>
@@ -154,6 +155,28 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <p class="small muted" id="accEmail"></p>
       <p class="small muted" id="accountPlan"></p>
       <button id="btnLogout">Çıkış yap</button>
+      <button id="btnOwnerAdminAccount" class="hide">Beta Yönetimi</button>
+    </div>
+  </section>
+
+  <section class="page" id="page-beta-admin">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3>🔐 AIC Beta Yönetimi</h3>
+        <button id="btnAdminBack">Geri</button>
+      </div>
+      <p class="small muted">Bu panel yalnızca sunucuda tanımlı AIC sahibine açılır. Önce test kullanıcısını Supabase Auth üzerinden davet et; ardından kullanıcının UUID bilgisini buraya gir.</p>
+      <label class="field">Test kullanıcısının Auth UUID bilgisi<input id="adminTargetUser" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+      <label class="field">Beta erişim süresi (gün, 1–90)<input id="adminBetaDays" type="number" min="1" max="90" value="14"></label>
+      <button class="primary" data-admin-action="grant_access">Beta erişimi ver</button>
+      <label class="field">Pro deneme süresi (gün, 1–30)<input id="adminProDays" type="number" min="1" max="30" value="14"></label>
+      <button class="primary" data-admin-action="grant_pro">Geçici Pro ver</button>
+      <div class="row" style="margin-top:12px">
+        <button class="danger" data-admin-action="revoke_access">Beta erişimini kaldır</button>
+        <button class="danger" data-admin-action="revoke_pro">Pro erişimini kaldır</button>
+      </div>
+      <div class="warn" id="adminResult">Yönetim işlemleri sunucu tarafında doğrulanır. Bu panel açılabilse bile veritabanı tabloları kurulmadan işlemler tamamlanmaz.</div>
+      <p class="small muted">Bu panel hesap daveti göndermez. Davet işlemi Supabase Auth üzerinden yapılır; AIC paneli yalnızca mevcut kullanıcıya erişim/Pro yetkisi verir.</p>
     </div>
   </section>
 
@@ -275,7 +298,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz', projects: 'Proje Pazarı'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz', projects: 'Proje Pazarı'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -292,6 +315,7 @@ let projectItems = [];
 let projectFilter = 'all';
 let betaAccess = false;
 let proEntitlement = null;
+let isAicOwner = false;
 
 function toast(msg) {
   const t = $('toast');
@@ -337,6 +361,10 @@ function bind() {
   $('scrim').addEventListener('click', () => setSide(false));
   $('btnLogin').addEventListener('click', login);
   $('btnBetaLogout').addEventListener('click', logout);
+  $('btnOwnerAdmin').addEventListener('click', () => go('beta-admin'));
+  $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
+  $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
+  document.querySelectorAll('[data-admin-action]').forEach(b => b.addEventListener('click', () => runBetaAdmin(b.dataset.adminAction)));
   $('btnLogout').addEventListener('click', logout);
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnPost').addEventListener('click', addPost);
@@ -357,6 +385,7 @@ function onAuthChange(event, s) {
     betaAccess = false;
     proEntitlement = null;
     if (s) {
+      await checkAicOwner();
       await refreshBetaAccess();
       if (betaAccess) await ensureProfile(s.user);
       else profile = null;
@@ -435,11 +464,52 @@ function renderAuth() {
   $('accountPlan').textContent = proEntitlement
     ? 'Geçici Pro erişimi ' + new Date(proEntitlement.expires_at).toLocaleDateString('tr-TR') + ' tarihine kadar.'
     : 'Plan: Beta erişimi';
+  $('btnOwnerAdmin').classList.toggle('hide', !isAicOwner);
+  $('btnOwnerAdminAccount').classList.toggle('hide', !isAicOwner);
   $('profileGuest').classList.toggle('hide', !on);
   $('profileForm').classList.toggle('hide', !on);
   $('postInput').disabled = !on;
   $('btnPost').disabled = !on;
   $('postHint').textContent = on ? '' : 'Gönderi paylaşmak için beta erişimi gerekli.';
+}
+
+async function checkAicOwner() {
+  isAicOwner = false;
+  if (!sb || !session) return false;
+  try {
+    const {data, error} = await sb.functions.invoke('beta-admin', {body: {action: 'check_owner'}});
+    if (!error && data && data.is_owner === true) isAicOwner = true;
+  } catch (_) {
+    isAicOwner = false;
+  }
+  return isAicOwner;
+}
+
+async function runBetaAdmin(action) {
+  if (!isAicOwner || !sb) return toast('Yönetim yetkisi doğrulanamadı.');
+  const userId = $('adminTargetUser').value.trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
+    return toast('Geçerli bir Auth UUID gir.');
+  }
+  const body = {action, user_id: userId};
+  if (action === 'grant_access') {
+    body.days = Number($('adminBetaDays').value);
+    if (!Number.isInteger(body.days) || body.days < 1 || body.days > 90) return toast('Beta süresi 1–90 gün olmalı.');
+  }
+  if (action === 'grant_pro') {
+    body.days = Number($('adminProDays').value);
+    if (!Number.isInteger(body.days) || body.days < 1 || body.days > 30) return toast('Pro süresi 1–30 gün olmalı.');
+  }
+  $('adminResult').textContent = 'İşlem sunucuda doğrulanıyor...';
+  const {data, error} = await sb.functions.invoke('beta-admin', {body});
+  if (error) {
+    $('adminResult').textContent = 'İşlem başarısız. Edge Function ve beta tablolarının kurulu olduğunu kontrol et.';
+    return toast('Yönetim işlemi tamamlanamadı.');
+  }
+  $('adminResult').textContent = data.expires_at
+    ? 'İşlem tamamlandı. Bitiş: ' + new Date(data.expires_at).toLocaleString('tr-TR')
+    : 'İşlem tamamlandı.';
+  toast('Beta yönetim işlemi tamamlandı.');
 }
 
 async function login() {
@@ -575,7 +645,8 @@ function setSide(open) {
 
 function go(id) {
   if (!TITLES[id]) return;
-  if (!betaAccess && id !== 'beta') return showBetaGate('Bu alan yalnızca davetli test kullanıcılarına açıktır.');
+  if (!betaAccess && id !== 'beta' && !(id === 'beta-admin' && isAicOwner)) return showBetaGate('Bu alan yalnızca davetli test kullanıcılarına açıktır.');
+  if (id === 'beta-admin' && !isAicOwner) return showBetaGate('Yönetim paneline erişim yetkin yok.');
   currentPage = id;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + id));
   document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === id));
