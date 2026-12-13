@@ -28,6 +28,7 @@ An AI model cannot be called merely because the frontend exists. A provider/runt
 - `docs/ai-workspace-rollout.md`: secure AI chat/provider design, context permissions, and multi-agent consent.
 - `scripts/check-inline-js.mjs`: lightweight frontend syntax and closed-beta safeguard checks, run by GitHub Actions.
 - `supabase/functions/beta-admin/index.ts`: owner-only beta access and temporary Pro grant/revoke endpoint source; not deployed.
+- The closed-beta landing and Account page expose a Beta Management panel only after the server confirms the signed-in owner; it supports beta/Pro grants and revocations for existing Auth users.
 - `docs/beta-admin-operations.md`: owner workflow, required server secret, and deployment/test checklist.
 - `docs/ai-workspace-rollout.md`: private conversation storage, provider credential boundaries, context grants, and multi-agent consent design.
 - The Project Market UI supports browsing filters, publishing, safe external links, and owner-only listing removal once its table and policies are installed.
