@@ -19,6 +19,9 @@ assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout || 'Inline JavaScr
 assert.match(html, /projects:\s*'Proje Pazarı'/, 'Project page must be registered in navigation.');
 assert.match(html, /workspace:\s*'AI Çalışma Alanı'/, 'AI workspace page must be registered in navigation.');
 assert.match(html, /id="page-workspace"/, 'AI workspace shell must exist.');
+assert.match(html, /id="page-beta-admin"/, 'Owner-only beta admin page must exist.');
+assert.match(html, /async function checkAicOwner\(/, 'Admin UI must verify owner status through the server function.');
+assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared when signed out.');
 assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
 assert.match(html, /AI bağlantısı henüz etkin değil/, 'AI workspace must not pretend a provider is connected.');
 assert.match(html, /function safeHttpUrl\(/, 'External project links must be protocol-checked.');
