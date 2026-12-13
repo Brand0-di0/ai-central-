@@ -21,6 +21,13 @@ AI Central is a mobile-first web app. The current production preview is a small 
 
 An AI model cannot be called merely because the frontend exists. A provider/runtime must be connected on the server side. Never put provider secret keys or Supabase service-role keys in `index.html`, local storage, or any public repository. Do not claim an AI response is real until a configured model has returned it.
 
+## Branch implementation notes
+
+- `docs/closed-beta-rollout.md`: proposed invite-only access, temporary Pro entitlements, and beta RLS.
+- `docs/project-market-rollout.md`: proposed Project Market table, ownership rules, and beta-only RLS.
+- `scripts/check-inline-js.mjs`: lightweight frontend syntax and closed-beta safeguard checks, run by GitHub Actions.
+- The Project Market UI supports browsing filters, publishing, safe external links, and owner-only listing removal once its table and policies are installed.
+
 ## Development safety
 
 - Work on feature branches; do not push unreviewed changes to `main`.
