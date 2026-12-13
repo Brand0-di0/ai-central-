@@ -25,6 +25,7 @@ An AI model cannot be called merely because the frontend exists. A provider/runt
 
 - `docs/closed-beta-rollout.md`: proposed invite-only access, temporary Pro entitlements, and beta RLS.
 - `docs/project-market-rollout.md`: proposed Project Market table, ownership rules, and beta-only RLS.
+- `docs/ai-workspace-rollout.md`: secure AI chat/provider design, context permissions, and multi-agent consent.
 - `scripts/check-inline-js.mjs`: lightweight frontend syntax and closed-beta safeguard checks, run by GitHub Actions.
 - The Project Market UI supports browsing filters, publishing, safe external links, and owner-only listing removal once its table and policies are installed.
 
