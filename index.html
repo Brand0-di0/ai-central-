@@ -326,8 +326,9 @@ function onAuthChange(event, s) {
     betaAccess = false;
     proEntitlement = null;
     if (s) {
-      await ensureProfile(s.user);
       await refreshBetaAccess();
+      if (betaAccess) await ensureProfile(s.user);
+      else profile = null;
     } else {
       profile = null;
     }
