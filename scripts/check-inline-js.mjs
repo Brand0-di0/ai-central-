@@ -61,5 +61,10 @@ assert.match(html, /id="pAvatarFile"/, 'Profile photo upload input must exist.')
 assert.match(html, /async function uploadProfileAvatar\(/, 'Profile photos must use the private storage upload flow.');
 assert.match(html, /aic-avatars/, 'Profile photos must use the private AIC avatar bucket.');
 assert.match(html, /createSignedUrl\(avatarPath, 3600\)/, 'Profile photos must be read using time-limited signed URLs.');
+assert.match(html, /id="guardianStatus"/, 'Owner-only System Guardian dashboard must exist.');
+assert.match(html, /async function runGuardianScan\(/, 'The owner must be able to start a manual Guardian scan.');
+assert.match(html, /async function loadGuardianReports\(/, 'The owner must be able to review Guardian reports.');
+assert.match(html, /review_proposal/, 'Guardian review decisions must be recorded by the server.');
+assert.match(html, /automated_apply:false/, 'Guardian approvals must not silently apply production changes.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, safe links, and client-key safety.');
