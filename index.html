@@ -46,7 +46,7 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 .post p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
 .empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed #3b4a59;border-radius:12px}
 .warn{border:1px solid #6d5a38;background:#2a2419;color:#f4d99e;padding:10px 12px;border-radius:12px;margin:12px 0;font-size:13px}
-.avatar{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#77d9b4,#6b75bc);display:grid;place-items:center;font-size:22px;font-weight:800;color:#101923;flex-shrink:0}
+.avatar{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#77d9b4,#6b75bc);display:grid;place-items:center;font-size:22px;font-weight:800;color:#101923;flex-shrink:0;overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}
 .beta-hero{margin-top:6vh;padding:22px}
 .beta-mark{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#2d8e70,#6d6bd6);font-weight:900;font-size:20px;letter-spacing:1px}
 .beta-kicker{font-size:11px;letter-spacing:2px;color:#9be7c9;font-weight:800;margin:18px 0 6px}
@@ -210,10 +210,13 @@ body.beta-locked main{max-width:520px;padding-top:12px}
           <div class="muted small" id="pHandle">@kullanici</div>
         </div>
       </div>
+      <label class="field">Profil fotoğrafı (PNG, JPG veya WEBP · en fazla 3 MB)<input id="pAvatarFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <button id="btnUploadAvatar">Fotoğrafı yükle</button>
+      <p class="small muted" id="avatarStatus">Fotoğrafın profil görünürlük ayarına göre korunur.</p>
       <label class="field">Görünen ad<input id="pName" maxlength="32"></label>
       <label class="field">Kullanıcı adı<input id="pUser" maxlength="24"></label>
       <label class="field">Hesap görünürlüğü<select id="pVisibility"><option value="public">Herkese açık</option><option value="friends">Yalnızca arkadaşlarım</option><option value="private">Tamamen gizli</option></select></label>
-      <p class="small muted">Hayalet Modu: Hesabın, çevrimiçi durumun ve profilin arkadaşların dışındaki kullanıcılara gösterilmez. Kurucu yetkin ve AIC üzerindeki işlemlerin devam eder. Arkadaşlık bağlantıları özelliği henüz tamamlanmadığı için arkadaş listesi bağlanana kadar “Yalnızca arkadaşlarım” seçeneği seni diğer kullanıcılardan gizler.</p>
+      <p class="small muted">Hayalet Modu: “Tamamen gizli” seçeneği profilini yalnızca sana ve izin verdiğin kişilere gösterir. “Yalnızca arkadaşlarım” seçeneği kabul edilmiş arkadaşlık bağlantılarını kullanır.</p>
       <p class="small muted">Kullanıcı adı: 3-24 karakter (harf, rakam, _ . -); 7 günde 1 kez değiştirilebilir. Görünen ad: 3 gün içinde en fazla 2 kez değiştirilebilir. Kurucu hesabına bu sınırlar uygulanmaz.</p>
       <button class="primary" id="btnSaveProfile">Kaydet</button>
     </div>
@@ -485,6 +488,7 @@ function bind() {
   document.querySelectorAll('[data-admin-action]').forEach(b => b.addEventListener('click', () => runBetaAdmin(b.dataset.adminAction)));
   $('btnLogout').addEventListener('click', logout);
   $('btnSaveProfile').addEventListener('click', saveProfile);
+  $('btnUploadAvatar').addEventListener('click', uploadProfileAvatar);
   $('btnPost').addEventListener('click', addPost);
   $('btnReload').addEventListener('click', loadPosts);
   $('btnFriendSearch').addEventListener('click', searchAicUsers);
@@ -575,7 +579,7 @@ function showBetaGate(message) {
 
 // Giriş yapan kullanıcının profiles satırı yoksa oluşturur (RLS: sadece kendi id'si).
 async function ensureProfile(user) {
-  const cols = 'id,username,display_name,visibility';
+  const cols = 'id,username,display_name,visibility,avatar_path';
   const {data, error} = await sb.from('profiles').select(cols).eq('id', user.id).maybeSingle();
   if (error) { toast('Profil okunamadı: ' + error.message); return; }
   if (data) {
@@ -774,11 +778,50 @@ function renderProfile() {
   if (!profile) return;
   const name = profile.display_name || profile.username || 'Kullanıcı';
   $('pAvatarView').textContent = name.charAt(0).toUpperCase();
+  const avatarPath = profile.avatar_path;
+  if (avatarPath && sb) {
+    sb.storage.from('aic-avatars').createSignedUrl(avatarPath, 3600).then(({data,error}) => {
+      if (!error && data && profile && profile.avatar_path === avatarPath) {
+        $('pAvatarView').innerHTML = '<img src="' + esc(data.signedUrl) + '" alt="Profil fotoğrafı">';
+      }
+    });
+  }
   $('pTitle').textContent = name;
   $('pHandle').textContent = '@' + (profile.username || '');
   $('pName').value = profile.display_name || '';
   $('pUser').value = profile.username || '';
   $('pVisibility').value = profile.visibility || 'public';
+}
+
+async function uploadProfileAvatar() {
+  if (!session || !betaAccess || !profile) return toast('Fotoğraf yüklemek için aktif beta erişimi gerekli.');
+  const file = $('pAvatarFile').files && $('pAvatarFile').files[0];
+  if (!file) return toast('Önce bir fotoğraf seç.');
+  const allowed = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+  if (!allowed[file.type]) return toast('Yalnızca JPG, PNG veya WEBP fotoğraf yükleyebilirsin.');
+  if (file.size > 3 * 1024 * 1024) return toast('Fotoğraf en fazla 3 MB olabilir.');
+  $('btnUploadAvatar').disabled = true;
+  $('avatarStatus').textContent = 'Fotoğraf yükleniyor...';
+  const path = session.user.id + '/avatar-' + Date.now() + '.' + allowed[file.type];
+  const {error:uploadError} = await sb.storage.from('aic-avatars').upload(path,file,{
+    cacheControl:'3600',upsert:false,contentType:file.type
+  });
+  if (uploadError) {
+    $('btnUploadAvatar').disabled = false;
+    $('avatarStatus').textContent = 'Yükleme başarısız.';
+    return toast('Fotoğraf yüklenemedi: ' + uploadError.message);
+  }
+  const {error:profileError} = await sb.from('profiles').update({avatar_path:path}).eq('id',session.user.id);
+  $('btnUploadAvatar').disabled = false;
+  if (profileError) {
+    $('avatarStatus').textContent = 'Fotoğraf yüklendi ancak profile bağlanamadı.';
+    return toast('Profil güncellenemedi: ' + profileError.message);
+  }
+  profile.avatar_path = path;
+  $('pAvatarFile').value = '';
+  $('avatarStatus').textContent = 'Profil fotoğrafın güncellendi.';
+  renderProfile();
+  toast('Profil fotoğrafı güncellendi.');
 }
 
 async function saveProfile() {
