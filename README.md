@@ -17,7 +17,8 @@ AI Central is a mobile-first web application in a closed-beta stage. It currentl
 - Private one-to-one conversations between accepted friends, with RLS-protected message history.
 - Public beta community servers, self-join membership, owner-created servers, manager-controlled channels, and RLS-protected channel chat.
 - Mobile-first themes and local appearance preferences.
-- GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging wiring, and Edge Function type-checking.
+- GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
+- System Guardian read-only health scans, owner report dashboard, and approval/rejection records for review proposals.
 
 ## Production database
 
@@ -34,6 +35,7 @@ The following migrations have been applied to the linked Supabase project:
 - `servers_channels_and_server_chat`
 - `aic_servers_owner_index`
 - `private_profile_avatar_storage`
+- `system_guardian_monitoring_foundation`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
@@ -44,6 +46,7 @@ Friendship and direct-message tables have RLS enabled. Public RPCs for friend re
 3. Find that account's Auth UUID in Supabase Dashboard → Authentication → Users.
 4. In Supabase Dashboard → Edge Functions → Secrets, set `AIC_OWNER_USER_ID` to that UUID.
 5. Sign into AIC with that founder account so the server can initialize the immutable owner identity.
+6. For hourly Guardian scans, set the same long random value as `AIC_GUARDIAN_CRON_SECRET` in Supabase Dashboard → Edge Functions → Secrets and GitHub repository → Settings → Secrets and variables → Actions. Do not share either secret in chat.
 
 Never put a password, service-role key, or provider secret in this repository or in browser storage. Do not send credentials in chat. Follow the account provider's age and guardian-consent requirements.
 
