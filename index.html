@@ -71,6 +71,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button data-page="account">👤 Hesap</button>
     <button data-page="profile">♙ Profilim</button>
     <button data-page="community">◎ Topluluk</button>
+    <button data-page="feedback">✎ Beta geri bildirimi</button>
     <button data-page="customize">✦ Arayüz</button>
     <div class="navlabel">Üretim ve keşif</div>
     <button data-page="projects">✧ Proje Pazarı</button>
@@ -176,6 +177,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <button class="danger" data-admin-action="revoke_pro">Pro erişimini kaldır</button>
       </div>
       <div class="warn" id="adminResult">Yönetim işlemleri sunucu tarafında doğrulanır. Bu panel açılabilse bile veritabanı tabloları kurulmadan işlemler tamamlanmaz.</div>
+      <div class="row" style="margin-top:18px"><h3 style="margin:0">Test geri bildirimleri</h3><button id="btnLoadFeedback">Geri bildirimleri getir</button></div>
+      <div id="adminFeedbackList" class="card"><div class="empty">Geri bildirimleri görmek için yükle.</div></div>
       <p class="small muted">Bu panel hesap daveti göndermez. Davet işlemi Supabase Auth üzerinden yapılır; AIC paneli yalnızca mevcut kullanıcıya erişim/Pro yetkisi verir.</p>
     </div>
   </section>
@@ -214,6 +217,26 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
     <div class="card" id="postList"><div class="empty">Yükleniyor...</div></div>
     <button id="btnReload">Yenile</button>
+  </section>
+
+  <section class="page" id="page-feedback">
+    <div class="card">
+      <h3>✎ Beta geri bildirimi</h3>
+      <p class="muted">Hata, kullanım zorluğu, performans sorunu veya yeni fikirlerini AIC ekibine ilet. Geri bildirimin yalnızca AIC ekibi tarafından incelenir.</p>
+      <label class="field">Konu<select id="feedbackCategory">
+        <option value="bug">Hata / Çalışmıyor</option><option value="usability">Kullanım zorluğu</option>
+        <option value="performance">Performans</option><option value="idea">Yeni özellik fikri</option>
+        <option value="security">Güvenlik / Gizlilik</option><option value="other">Diğer</option>
+      </select></label>
+      <label class="field">Önem<select id="feedbackSeverity">
+        <option value="normal">Normal</option><option value="low">Düşük</option>
+        <option value="high">Yüksek</option><option value="critical">Kritik</option>
+      </select></label>
+      <label class="field">Başlık<input id="feedbackTitle" maxlength="100" placeholder="Örn. Profil kaydetme hatası"></label>
+      <label class="field">Açıklama<textarea id="feedbackMessage" maxlength="3000" placeholder="Ne yapmaya çalışıyordun, ne oldu, ne bekliyordun?"></textarea></label>
+      <button class="primary" id="btnSendFeedback">Geri bildirimi gönder</button>
+      <p class="small muted" id="feedbackStatus">Raporun hesabınla ilişkilendirilir ve AIC yönetim panelinde incelenir.</p>
+    </div>
   </section>
 
   <section class="page" id="page-customize">
@@ -298,7 +321,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz', projects: 'Proje Pazarı'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -364,6 +387,8 @@ function bind() {
   $('btnOwnerAdmin').addEventListener('click', () => go('beta-admin'));
   $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
   $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
+  $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
+  $('btnSendFeedback').addEventListener('click', sendBetaFeedback);
   document.querySelectorAll('[data-admin-action]').forEach(b => b.addEventListener('click', () => runBetaAdmin(b.dataset.adminAction)));
   $('btnLogout').addEventListener('click', logout);
   $('btnSaveProfile').addEventListener('click', saveProfile);
@@ -511,6 +536,49 @@ async function runBetaAdmin(action) {
     ? 'İşlem tamamlandı. Bitiş: ' + new Date(data.expires_at).toLocaleString('tr-TR')
     : 'İşlem tamamlandı.';
   toast('Beta yönetim işlemi tamamlandı.');
+}
+
+async function sendBetaFeedback() {
+  if (!session || !betaAccess || !sb) return toast('Geri bildirim için aktif beta erişimi gerekli.');
+  const title = $('feedbackTitle').value.trim();
+  const message = $('feedbackMessage').value.trim();
+  if (title.length < 4 || title.length > 100) return toast('Başlık 4-100 karakter olmalı.');
+  if (message.length < 10 || message.length > 3000) return toast('Açıklama 10-3000 karakter olmalı.');
+  $('btnSendFeedback').disabled = true;
+  $('feedbackStatus').textContent = 'Gönderiliyor...';
+  const {error} = await sb.from('beta_feedback').insert({
+    user_id: session.user.id,
+    category: $('feedbackCategory').value,
+    severity: $('feedbackSeverity').value,
+    title, message
+  });
+  $('btnSendFeedback').disabled = false;
+  if (error) {
+    $('feedbackStatus').textContent = 'Gönderilemedi. Beta geri bildirim veritabanı kurulmamış olabilir.';
+    return toast('Geri bildirim gönderilemedi.');
+  }
+  $('feedbackTitle').value = '';
+  $('feedbackMessage').value = '';
+  $('feedbackStatus').textContent = 'Teşekkürler! Geri bildirimin AIC ekibine ulaştı.';
+  toast('Geri bildirimin gönderildi.');
+}
+
+async function loadBetaFeedback() {
+  if (!isAicOwner || !sb) return toast('Bu liste yalnızca AIC sahibine açıktır.');
+  const target = $('adminFeedbackList');
+  target.innerHTML = '<div class="empty">Yükleniyor...</div>';
+  const {data, error} = await sb.functions.invoke('beta-admin', {body: {action: 'list_feedback'}});
+  if (error || !data || !data.ok) {
+    target.innerHTML = '<div class="empty">Geri bildirimler alınamadı. Edge Function ve veritabanı kurulmalı.</div>';
+    return;
+  }
+  const items = Array.isArray(data.items) ? data.items : [];
+  target.innerHTML = items.length ? items.map(item =>
+    '<article class="post"><div class="row"><b>' + esc(item.title) + '</b><span class="small muted">' +
+    esc(item.category) + ' · ' + esc(item.severity) + '</span></div><div class="small muted">' +
+    esc(new Date(item.created_at).toLocaleString('tr-TR')) + ' · ' + esc(item.user_id) +
+    '</div><p>' + esc(item.message) + '</p></article>'
+  ).join('') : '<div class="empty">Henüz geri bildirim yok.</div>';
 }
 
 async function login() {
