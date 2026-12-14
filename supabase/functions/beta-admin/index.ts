@@ -67,14 +67,24 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // First successful owner verification bootstraps the single immutable founder identity.
-  // The table has RLS enabled and no client grants; only this service-role path can write it.
+  // Bootstrap once only. Never let a later secret change silently transfer root ownership.
+  // The table has RLS enabled and no client grants; only this verified service-role path can write it.
   if (action === "check_owner") {
-    const { error: ownerSetupError } = await admin.from("aic_owner_identity").upsert({
+    const { error: insertError } = await admin.from("aic_owner_identity").insert({
       singleton: true,
       owner_user_id: ownerUserId,
-    }, { onConflict: "singleton" });
-    if (ownerSetupError) return json({ error: "owner_identity_setup_failed" }, 503);
+    });
+    if (insertError && insertError.code !== "23505") {
+      return json({ error: "owner_identity_setup_failed" }, 503);
+    }
+    const { data: identity, error: identityError } = await admin
+      .from("aic_owner_identity")
+      .select("owner_user_id")
+      .eq("singleton", true)
+      .maybeSingle();
+    if (identityError || identity?.owner_user_id !== ownerUserId) {
+      return json({ error: "owner_identity_mismatch" }, 503);
+    }
     return json({ ok: true, is_owner: true });
   }
 
