@@ -197,6 +197,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <label class="field">Görünen ad<input id="pName" maxlength="32"></label>
       <label class="field">Kullanıcı adı<input id="pUser" maxlength="24"></label>
+      <label class="field">Hesap görünürlüğü<select id="pVisibility"><option value="public">Herkese açık</option><option value="friends">Yalnızca arkadaşlarım</option><option value="private">Tamamen gizli</option></select></label>
+      <p class="small muted">Hayalet Modu: Hesabın, çevrimiçi durumun ve profilin arkadaşların dışındaki kullanıcılara gösterilmez. Kurucu yetkin ve AIC üzerindeki işlemlerin devam eder. Arkadaşlık bağlantıları özelliği henüz tamamlanmadığı için arkadaş listesi bağlanana kadar “Yalnızca arkadaşlarım” seçeneği seni diğer kullanıcılardan gizler.</p>
       <p class="small muted">Kullanıcı adı 3-24 karakter: harf, rakam, _ . -</p>
       <button class="primary" id="btnSaveProfile">Kaydet</button>
     </div>
@@ -471,7 +473,7 @@ function showBetaGate(message) {
 
 // Giriş yapan kullanıcının profiles satırı yoksa oluşturur (RLS: sadece kendi id'si).
 async function ensureProfile(user) {
-  const cols = 'id,username,display_name';
+  const cols = 'id,username,display_name,visibility';
   const {data, error} = await sb.from('profiles').select(cols).eq('id', user.id).maybeSingle();
   if (error) { toast('Profil okunamadı: ' + error.message); return; }
   if (data) { profile = data; return; }
@@ -610,6 +612,7 @@ function renderProfile() {
   $('pHandle').textContent = '@' + (profile.username || '');
   $('pName').value = profile.display_name || '';
   $('pUser').value = profile.username || '';
+  $('pVisibility').value = profile.visibility || 'public';
 }
 
 async function saveProfile() {
@@ -617,9 +620,11 @@ async function saveProfile() {
   const un = $('pUser').value.trim().replace(/^@/, '');
   const dn = $('pName').value.trim().slice(0, 32) || un;
   if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
-  const {error} = await sb.from('profiles').update({display_name: dn, username: un}).eq('id', session.user.id);
+  const visibility = $('pVisibility').value;
+  if (!['public','friends','private'].includes(visibility)) return toast('Geçersiz görünürlük seçimi.');
+  const {error} = await sb.from('profiles').update({display_name: dn, username: un, visibility}).eq('id', session.user.id);
   if (error) return toast(error.code === '23505' ? 'Bu kullanıcı adı alınmış.' : 'Kaydedilemedi: ' + error.message);
-  profile = Object.assign({}, profile, {display_name: dn, username: un});
+  profile = Object.assign({}, profile, {display_name: dn, username: un, visibility});
   renderAuth();
   renderProfile();
   toast('Profil kaydedildi.');
@@ -636,7 +641,7 @@ async function fetchPosts(limit) {
   const ids = [...new Set(data.map(p => p.user_id))];
   const names = {};
   if (ids.length) {
-    const r = await sb.from('profiles').select('id,username,display_name').in('id', ids);
+    const r = await sb.from('profiles').select('id,username,display_name,visibility').in('id', ids);
     (r.data || []).forEach(p => { names[p.id] = p; });
   }
   return {list: data, names: names, err: null};
