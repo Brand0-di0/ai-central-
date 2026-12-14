@@ -63,11 +63,20 @@ Deno.serve(async (req: Request) => {
   if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
-  if (action === "check_owner") return json({ ok: true, is_owner: true });
-
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  // First successful owner verification bootstraps the single immutable founder identity.
+  // The table has RLS enabled and no client grants; only this service-role path can write it.
+  if (action === "check_owner") {
+    const { error: ownerSetupError } = await admin.from("aic_owner_identity").upsert({
+      singleton: true,
+      owner_user_id: ownerUserId,
+    }, { onConflict: "singleton" });
+    if (ownerSetupError) return json({ error: "owner_identity_setup_failed" }, 503);
+    return json({ ok: true, is_owner: true });
+  }
 
   if (action === "list_private_viewers") {
     const { data, error } = await admin
