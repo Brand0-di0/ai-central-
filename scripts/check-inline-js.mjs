@@ -1,0 +1,42 @@
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+
+const html = readFileSync('index.html', 'utf8');
+const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+  .map(match => match[1])
+  .filter(code => code.trim());
+
+assert.equal(inlineScripts.length, 1, 'Expected exactly one inline application script.');
+const tempFile = join(tmpdir(), 'aic-inline-check.js');
+writeFileSync(tempFile, inlineScripts[0]);
+const syntax = spawnSync(process.execPath, ['--check', tempFile], { encoding: 'utf8' });
+try { unlinkSync(tempFile); } catch {}
+assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout || 'Inline JavaScript syntax check failed.');
+
+assert.match(html, /projects:\s*'Proje Pazarı'/, 'Project page must be registered in navigation.');
+assert.match(html, /workspace:\s*'AI Çalışma Alanı'/, 'AI workspace page must be registered in navigation.');
+assert.match(html, /id="page-workspace"/, 'AI workspace shell must exist.');
+assert.match(html, /id="page-beta-admin"/, 'Owner-only beta admin page must exist.');
+assert.match(html, /id="page-feedback"/, 'Beta feedback page must exist.');
+assert.match(html, /async function sendBetaFeedback\(/, 'Beta users must be able to submit feedback.');
+assert.match(html, /if \(isAicOwner\) \{\s*betaAccess = true;/, 'The server-verified root owner must bypass tester expiry.');
+assert.match(html, /AIC Sahibi/, 'The owner role must be clearly identified in the account UI.');
+assert.match(html, /async function checkAicOwner\(/, 'Admin UI must verify owner status through the server function.');
+assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared when signed out.');
+assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
+assert.match(html, /AI bağlantısı henüz etkin değil/, 'AI workspace must not pretend a provider is connected.');
+assert.match(html, /function safeHttpUrl\(/, 'External project links must be protocol-checked.');
+assert.match(html, /async function deleteProject\(/, 'Project owners must be able to remove their own listing.');
+assert.doesNotMatch(html, /async function register\(/, 'Public self-registration must remain disabled during closed beta.');
+assert.doesNotMatch(html, /(?:const|let|var)\s+\w*(?:SERVICE_ROLE|service_role)\w*\s*=/i, 'A service-role key must never be assigned in client HTML.');
+
+assert.match(html, /list_feedback/, 'Owner review action must be wired into the frontend.');
+assert.match(html, /7 günde 1 kez değiştirilebilir/, 'Username changes must show the seven-day limit.');
+assert.match(html, /3 gün içinde en fazla 2 kez değiştirilebilir/, 'Display-name changes must show the rolling three-day limit.');
+assert.match(html, /AIC_USERNAME_COOLDOWN/, 'Username cooldown database errors must be explained.');
+assert.match(html, /AIC_DISPLAY_NAME_LIMIT/, 'Display-name limit database errors must be explained.');
+
+console.log('AIC checks passed: inline JavaScript syntax, beta registration guard, project navigation, safe links, and client-key safety.');

@@ -44,6 +44,14 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 .empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed #3b4a59;border-radius:12px}
 .warn{border:1px solid #6d5a38;background:#2a2419;color:#f4d99e;padding:10px 12px;border-radius:12px;margin:12px 0;font-size:13px}
 .avatar{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#77d9b4,#6b75bc);display:grid;place-items:center;font-size:22px;font-weight:800;color:#101923;flex-shrink:0}
+.beta-hero{margin-top:6vh;padding:22px}
+.beta-mark{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,#2d8e70,#6d6bd6);font-weight:900;font-size:20px;letter-spacing:1px}
+.beta-kicker{font-size:11px;letter-spacing:2px;color:#9be7c9;font-weight:800;margin:18px 0 6px}
+.beta-hero h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0 0 12px}
+.beta-points{display:grid;gap:10px;margin:20px 0}
+.beta-social{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+body.beta-locked #side,body.beta-locked #scrim,body.beta-locked #menuBtn{display:none!important}
+body.beta-locked main{max-width:520px;padding-top:12px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20382f;border:1px solid #477965;color:#d9ffed;padding:10px 14px;border-radius:12px;display:none;z-index:30;max-width:92%;text-align:center}
 </style>
 </head>
@@ -52,17 +60,21 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 <header>
   <button id="menuBtn" aria-label="Menüyü aç">☰</button>
   <div class="brand">AI <span>CENTRAL</span></div>
-  <span class="pill" id="authPill">Misafir</span>
+  <span class="pill" id="authPill">Kapalı Beta</span>
 </header>
 <div id="scrim"></div>
 
 <aside id="side">
   <nav class="nav">
     <button data-page="home" class="active">⌂ Ana sayfa</button>
+    <button data-page="workspace">✧ AI Çalışma Alanı</button>
     <button data-page="account">👤 Hesap</button>
     <button data-page="profile">♙ Profilim</button>
     <button data-page="community">◎ Topluluk</button>
+    <button data-page="feedback">✎ Beta geri bildirimi</button>
     <button data-page="customize">✦ Arayüz</button>
+    <div class="navlabel">Üretim ve keşif</div>
+    <button data-page="projects">✧ Proje Pazarı</button>
     <div class="navlabel">Yakında</div>
     <button data-soon="Mesajlar">✉ Mesajlar</button>
     <button data-soon="Sunucular">▦ Sunucular</button>
@@ -74,7 +86,58 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 <main>
   <div id="configWarn" class="warn hide"></div>
 
-  <section class="page active" id="page-home">
+  <section class="page active" id="page-beta">
+    <div class="card beta-hero">
+      <div class="beta-mark">AIC</div>
+      <p class="beta-kicker">DAVETLİ KAPALI BETA</p>
+      <h1>AI Central'ı ilk deneyenlerden biri ol.</h1>
+      <p class="muted">AIC şu anda herkese açık değil. İlk test kullanıcılarını biz seçeceğiz; geri bildirimleriyle platformu birlikte geliştireceğiz.</p>
+      <div class="beta-points">
+        <div>✦ Yeni özellikleri herkesten önce dene</div>
+        <div>✦ Geliştirme sürecine doğrudan katkı ver</div>
+        <div>✦ Seçilen test kullanıcılarına süreli Pro denemesi</div>
+      </div>
+      <div class="warn" id="betaStatus">Erişim yalnızca davet edilen test kullanıcılarına açıktır.</div>
+      <h3>Test kullanıcısı mısın?</h3>
+      <label class="field">E-posta<input id="betaLoginEmail" type="email" autocomplete="email" placeholder="Davet edildiğin e-posta"></label>
+      <label class="field">Parola<input id="betaLoginPass" type="password" autocomplete="current-password"></label>
+      <button class="primary" id="btnLogin">Giriş yap</button>
+      <button id="btnBetaLogout" class="hide">Bu hesaptan çıkış yap</button>
+      <button id="btnOwnerAdmin" class="hide">AIC Yönetim Paneli</button>
+      <p class="small muted">Genel kayıt kapalıdır. Davet almadan hesap oluşturulamaz.</p>
+      <div class="beta-social">
+        <b>AIC duyuruları</b>
+        <p class="small muted">AIC'nin resmi sosyal medya hesabı ve test başvuru duyuruları yakında paylaşılacak.</p>
+        <span class="small">İlk deneyenlerden biri olmak için duyuruları takip et.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="page-workspace">
+    <div class="card">
+      <h3>✧ AI Çalışma Alanı</h3>
+      <p class="muted">Sohbetlerini, modellerini ve projelerini tek bir alanda yönet. AIC, bağladığın sağlayıcıları tek tek gösterecek.</p>
+      <div class="warn">AI bağlantısı henüz etkin değil. Bu ekranda sahte yanıt üretilmez; gerçek model bağlantısı kurulana kadar sohbet gönderimi kapalıdır.</div>
+      <label class="field">Model sağlayıcısı
+        <select disabled><option>Henüz bağlı sağlayıcı yok</option></select>
+      </label>
+      <label class="field">Sohbet adı<input value="Yeni sohbet" disabled></label>
+      <label class="field">Mesaj<textarea placeholder="AI sağlayıcısı bağlandığında burada sohbet edebileceksin..." disabled></textarea></label>
+      <button class="primary" disabled>Gönder</button>
+      <p class="small muted">ChatGPT, Claude ve diğer sağlayıcılar yalnızca resmî olarak desteklenen bağlantı yöntemleriyle eklenir. Tüketici aboneliği tek başına API erişimi sağlamaz.</p>
+    </div>
+    <div class="card">
+      <h3>Gizlilik ve bağlam izni</h3>
+      <p class="muted">Birden fazla AI birlikte çalıştığında her görev için hangi konuşmaların, dosyaların veya proje bilgilerinin paylaşılacağını sen seçersin.</p>
+      <ul class="small muted">
+        <li>Varsayılan olarak özel sohbetler başka ajanlara açılmaz.</li>
+        <li>Harici sağlayıcıya veri gönderilmeden önce hedef ve paylaşılacak içerik gösterilir.</li>
+        <li>Sağlayıcı parolaları, oturum çerezleri veya gizli anahtarlar sohbet alanına yazılmaz.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="page" id="page-home">
     <div class="card">
       <h3>AI Central'a hoş geldin</h3>
       <p class="muted">Topluluk gönderilerini oku, hesap aç ve profilini düzenle.</p>
@@ -88,26 +151,44 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
   </section>
 
   <section class="page" id="page-account">
-    <div id="authForms">
-      <div class="card">
-        <h3>Giriş yap</h3>
-        <label class="field">E-posta<input id="loginEmail" type="email" autocomplete="email"></label>
-        <label class="field">Parola<input id="loginPass" type="password" autocomplete="current-password"></label>
-        <button class="primary" id="btnLogin">Giriş yap</button>
-      </div>
-      <div class="card">
-        <h3>Kayıt ol</h3>
-        <label class="field">Kullanıcı adı<input id="regUser" maxlength="24" autocomplete="username"></label>
-        <label class="field">E-posta<input id="regEmail" type="email" autocomplete="email"></label>
-        <label class="field">Parola (en az 8 karakter)<input id="regPass" type="password" minlength="8" autocomplete="new-password"></label>
-        <button class="primary" id="btnRegister">Hesap oluştur</button>
-        <p class="small muted">Kayıttan sonra e-postana gelen doğrulama bağlantısına tıkla, sonra giriş yap.</p>
-      </div>
-    </div>
     <div class="card hide" id="accountCard">
       <h3>Hesabın</h3>
       <p class="small muted" id="accEmail"></p>
+      <p class="small muted" id="accountPlan"></p>
       <button id="btnLogout">Çıkış yap</button>
+      <button id="btnOwnerAdminAccount" class="hide">Beta Yönetimi</button>
+    </div>
+  </section>
+
+  <section class="page" id="page-beta-admin">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3>🔐 AIC Beta Yönetimi</h3>
+        <button id="btnAdminBack">Geri</button>
+      </div>
+      <p class="small muted">Bu panel yalnızca sunucuda tanımlı AIC sahibine açılır. Önce test kullanıcısını Supabase Auth üzerinden davet et; ardından kullanıcının UUID bilgisini buraya gir.</p>
+      <label class="field">Test kullanıcısının Auth UUID bilgisi<input id="adminTargetUser" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+      <label class="field">Beta erişim süresi (gün, 1–90)<input id="adminBetaDays" type="number" min="1" max="90" value="14"></label>
+      <button class="primary" data-admin-action="grant_access">Beta erişimi ver</button>
+      <label class="field">Pro deneme süresi (gün, 1–30)<input id="adminProDays" type="number" min="1" max="30" value="14"></label>
+      <button class="primary" data-admin-action="grant_pro">Geçici Pro ver</button>
+      <div class="row" style="margin-top:12px">
+        <button class="danger" data-admin-action="revoke_access">Beta erişimini kaldır</button>
+        <button class="danger" data-admin-action="revoke_pro">Pro erişimini kaldır</button>
+      </div>
+      <div class="warn" id="adminResult">Yönetim işlemleri sunucu tarafında doğrulanır. Bu panel açılabilse bile veritabanı tabloları kurulmadan işlemler tamamlanmaz.</div>
+      <div class="card" style="margin-top:18px">
+        <h3>👻 Kurucu Hayalet Modu — izinli arkadaşlar</h3>
+        <p class="small muted">Hesabını “Tamamen gizli” yap. Buraya eklediğin mevcut AIC hesapları profilini ve paylaşımlarını görebilir. İstediğin zaman erişimlerini kaldırabilirsin.</p>
+        <label class="field">Arkadaşının AIC hesap e-postası<input id="privateViewerEmail" type="email" autocomplete="off" placeholder="arkadas@example.com"></label>
+        <button class="primary" id="btnAddPrivateViewer">Arkadaş ekle ve görünürlük ver</button>
+        <div class="row" style="justify-content:space-between;margin-top:12px"><b>İzin verdiğin hesaplar</b><button id="btnLoadPrivateViewers">Listeyi yenile</button></div>
+        <div id="privateViewerList" class="card"><div class="empty">Listeyi yükle.</div></div>
+        <p class="small muted">Bu izin, arkadaşının kendi hesabıyla giriş yapmış olmasını gerektirir. E-posta adresi AIC'de kayıtlı bir hesaba ait olmalıdır.</p>
+      </div>
+      <div class="row" style="margin-top:18px"><h3 style="margin:0">Test geri bildirimleri</h3><button id="btnLoadFeedback">Geri bildirimleri getir</button></div>
+      <div id="adminFeedbackList" class="card"><div class="empty">Geri bildirimleri görmek için yükle.</div></div>
+      <p class="small muted">Bu panel hesap daveti göndermez. Davet işlemi Supabase Auth üzerinden yapılır; AIC paneli yalnızca mevcut kullanıcıya erişim/Pro yetkisi verir.</p>
     </div>
   </section>
 
@@ -125,7 +206,9 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
       </div>
       <label class="field">Görünen ad<input id="pName" maxlength="32"></label>
       <label class="field">Kullanıcı adı<input id="pUser" maxlength="24"></label>
-      <p class="small muted">Kullanıcı adı 3-24 karakter: harf, rakam, _ . -</p>
+      <label class="field">Hesap görünürlüğü<select id="pVisibility"><option value="public">Herkese açık</option><option value="friends">Yalnızca arkadaşlarım</option><option value="private">Tamamen gizli</option></select></label>
+      <p class="small muted">Hayalet Modu: Hesabın, çevrimiçi durumun ve profilin arkadaşların dışındaki kullanıcılara gösterilmez. Kurucu yetkin ve AIC üzerindeki işlemlerin devam eder. Arkadaşlık bağlantıları özelliği henüz tamamlanmadığı için arkadaş listesi bağlanana kadar “Yalnızca arkadaşlarım” seçeneği seni diğer kullanıcılardan gizler.</p>
+      <p class="small muted">Kullanıcı adı: 3-24 karakter (harf, rakam, _ . -); 7 günde 1 kez değiştirilebilir. Görünen ad: 3 gün içinde en fazla 2 kez değiştirilebilir. Kurucu hesabına bu sınırlar uygulanmaz.</p>
       <button class="primary" id="btnSaveProfile">Kaydet</button>
     </div>
   </section>
@@ -147,6 +230,26 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
     <button id="btnReload">Yenile</button>
   </section>
 
+  <section class="page" id="page-feedback">
+    <div class="card">
+      <h3>✎ Beta geri bildirimi</h3>
+      <p class="muted">Hata, kullanım zorluğu, performans sorunu veya yeni fikirlerini AIC ekibine ilet. Geri bildirimin yalnızca AIC ekibi tarafından incelenir.</p>
+      <label class="field">Konu<select id="feedbackCategory">
+        <option value="bug">Hata / Çalışmıyor</option><option value="usability">Kullanım zorluğu</option>
+        <option value="performance">Performans</option><option value="idea">Yeni özellik fikri</option>
+        <option value="security">Güvenlik / Gizlilik</option><option value="other">Diğer</option>
+      </select></label>
+      <label class="field">Önem<select id="feedbackSeverity">
+        <option value="normal">Normal</option><option value="low">Düşük</option>
+        <option value="high">Yüksek</option><option value="critical">Kritik</option>
+      </select></label>
+      <label class="field">Başlık<input id="feedbackTitle" maxlength="100" placeholder="Örn. Profil kaydetme hatası"></label>
+      <label class="field">Açıklama<textarea id="feedbackMessage" maxlength="3000" placeholder="Ne yapmaya çalışıyordun, ne oldu, ne bekliyordun?"></textarea></label>
+      <button class="primary" id="btnSendFeedback">Geri bildirimi gönder</button>
+      <p class="small muted" id="feedbackStatus">Raporun hesabınla ilişkilendirilir ve AIC yönetim panelinde incelenir.</p>
+    </div>
+  </section>
+
   <section class="page" id="page-customize">
     <div class="card">
       <h3>Tema</h3>
@@ -159,6 +262,49 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
       <button class="primary" id="btnAccent">Vurgu rengini uygula</button>
       <p class="small muted">Bu tercih yalnızca bu cihazda saklanır.</p>
     </div>
+  </section>
+
+
+  <section class="page" id="page-projects">
+    <div class="card">
+      <h3>✧ AIC Proje Pazarı</h3>
+      <p class="muted">Oyunlar, yapay zekâ projeleri, web uygulamaları, manga, animasyon, 3D çalışmalar ve daha fazlasını keşfet.</p>
+      <div class="row">
+        <input id="projectSearch" placeholder="Proje ara..." aria-label="Proje ara" style="flex:1;min-width:180px">
+        <select id="projectCategory" style="flex:1;min-width:140px">
+          <option value="">Tüm kategoriler</option>
+          <option>Web / Uygulama</option><option>Oyun</option><option>Yapay zekâ</option>
+          <option>AI Manga</option><option>AI Anime / Animasyon</option><option>3D / Simülasyon</option>
+          <option>Generatif sanat</option><option>Eğitim</option><option>Diğer</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button data-project-filter="all" class="primary">Tümü</button>
+        <button data-project-filter="free">Ücretsiz</button>
+        <button data-project-filter="paid">Ücretli</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Projeni yayınla</h3>
+      <p class="small muted">Projenin bağlantısını ekle. Fiyatı sen belirlersin; ücretsiz yayınlamak da mümkün.</p>
+      <label class="field">Proje adı<input id="projectTitle" maxlength="80" placeholder="Örn. AI destekli çizgi roman aracı"></label>
+      <label class="field">Açıklama<textarea id="projectDescription" maxlength="1200" placeholder="Projen ne yapıyor?"></textarea></label>
+      <label class="field">Kategori<select id="projectNewCategory">
+        <option>Web / Uygulama</option><option>Oyun</option><option>Yapay zekâ</option>
+        <option>AI Manga</option><option>AI Anime / Animasyon</option><option>3D / Simülasyon</option>
+        <option>Generatif sanat</option><option>Eğitim</option><option>Diğer</option>
+      </select></label>
+      <label class="field">Proje bağlantısı<input id="projectUrl" type="url" placeholder="https://..."></label>
+      <label class="field">Fiyat (TL) — ücretsiz için 0<input id="projectPrice" type="number" min="0" max="100000" step="1" value="0"></label>
+      <div class="warn">Ücretli ilanları şimdilik yayınlayabilir ve fiyatlarını gösterebilirsin. Gerçek ödeme, dosya teslimi ve satıcıya para aktarımı henüz etkin değil; ödeme kuruluşu ve yaş/kimlik şartları tamamlanmadan alıcıdan para alınmayacak.</div>
+      <p id="commissionPreview" class="small muted">10 TL satışta örnek komisyon: 3 TL AIC, 7 TL üretici.</p>
+      <button class="primary" id="btnPublishProject">Projeyi yayınla</button>
+      <span class="small muted" id="projectPublishHint"></span>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:18px">
+      <h3 style="margin:0">Keşfet</h3><button id="btnReloadProjects">Yenile</button>
+    </div>
+    <div id="projectList" class="card"><div class="empty">Projeler yükleniyor...</div></div>
   </section>
 
   <section class="page" id="page-soon">
@@ -186,15 +332,24 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {home: 'Ana sayfa', account: 'Hesap', profile: 'Profilim', community: 'Topluluk', customize: 'Arayüz'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function safeHttpUrl(value) {
+  try { const u = new URL(String(value || '')); return ['https:', 'http:'].includes(u.protocol) ? u.href : null; }
+  catch (_) { return null; }
+}
 
 let sb = null;       // Supabase istemcisi
 let session = null;  // giriş yapmış kullanıcının oturumu
 let profile = null;  // profiles tablosundaki kullanıcı satırı
 let currentPage = 'home';
+let projectItems = [];
+let projectFilter = 'all';
+let betaAccess = false;
+let proEntitlement = null;
+let isAicOwner = false;
 
 function toast(msg) {
   const t = $('toast');
@@ -228,8 +383,8 @@ function init() {
     }
   }
   bind();
+  showBetaGate('AIC kapalı beta aşamasında. Devam etmek için davetli hesabınla giriş yap.');
   renderAuth();
-  loadHomePosts();
 }
 
 function bind() {
@@ -239,39 +394,113 @@ function bind() {
   $('menuBtn').addEventListener('click', () => setSide(!document.body.classList.contains('open')));
   $('scrim').addEventListener('click', () => setSide(false));
   $('btnLogin').addEventListener('click', login);
-  $('btnRegister').addEventListener('click', register);
+  $('btnBetaLogout').addEventListener('click', logout);
+  $('btnOwnerAdmin').addEventListener('click', () => go('beta-admin'));
+  $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
+  $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
+  $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
+  $('btnLoadPrivateViewers').addEventListener('click', loadPrivateViewers);
+  $('btnAddPrivateViewer').addEventListener('click', addPrivateViewer);
+  $('btnSendFeedback').addEventListener('click', sendBetaFeedback);
+  document.querySelectorAll('[data-admin-action]').forEach(b => b.addEventListener('click', () => runBetaAdmin(b.dataset.adminAction)));
   $('btnLogout').addEventListener('click', logout);
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnPost').addEventListener('click', addPost);
   $('btnReload').addEventListener('click', loadPosts);
   $('btnAccent').addEventListener('click', () => saveTheme(null, $('accentInput').value));
+  $('btnPublishProject').addEventListener('click', publishProject);
+  $('btnReloadProjects').addEventListener('click', loadProjects);
+  $('projectSearch').addEventListener('input', renderProjectList);
+  $('projectCategory').addEventListener('change', renderProjectList);
+  document.querySelectorAll('[data-project-filter]').forEach(b => b.addEventListener('click', () => { projectFilter = b.dataset.projectFilter; document.querySelectorAll('[data-project-filter]').forEach(x => x.classList.toggle('primary', x===b)); renderProjectList(); }));
+  $('projectPrice').addEventListener('input', updateCommissionPreview);
 }
 
 /* ---------- Oturum ---------- */
 function onAuthChange(event, s) {
   session = s;
-  // Auth callback'i içinde beklemek sorun çıkarabileceği için işi ertele.
   setTimeout(async () => {
-    if (s) await ensureProfile(s.user);
-    else profile = null;
+    betaAccess = false;
+    proEntitlement = null;
+    if (s) {
+      await checkAicOwner();
+      await refreshBetaAccess();
+      if (betaAccess) await ensureProfile(s.user);
+      else profile = null;
+    } else {
+      profile = null;
+      isAicOwner = false;
+    }
     renderAuth();
-    if (currentPage === 'profile' && !$('pUser').value) renderProfile();
-    if (currentPage === 'community') loadPosts();
-    loadHomePosts();
+    if (betaAccess) {
+      document.body.classList.remove('beta-locked');
+      if (currentPage === 'beta') go('home');
+      if (currentPage === 'profile') renderProfile();
+      if (currentPage === 'community') loadPosts();
+      loadHomePosts();
+    } else {
+      showBetaGate(s ? 'Hesabın henüz test kullanıcıları listesinde değil. AIC ekibinden davet beklemelisin.' : 'Erişim yalnızca davet edilen test kullanıcılarına açıktır.');
+    }
   }, 0);
+}
+
+async function refreshBetaAccess() {
+  if (!sb || !session) return false;
+  // The server-verified root owner is not subject to beta expiry or tester grants.
+  if (isAicOwner) {
+    betaAccess = true;
+    proEntitlement = null;
+    return true;
+  }
+  const access = await sb.from('beta_access').select('user_id,expires_at,revoked_at')
+    .eq('user_id', session.user.id).maybeSingle();
+  if (access.error || !access.data || access.data.revoked_at ||
+      (access.data.expires_at && new Date(access.data.expires_at) <= new Date())) {
+    betaAccess = false;
+    return false;
+  }
+  betaAccess = true;
+  const entitlement = await sb.from('beta_entitlements')
+    .select('plan,status,starts_at,expires_at')
+    .eq('user_id', session.user.id).eq('status','active')
+    .eq('plan','pro').order('expires_at',{ascending:false}).limit(1).maybeSingle();
+  if (!entitlement.error && entitlement.data &&
+      new Date(entitlement.data.starts_at) <= new Date() &&
+      new Date(entitlement.data.expires_at) > new Date()) {
+    proEntitlement = entitlement.data;
+  }
+  return true;
+}
+
+function showBetaGate(message) {
+  betaAccess = false;
+  document.body.classList.add('beta-locked');
+  currentPage = 'beta';
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-beta'));
+  document.querySelectorAll('[data-page]').forEach(p => p.classList.remove('active'));
+  $('betaStatus').textContent = message;
+  window.scrollTo(0, 0);
 }
 
 // Giriş yapan kullanıcının profiles satırı yoksa oluşturur (RLS: sadece kendi id'si).
 async function ensureProfile(user) {
-  const cols = 'id,username,display_name';
+  const cols = 'id,username,display_name,visibility';
   const {data, error} = await sb.from('profiles').select(cols).eq('id', user.id).maybeSingle();
   if (error) { toast('Profil okunamadı: ' + error.message); return; }
-  if (data) { profile = data; return; }
+  if (data) {
+    profile = data;
+    if (isAicOwner && data.visibility !== 'private') {
+      const {error: privacyError} = await sb.from('profiles').update({visibility:'private'}).eq('id',user.id);
+      if (!privacyError) profile.visibility = 'private';
+      else toast('Hayalet modu etkinleştirilemedi; gizlilik migration kurulmalı.');
+    }
+    return;
+  }
 
   const base = (user.user_metadata && user.user_metadata.username) || ('kullanici' + user.id.slice(0, 6));
   const tries = [base, base + '-' + Math.floor(1000 + Math.random() * 9000)];
   for (const uname of tries) {
-    const r = await sb.from('profiles').insert({id: user.id, username: uname, display_name: uname}).select(cols).single();
+    const r = await sb.from('profiles').insert({id: user.id, username: uname, display_name: uname, visibility: isAicOwner ? 'private' : 'public'}).select(cols).single();
     if (!r.error) { profile = r.data; return; }
     if (r.error.code !== '23505') { toast('Profil oluşturulamadı: ' + r.error.message); return; }
   }
@@ -279,40 +508,150 @@ async function ensureProfile(user) {
 }
 
 function renderAuth() {
-  const on = !!session;
-  $('authPill').textContent = on ? ((profile && (profile.display_name || profile.username)) || 'Hesap') : 'Misafir';
-  $('authForms').classList.toggle('hide', on);
+  const on = !!session && betaAccess;
+  const name = profile && (profile.display_name || profile.username);
+  $('authPill').textContent = on ? (isAicOwner ? 'AIC Sahibi' : (proEntitlement ? 'Pro Deneme' : (name || 'Test kullanıcısı'))) : 'Kapalı Beta';
+  $('btnBetaLogout').classList.toggle('hide', !session || on);
   $('accountCard').classList.toggle('hide', !on);
   $('accEmail').textContent = on ? 'Giriş yapılan e-posta: ' + session.user.email : '';
-  $('profileGuest').classList.toggle('hide', on);
+  $('accountPlan').textContent = proEntitlement
+    ? 'Geçici Pro erişimi ' + new Date(proEntitlement.expires_at).toLocaleDateString('tr-TR') + ' tarihine kadar.'
+    : (isAicOwner ? 'Plan: Süresiz kurucu erişimi ve tekil ana yönetici yetkisi.' : 'Plan: Beta erişimi');
+  $('btnOwnerAdmin').classList.toggle('hide', !isAicOwner);
+  $('btnOwnerAdminAccount').classList.toggle('hide', !isAicOwner);
+  $('profileGuest').classList.toggle('hide', !on);
   $('profileForm').classList.toggle('hide', !on);
   $('postInput').disabled = !on;
   $('btnPost').disabled = !on;
-  $('postHint').textContent = on ? '' : 'Gönderi paylaşmak için giriş yap.';
+  $('postHint').textContent = on ? '' : 'Gönderi paylaşmak için beta erişimi gerekli.';
+}
+
+async function checkAicOwner() {
+  isAicOwner = false;
+  if (!sb || !session) return false;
+  try {
+    const {data, error} = await sb.functions.invoke('beta-admin', {body: {action: 'check_owner'}});
+    if (!error && data && data.is_owner === true) isAicOwner = true;
+  } catch (_) {
+    isAicOwner = false;
+  }
+  return isAicOwner;
+}
+
+async function runBetaAdmin(action) {
+  if (!isAicOwner || !sb) return toast('Yönetim yetkisi doğrulanamadı.');
+  const userId = $('adminTargetUser').value.trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
+    return toast('Geçerli bir Auth UUID gir.');
+  }
+  const body = {action, user_id: userId};
+  if (action === 'grant_access') {
+    body.days = Number($('adminBetaDays').value);
+    if (!Number.isInteger(body.days) || body.days < 1 || body.days > 90) return toast('Beta süresi 1–90 gün olmalı.');
+  }
+  if (action === 'grant_pro') {
+    body.days = Number($('adminProDays').value);
+    if (!Number.isInteger(body.days) || body.days < 1 || body.days > 30) return toast('Pro süresi 1–30 gün olmalı.');
+  }
+  $('adminResult').textContent = 'İşlem sunucuda doğrulanıyor...';
+  const {data, error} = await sb.functions.invoke('beta-admin', {body});
+  if (error) {
+    $('adminResult').textContent = 'İşlem başarısız. Edge Function ve beta tablolarının kurulu olduğunu kontrol et.';
+    return toast('Yönetim işlemi tamamlanamadı.');
+  }
+  $('adminResult').textContent = data.expires_at
+    ? 'İşlem tamamlandı. Bitiş: ' + new Date(data.expires_at).toLocaleString('tr-TR')
+    : 'İşlem tamamlandı.';
+  toast('Beta yönetim işlemi tamamlandı.');
+}
+
+async function sendBetaFeedback() {
+  if (!session || !betaAccess || !sb) return toast('Geri bildirim için aktif beta erişimi gerekli.');
+  const title = $('feedbackTitle').value.trim();
+  const message = $('feedbackMessage').value.trim();
+  if (title.length < 4 || title.length > 100) return toast('Başlık 4-100 karakter olmalı.');
+  if (message.length < 10 || message.length > 3000) return toast('Açıklama 10-3000 karakter olmalı.');
+  $('btnSendFeedback').disabled = true;
+  $('feedbackStatus').textContent = 'Gönderiliyor...';
+  const {error} = await sb.from('beta_feedback').insert({
+    user_id: session.user.id,
+    category: $('feedbackCategory').value,
+    severity: $('feedbackSeverity').value,
+    title, message
+  });
+  $('btnSendFeedback').disabled = false;
+  if (error) {
+    $('feedbackStatus').textContent = 'Gönderilemedi. Beta geri bildirim veritabanı kurulmamış olabilir.';
+    return toast('Geri bildirim gönderilemedi.');
+  }
+  $('feedbackTitle').value = '';
+  $('feedbackMessage').value = '';
+  $('feedbackStatus').textContent = 'Teşekkürler! Geri bildirimin AIC ekibine ulaştı.';
+  toast('Geri bildirimin gönderildi.');
+}
+
+async function loadPrivateViewers() {
+  if (!isAicOwner || !sb) return toast('Bu liste yalnızca AIC sahibine açıktır.');
+  const target = $('privateViewerList');
+  target.innerHTML = '<div class="empty">Yükleniyor...</div>';
+  const {data,error} = await sb.functions.invoke('beta-admin',{body:{action:'list_private_viewers'}});
+  if (error || !data || !data.ok) {
+    target.innerHTML = '<div class="empty">Liste alınamadı. Edge Function ve gizlilik migration kurulmalı.</div>';
+    return;
+  }
+  const viewers = Array.isArray(data.viewers) ? data.viewers : [];
+  target.innerHTML = viewers.length ? viewers.map(v =>
+    '<article class="post"><div class="row" style="justify-content:space-between"><span><b>'+esc(v.email || 'E-posta yok')+'</b><div class="small muted">Eklenme: '+esc(new Date(v.added_at).toLocaleDateString('tr-TR'))+'</div></span><button class="danger" data-private-remove="'+esc(v.email || '')+'">Erişimi kaldır</button></div></article>'
+  ).join('') : '<div class="empty">Henüz izin verdiğin arkadaş yok.</div>';
+  target.querySelectorAll('[data-private-remove]').forEach(b => b.addEventListener('click', async () => {
+    const email=b.dataset.privateRemove;
+    if (!email || !confirm(email+' hesabının profilini görme izni kaldırılsın mı?')) return;
+    const result=await sb.functions.invoke('beta-admin',{body:{action:'remove_private_viewer',email}});
+    if (result.error || !result.data?.ok) return toast('Erişim kaldırılamadı.');
+    toast('Arkadaşın erişim listenden çıkarıldı.');
+    await loadPrivateViewers();
+  }));
+}
+
+async function addPrivateViewer() {
+  if (!isAicOwner || !sb) return toast('Bu işlem yalnızca AIC sahibine açıktır.');
+  const email=$('privateViewerEmail').value.trim().toLowerCase();
+  if (!email) return toast('Arkadaşının AIC hesap e-postasını gir.');
+  const {data,error}=await sb.functions.invoke('beta-admin',{body:{action:'add_private_viewer',email}});
+  if (error || !data || !data.ok) {
+    const code=data?.error;
+    return toast(code==='account_not_found' ? 'Bu e-postayla kayıtlı AIC hesabı bulunamadı.' : 'Arkadaş eklenemedi. Edge Function ve migration kurulumunu kontrol et.');
+  }
+  $('privateViewerEmail').value='';
+  toast('Arkadaşın eklendi. Artık gizli profilini görebilir.');
+  await loadPrivateViewers();
+}
+
+async function loadBetaFeedback() {
+  if (!isAicOwner || !sb) return toast('Bu liste yalnızca AIC sahibine açıktır.');
+  const target = $('adminFeedbackList');
+  target.innerHTML = '<div class="empty">Yükleniyor...</div>';
+  const {data, error} = await sb.functions.invoke('beta-admin', {body: {action: 'list_feedback'}});
+  if (error || !data || !data.ok) {
+    target.innerHTML = '<div class="empty">Geri bildirimler alınamadı. Edge Function ve veritabanı kurulmalı.</div>';
+    return;
+  }
+  const items = Array.isArray(data.items) ? data.items : [];
+  target.innerHTML = items.length ? items.map(item =>
+    '<article class="post"><div class="row"><b>' + esc(item.title) + '</b><span class="small muted">' +
+    esc(item.category) + ' · ' + esc(item.severity) + '</span></div><div class="small muted">' +
+    esc(new Date(item.created_at).toLocaleString('tr-TR')) + ' · ' + esc(item.user_id) +
+    '</div><p>' + esc(item.message) + '</p></article>'
+  ).join('') : '<div class="empty">Henüz geri bildirim yok.</div>';
 }
 
 async function login() {
   if (!sb) return toast('Bağlantı ayarlı değil.');
-  const {error} = await sb.auth.signInWithPassword({email: $('loginEmail').value.trim(), password: $('loginPass').value});
+  const {error} = await sb.auth.signInWithPassword({email: $('betaLoginEmail').value.trim(), password: $('betaLoginPass').value});
   if (error) return toast(/confirm/i.test(error.message) ? 'Önce e-postanı doğrula.' : 'Giriş yapılamadı: ' + error.message);
   toast('Giriş yapıldı.');
 }
 
-async function register() {
-  if (!sb) return toast('Bağlantı ayarlı değil.');
-  const email = $('regEmail').value.trim();
-  const pass = $('regPass').value;
-  const un = $('regUser').value.trim();
-  if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
-  if (pass.length < 8) return toast('Parola en az 8 karakter olmalı.');
-  const {data, error} = await sb.auth.signUp({
-    email: email,
-    password: pass,
-    options: {emailRedirectTo: location.origin + location.pathname, data: {username: un}}
-  });
-  if (error) return toast(error.message);
-  toast(data.session ? 'Hesap oluşturuldu.' : 'Doğrulama maili gönderildi. Bağlantıya tıkla, sonra giriş yap.');
-}
 
 async function logout() {
   if (!sb) return;
@@ -329,16 +668,25 @@ function renderProfile() {
   $('pHandle').textContent = '@' + (profile.username || '');
   $('pName').value = profile.display_name || '';
   $('pUser').value = profile.username || '';
+  $('pVisibility').value = profile.visibility || 'public';
 }
 
 async function saveProfile() {
-  if (!session) return toast('Önce giriş yap.');
+  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
   const un = $('pUser').value.trim().replace(/^@/, '');
   const dn = $('pName').value.trim().slice(0, 32) || un;
   if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
-  const {error} = await sb.from('profiles').update({display_name: dn, username: un}).eq('id', session.user.id);
-  if (error) return toast(error.code === '23505' ? 'Bu kullanıcı adı alınmış.' : 'Kaydedilemedi: ' + error.message);
-  profile = Object.assign({}, profile, {display_name: dn, username: un});
+  const visibility = $('pVisibility').value;
+  if (!['public','friends','private'].includes(visibility)) return toast('Geçersiz görünürlük seçimi.');
+  const {error} = await sb.from('profiles').update({display_name: dn, username: un, visibility}).eq('id', session.user.id);
+  if (error) {
+    const message = String(error.message || '');
+    if (error.code === '23505') return toast('Bu kullanıcı adı alınmış.');
+    if (message.includes('AIC_USERNAME_COOLDOWN')) return toast('Kullanıcı adını yalnızca 7 günde bir değiştirebilirsin.');
+    if (message.includes('AIC_DISPLAY_NAME_LIMIT')) return toast('Görünen adını 3 gün içinde en fazla 2 kez değiştirebilirsin.');
+    return toast('Kaydedilemedi: ' + message);
+  }
+  profile = Object.assign({}, profile, {display_name: dn, username: un, visibility});
   renderAuth();
   renderProfile();
   toast('Profil kaydedildi.');
@@ -355,7 +703,7 @@ async function fetchPosts(limit) {
   const ids = [...new Set(data.map(p => p.user_id))];
   const names = {};
   if (ids.length) {
-    const r = await sb.from('profiles').select('id,username,display_name').in('id', ids);
+    const r = await sb.from('profiles').select('id,username,display_name,visibility').in('id', ids);
     (r.data || []).forEach(p => { names[p.id] = p; });
   }
   return {list: data, names: names, err: null};
@@ -389,7 +737,7 @@ async function loadHomePosts() {
 }
 
 async function addPost() {
-  if (!session) return toast('Gönderi için giriş yap.');
+  if (!session || !betaAccess) return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
   const text = $('postInput').value.trim().slice(0, 800);
   if (!text) return toast('Önce bir şey yaz.');
   const {error} = await sb.from('posts').insert({user_id: session.user.id, content: text});
@@ -439,6 +787,8 @@ function setSide(open) {
 
 function go(id) {
   if (!TITLES[id]) return;
+  if (!betaAccess && id !== 'beta' && !(id === 'beta-admin' && isAicOwner)) return showBetaGate('Bu alan yalnızca davetli test kullanıcılarına açıktır.');
+  if (id === 'beta-admin' && !isAicOwner) return showBetaGate('Yönetim paneline erişim yetkin yok.');
   currentPage = id;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + id));
   document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === id));
@@ -447,15 +797,90 @@ function go(id) {
   if (id === 'community') loadPosts();
   if (id === 'home') loadHomePosts();
   if (id === 'profile') renderProfile();
+  if (id === 'projects') loadProjects();
 }
 
 function showSoon(name) {
+  if (!betaAccess) return showBetaGate('Bu alan yalnızca davetli test kullanıcılarına açıktır.');
   currentPage = 'soon';
   $('soonTitle').textContent = name;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-soon'));
   document.querySelectorAll('[data-page]').forEach(b => b.classList.remove('active'));
   setSide(false);
   window.scrollTo(0, 0);
+}
+
+
+/* ---------- Proje pazarı ---------- */
+function updateCommissionPreview() {
+  const price = Math.max(0, Number($('projectPrice').value) || 0);
+  const fee = Math.round(price * 0.30 * 100) / 100;
+  $('commissionPreview').textContent = price > 0
+    ? price.toLocaleString('tr-TR') + ' TL örneğinde: ' + fee.toLocaleString('tr-TR') + ' TL AIC komisyonu, ' + (price-fee).toLocaleString('tr-TR') + ' TL üretici payı (örnek %30).'
+    : 'Ücretsiz paylaşım: AIC komisyonu yok.';
+}
+
+async function loadProjects() {
+  if (!session || !betaAccess) { $('projectList').innerHTML = '<div class="empty">Projeleri görmek için aktif beta erişimi gerekli.</div>'; return; }
+  if (!sb) { $('projectList').innerHTML = '<div class="empty">Projeleri yüklemek için Supabase bağlantısı gerekli.</div>'; return; }
+  const {data,error} = await sb.from('projects').select('id,owner_id,title,description,category,price_try,project_url,created_at').order('created_at',{ascending:false}).limit(100);
+  if (error) {
+    $('projectList').innerHTML = '<div class="empty">Proje Pazarı veritabanı henüz kurulmadı veya erişim izni yok. Önce veritabanı kurulumu gerekiyor.</div>';
+    $('projectPublishHint').textContent = 'Yayınlama şu an veritabanı kurulumu bekliyor.';
+    return;
+  }
+  projectItems = data || [];
+  $('projectPublishHint').textContent = session ? '' : 'Yayınlamak için giriş yap.';
+  renderProjectList();
+}
+
+function renderProjectList() {
+  const q = ($('projectSearch').value || '').toLocaleLowerCase('tr-TR');
+  const cat = $('projectCategory').value;
+  const items = projectItems.filter(p => {
+    const text = (p.title+' '+p.description+' '+p.category).toLocaleLowerCase('tr-TR');
+    return (!q || text.includes(q)) && (!cat || p.category===cat) &&
+      (projectFilter==='all' || (projectFilter==='free' ? Number(p.price_try)===0 : Number(p.price_try)>0));
+  });
+  $('projectList').innerHTML = items.length ? items.map(p => {
+    const own = session && session.user.id===p.owner_id;
+    const price = Number(p.price_try)===0 ? 'Ücretsiz' : Number(p.price_try).toLocaleString('tr-TR')+' TL';
+    const safeUrl = safeHttpUrl(p.project_url);
+    const projectLink = safeUrl ? '<a href="'+esc(safeUrl)+'" target="_blank" rel="noopener noreferrer">Projeyi incele ↗</a>' : '<span class="small muted">Geçersiz proje bağlantısı</span>';
+    return '<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><b>'+esc(price)+'</b></div>'+
+      '<div class="small muted">'+esc(p.category)+' · '+esc(new Date(p.created_at).toLocaleDateString('tr-TR'))+'</div>'+
+      '<p>'+esc(p.description)+'</p><div class="row">'+projectLink+
+      (own ? '<span class="small muted">Senin projen</span><button class="danger" data-project-del="'+esc(p.id)+'">Projeyi kaldır</button>' : '')+
+      (Number(p.price_try)>0 ? '<span class="small muted">Satın alma: ödeme altyapısı bekleniyor</span>' : '')+
+      '</div></article>';
+  }).join('') : '<div class="empty">Bu filtrede henüz proje yok.</div>';
+  $('projectList').querySelectorAll('[data-project-del]').forEach(b => b.addEventListener('click', () => deleteProject(b.dataset.projectDel)));
+}
+
+async function deleteProject(id) {
+  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
+  if (!confirm('Bu proje ilanı kaldırılsın mı?')) return;
+  const {data,error} = await sb.from('projects').delete().eq('id',id).eq('owner_id',session.user.id).select('id');
+  if (error) return toast('Proje kaldırılamadı: '+error.message);
+  if (!data || !data.length) return toast('Proje kaldırılamadı: ilan sana ait değil veya artık yok.');
+  toast('Proje ilanı kaldırıldı.');
+  await loadProjects();
+}
+
+async function publishProject() {
+  if (!session || !betaAccess) return toast('Proje yayınlamak için aktif beta erişimi gerekli.');
+  if (!sb) return toast('Veritabanı bağlantısı yok.');
+  const title=$('projectTitle').value.trim(), description=$('projectDescription').value.trim();
+  const project_url=$('projectUrl').value.trim(), category=$('projectNewCategory').value;
+  const price_try=Number($('projectPrice').value);
+  if (!title || !description || !project_url) return toast('Ad, açıklama ve proje bağlantısı gerekli.');
+  try { const u=new URL(project_url); if (!['https:','http:'].includes(u.protocol)) throw new Error(); }
+  catch(e) { return toast('Geçerli bir http/https proje bağlantısı gir.'); }
+  if (!Number.isFinite(price_try) || price_try<0 || price_try>100000) return toast('Fiyat 0-100.000 TL arasında olmalı.');
+  const {error}=await sb.from('projects').insert({owner_id:session.user.id,title,description,category,price_try,project_url});
+  if (error) return toast('Yayınlanamadı: '+error.message);
+  $('projectTitle').value=''; $('projectDescription').value=''; $('projectUrl').value=''; $('projectPrice').value='0';
+  updateCommissionPreview(); toast('Projen yayınlandı!'); loadProjects();
 }
 
 init();
