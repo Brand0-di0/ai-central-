@@ -34,5 +34,9 @@ assert.doesNotMatch(html, /async function register\(/, 'Public self-registration
 assert.doesNotMatch(html, /(?:const|let|var)\s+\w*(?:SERVICE_ROLE|service_role)\w*\s*=/i, 'A service-role key must never be assigned in client HTML.');
 
 assert.match(html, /list_feedback/, 'Owner review action must be wired into the frontend.');
+assert.match(html, /7 günde 1 kez değiştirilebilir/, 'Username changes must show the seven-day limit.');
+assert.match(html, /3 gün içinde en fazla 2 kez değiştirilebilir/, 'Display-name changes must show the rolling three-day limit.');
+assert.match(html, /AIC_USERNAME_COOLDOWN/, 'Username cooldown database errors must be explained.');
+assert.match(html, /AIC_DISPLAY_NAME_LIMIT/, 'Display-name limit database errors must be explained.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta registration guard, project navigation, safe links, and client-key safety.');
