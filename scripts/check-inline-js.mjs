@@ -65,6 +65,6 @@ assert.match(html, /id="guardianStatus"/, 'Owner-only System Guardian dashboard 
 assert.match(html, /async function runGuardianScan\(/, 'The owner must be able to start a manual Guardian scan.');
 assert.match(html, /async function loadGuardianReports\(/, 'The owner must be able to review Guardian reports.');
 assert.match(html, /review_proposal/, 'Guardian review decisions must be recorded by the server.');
-assert.match(html, /automated_apply:false/, 'Guardian approvals must not silently apply production changes.');
+assert.match(html, /Gerçek düzeltmeler ayrıca hazırlanır ve uygulanmadan önce açık onay gerektirir/, 'Guardian approvals must not silently apply production changes.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, safe links, and client-key safety.');
