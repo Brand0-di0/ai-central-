@@ -2,7 +2,7 @@ name: AIC frontend checks
 
 on:
   push:
-    branches: [aic-foundation]
+    branches: [main, aic-foundation]
   pull_request:
     branches: [main]
 
