@@ -433,6 +433,12 @@ function onAuthChange(event, s) {
 
 async function refreshBetaAccess() {
   if (!sb || !session) return false;
+  // The server-verified root owner is not subject to beta expiry or tester grants.
+  if (isAicOwner) {
+    betaAccess = true;
+    proEntitlement = null;
+    return true;
+  }
   const access = await sb.from('beta_access').select('user_id,expires_at,revoked_at')
     .eq('user_id', session.user.id).maybeSingle();
   if (access.error || !access.data || access.data.revoked_at ||
@@ -483,13 +489,13 @@ async function ensureProfile(user) {
 function renderAuth() {
   const on = !!session && betaAccess;
   const name = profile && (profile.display_name || profile.username);
-  $('authPill').textContent = on ? (proEntitlement ? 'Pro Deneme' : (name || 'Test kullanıcısı')) : 'Kapalı Beta';
+  $('authPill').textContent = on ? (isAicOwner ? 'AIC Sahibi' : (proEntitlement ? 'Pro Deneme' : (name || 'Test kullanıcısı'))) : 'Kapalı Beta';
   $('btnBetaLogout').classList.toggle('hide', !session || on);
   $('accountCard').classList.toggle('hide', !on);
   $('accEmail').textContent = on ? 'Giriş yapılan e-posta: ' + session.user.email : '';
   $('accountPlan').textContent = proEntitlement
     ? 'Geçici Pro erişimi ' + new Date(proEntitlement.expires_at).toLocaleDateString('tr-TR') + ' tarihine kadar.'
-    : 'Plan: Beta erişimi';
+    : (isAicOwner ? 'Plan: Süresiz kurucu erişimi ve tekil ana yönetici yetkisi.' : 'Plan: Beta erişimi');
   $('btnOwnerAdmin').classList.toggle('hide', !isAicOwner);
   $('btnOwnerAdminAccount').classList.toggle('hide', !isAicOwner);
   $('profileGuest').classList.toggle('hide', !on);
