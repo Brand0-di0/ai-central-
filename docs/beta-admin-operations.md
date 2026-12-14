@@ -78,3 +78,15 @@ The current production database has no `beta_access` or `beta_entitlements` tabl
 - The founder's own profile and posts remain available to the founder. The founder's verified identity is exempt from beta expiry and profile-name cooldowns.
 - Regular accounts can change their username once every 7 days. They can change their display name at most twice in any rolling 3-day window. PostgreSQL triggers enforce these rules; browser-side checks are not trusted.
 - The founder allowlist accepts an existing AIC Auth account email. It does not create accounts or send invitations.
+
+
+## Live beta activation checklist
+
+1. Create the dedicated founder user yourself in Supabase Dashboard → Authentication → Users. Choose the email and password there; do not send the password in chat.
+2. Copy that user's Auth UUID.
+3. In Supabase Dashboard → Edge Functions → Secrets, add `AIC_OWNER_USER_ID` with the Auth UUID as its value. Never put this UUID or any service-role key into the frontend.
+4. Sign in to AIC with the founder account. The authenticated `check_owner` action initializes the single founder identity once. The database prevents later identity replacement or deletion.
+5. Add invited testers through the owner-only Beta Management panel by granting their existing Auth UUID beta access. Add private-profile viewers from the founder privacy controls by their AIC account email.
+6. Normal users: username once per rolling 7 days; display name at most twice per rolling 3 days. Database trigger checks are serialized to prevent concurrent requests bypassing the limits.
+
+The current beta is a functional foundation for sign-in, profiles, community posts, project listings, beta feedback, founder controls and theming. AI provider runtime, direct messages, servers/channels, uploads and marketplace checkout/payouts are not yet implemented; these areas remain clearly marked as unavailable rather than simulated.
