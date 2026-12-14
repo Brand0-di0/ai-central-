@@ -68,3 +68,13 @@ Use `grant_pro` with a `days` value from 1 to 30 to issue a Pro trial. The examp
 8. Only then add an owner-only admin panel to the AIC UI.
 
 The current production database has no `beta_access` or `beta_entitlements` tables, and the production function is not deployed. This source file alone does not grant anyone access.
+
+
+## Dedicated founder account and name-change policy
+
+- Create the separate founder Auth account manually in Supabase Auth; the app/assistant never creates, guesses, or stores its password.
+- Set the server-side Edge Function secret `AIC_OWNER_USER_ID` to that account's Auth UUID. The first successful `check_owner` request bootstraps the protected `aic_owner_identity` row.
+- The founder profile is always hidden from ordinary profile searches and profile/post reads. Only the founder and Auth users explicitly added through the owner-only allowlist can view it.
+- The founder's own profile and posts remain available to the founder. The founder's verified identity is exempt from beta expiry and profile-name cooldowns.
+- Regular accounts can change their username once every 7 days. They can change their display name at most twice in any rolling 3-day window. PostgreSQL triggers enforce these rules; browser-side checks are not trusted.
+- The founder allowlist accepts an existing AIC Auth account email. It does not create accounts or send invitations.
