@@ -41,5 +41,15 @@ assert.match(html, /AIC_DISPLAY_NAME_LIMIT/, 'Display-name limit database errors
 assert.match(html, /createBetaAccount/, 'Beta users must be able to create accounts before owner approval.');
 assert.match(html, /beta onayı gerekir/, 'New accounts must remain gated pending owner approval.');
 assert.match(html, /isEmail/, 'Owner beta admin must accept a tester email as the target.');
+assert.match(html, /friends:\s*'Arkadaşlar'/, 'Friend page must be registered.');
+assert.match(html, /messages:\s*'Mesajlar'/, 'Direct-message page must be registered.');
+assert.match(html, /id="page-friends"/, 'Friend request UI must exist.');
+assert.match(html, /id="page-messages"/, 'Direct-message UI must exist.');
+assert.match(html, /async function searchAicUsers\(/, 'Users must be searchable by public username.');
+assert.match(html, /request_aic_friend/, 'Friend request RPC must be wired.');
+assert.match(html, /respond_aic_friend/, 'Friend request acceptance and decline must be wired.');
+assert.match(html, /get_or_create_aic_dm/, 'Direct conversations must be created only for accepted friends.');
+assert.match(html, /async function sendDirectMessage\(/, 'Direct messages must be sendable.');
+assert.doesNotMatch(html, /data-soon="Mesajlar"/, 'Direct messages must not remain a placeholder.');
 
-console.log('AIC checks passed: inline JavaScript syntax, beta registration guard, project navigation, safe links, and client-key safety.');
+console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, safe links, and client-key safety.');
