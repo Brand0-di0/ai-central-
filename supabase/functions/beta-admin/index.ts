@@ -60,10 +60,24 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["check_owner", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
+  if (!["check_owner", "list_feedback", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (action === "check_owner") return json({ ok: true, is_owner: true });
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  if (action === "list_feedback") {
+    const { data, error } = await admin
+      .from("beta_feedback")
+      .select("id,user_id,category,severity,title,message,created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) return json({ error: "feedback_read_failed" }, 500);
+    return json({ ok: true, items: data ?? [] });
+  }
 
   const userId = body.user_id;
   if (typeof userId !== "string" || !uuidPattern.test(userId)) {
@@ -71,9 +85,6 @@ Deno.serve(async (req: Request) => {
   }
   if (userId === ownerUserId) return json({ error: "cannot_change_owner_access" }, 400);
 
-  const admin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
   const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
   if (targetError || !target.user) return json({ error: "target_user_not_found" }, 404);
 
