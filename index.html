@@ -208,7 +208,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">Kullanıcı adı<input id="pUser" maxlength="24"></label>
       <label class="field">Hesap görünürlüğü<select id="pVisibility"><option value="public">Herkese açık</option><option value="friends">Yalnızca arkadaşlarım</option><option value="private">Tamamen gizli</option></select></label>
       <p class="small muted">Hayalet Modu: Hesabın, çevrimiçi durumun ve profilin arkadaşların dışındaki kullanıcılara gösterilmez. Kurucu yetkin ve AIC üzerindeki işlemlerin devam eder. Arkadaşlık bağlantıları özelliği henüz tamamlanmadığı için arkadaş listesi bağlanana kadar “Yalnızca arkadaşlarım” seçeneği seni diğer kullanıcılardan gizler.</p>
-      <p class="small muted">Kullanıcı adı 3-24 karakter: harf, rakam, _ . -</p>
+      <p class="small muted">Kullanıcı adı: 3-24 karakter (harf, rakam, _ . -); 7 günde 1 kez değiştirilebilir. Görünen ad: 3 gün içinde en fazla 2 kez değiştirilebilir. Kurucu hesabına bu sınırlar uygulanmaz.</p>
       <button class="primary" id="btnSaveProfile">Kaydet</button>
     </div>
   </section>
@@ -679,7 +679,13 @@ async function saveProfile() {
   const visibility = $('pVisibility').value;
   if (!['public','friends','private'].includes(visibility)) return toast('Geçersiz görünürlük seçimi.');
   const {error} = await sb.from('profiles').update({display_name: dn, username: un, visibility}).eq('id', session.user.id);
-  if (error) return toast(error.code === '23505' ? 'Bu kullanıcı adı alınmış.' : 'Kaydedilemedi: ' + error.message);
+  if (error) {
+    const message = String(error.message || '');
+    if (error.code === '23505') return toast('Bu kullanıcı adı alınmış.');
+    if (message.includes('AIC_USERNAME_COOLDOWN')) return toast('Kullanıcı adını yalnızca 7 günde bir değiştirebilirsin.');
+    if (message.includes('AIC_DISPLAY_NAME_LIMIT')) return toast('Görünen adını 3 gün içinde en fazla 2 kez değiştirebilirsin.');
+    return toast('Kaydedilemedi: ' + message);
+  }
   profile = Object.assign({}, profile, {display_name: dn, username: un, visibility});
   renderAuth();
   renderProfile();
