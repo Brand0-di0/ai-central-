@@ -38,5 +38,8 @@ assert.match(html, /7 günde 1 kez değiştirilebilir/, 'Username changes must s
 assert.match(html, /3 gün içinde en fazla 2 kez değiştirilebilir/, 'Display-name changes must show the rolling three-day limit.');
 assert.match(html, /AIC_USERNAME_COOLDOWN/, 'Username cooldown database errors must be explained.');
 assert.match(html, /AIC_DISPLAY_NAME_LIMIT/, 'Display-name limit database errors must be explained.');
+assert.match(html, /createBetaAccount/, 'Beta users must be able to create accounts before owner approval.');
+assert.match(html, /beta onayı gerekir/, 'New accounts must remain gated pending owner approval.');
+assert.match(html, /isEmail/, 'Owner beta admin must accept a tester email as the target.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta registration guard, project navigation, safe links, and client-key safety.');
