@@ -194,6 +194,18 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <div class="row" style="margin-top:18px"><h3 style="margin:0">Test geri bildirimleri</h3><button id="btnLoadFeedback">Geri bildirimleri getir</button></div>
       <div id="adminFeedbackList" class="card"><div class="empty">Geri bildirimleri görmek için yükle.</div></div>
+      <div class="card" style="margin-top:18px">
+        <div class="row" style="justify-content:space-between"><h3>🛡 AIC System Guardian</h3><button id="btnGuardianReload">Raporları yenile</button></div>
+        <p class="small muted">Guardian saatlik olarak uygulama ve veritabanı sağlığını kontrol eder. Sorun bulursa rapor ve inceleme önerisi oluşturur. Hiçbir üretim ayarını veya veriyi otomatik değiştirmez.</p>
+        <button class="primary" id="btnGuardianScan">Şimdi tara</button>
+        <p class="small muted" id="guardianStatus">Saatlik tarama, GitHub Actions secret ayarlandıktan sonra çalışır.</p>
+        <div id="guardianRuns" class="card"><div class="empty">Henüz tarama raporu yok.</div></div>
+        <h3>Bulunan sorunlar</h3>
+        <div id="guardianFindings" class="card"><div class="empty">Raporları yükle.</div></div>
+        <h3>İnceleme önerileri</h3>
+        <div id="guardianProposals" class="card"><div class="empty">Bekleyen öneri yok.</div></div>
+        <p class="small muted">“Onayla” yalnızca öneriyi incelenmiş/onaylanmış olarak işaretler. Gerçek düzeltmeler ayrıca hazırlanır ve uygulanmadan önce açık onay gerektirir.</p>
+      </div>
       <p class="small muted">Bu panel hesap daveti göndermez. Davet işlemi Supabase Auth üzerinden yapılır; AIC paneli yalnızca mevcut kullanıcıya erişim/Pro yetkisi verir.</p>
     </div>
   </section>
@@ -482,6 +494,8 @@ function bind() {
   $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
   $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
   $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
+  $('btnGuardianScan').addEventListener('click', runGuardianScan);
+  $('btnGuardianReload').addEventListener('click', loadGuardianReports);
   $('btnLoadPrivateViewers').addEventListener('click', loadPrivateViewers);
   $('btnAddPrivateViewer').addEventListener('click', addPrivateViewer);
   $('btnSendFeedback').addEventListener('click', sendBetaFeedback);
@@ -843,6 +857,76 @@ async function saveProfile() {
   renderAuth();
   renderProfile();
   toast('Profil kaydedildi.');
+}
+
+/* ---------- System Guardian ---------- */
+async function guardianCall(payload) {
+  if (!sb || !session || !isAicOwner) throw new Error('Kurucu yetkisi gerekli.');
+  const {data,error} = await sb.functions.invoke('system-guardian',{body:payload});
+  if (error) throw error;
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+
+async function loadGuardianReports() {
+  if (!session || !isAicOwner) return;
+  $('guardianStatus').textContent = 'Guardian raporları yükleniyor...';
+  try {
+    const data = await guardianCall({action:'list_reports'});
+    $('guardianStatus').textContent = 'Son tarama: ' + (data.runs && data.runs[0] ? new Date(data.runs[0].started_at).toLocaleString('tr-TR') : 'henüz yok');
+    $('guardianRuns').innerHTML = data.runs && data.runs.length ? data.runs.map(r =>
+      '<article class="post"><b>' + esc(r.status.toUpperCase()) + '</b><div class="small muted">' +
+      esc(r.trigger_source) + ' · ' + esc(new Date(r.started_at).toLocaleString('tr-TR')) +
+      '</div><div class="small muted">Kontrol: ' + esc(r.summary && r.summary.checked_tables || 0) +
+      ' tablo · Bulgu: ' + esc(r.summary && r.summary.finding_count || 0) +
+      ' · Kritik: ' + esc(r.summary && r.summary.critical_count || 0) +
+      ' · Uyarı: ' + esc(r.summary && r.summary.warning_count || 0) + '</div></article>'
+    ).join('') : '<div class="empty">Henüz tarama yapılmadı.</div>';
+    $('guardianFindings').innerHTML = data.findings && data.findings.length ? data.findings.map(x =>
+      '<article class="post"><b>' + esc(x.title) + '</b><div class="small muted">' +
+      esc(x.severity.toUpperCase()) + ' · ' + esc(x.category) + ' · ' +
+      esc(new Date(x.created_at).toLocaleString('tr-TR')) + '</div><p>' + esc(x.detail) +
+      '</p><p class="small muted">Öneri: ' + esc(x.recommendation) + '</p></article>'
+    ).join('') : '<div class="empty">Şu ana kadar bulgu yok.</div>';
+    $('guardianProposals').innerHTML = data.proposals && data.proposals.length ? data.proposals.map(p =>
+      '<article class="post"><b>' + esc(p.title) + '</b><div class="small muted">' +
+      esc(p.status.toUpperCase()) + ' · ' + esc(new Date(p.created_at).toLocaleString('tr-TR')) +
+      '</div><p>' + esc(p.description) + '</p>' +
+      (p.status === 'proposed' ? '<div class="row"><button data-guardian-review="approved" data-proposal-id="' + esc(p.id) + '">İncelemeyi onayla</button><button class="danger" data-guardian-review="rejected" data-proposal-id="' + esc(p.id) + '">Reddet</button></div>' : '') +
+      '</article>'
+    ).join('') : '<div class="empty">İnceleme önerisi yok.</div>';
+    $('guardianProposals').querySelectorAll('[data-guardian-review]').forEach(b =>
+      b.addEventListener('click', () => reviewGuardianProposal(b.dataset.proposalId,b.dataset.guardianReview))
+    );
+  } catch (e) {
+    $('guardianStatus').textContent = 'Guardian raporları alınamadı: ' + (e.message || 'Bilinmeyen hata');
+  }
+}
+
+async function runGuardianScan() {
+  if (!session || !isAicOwner) return toast('Guardian taraması yalnızca kurucuya açıktır.');
+  $('btnGuardianScan').disabled = true;
+  $('guardianStatus').textContent = 'Sağlık taraması çalışıyor...';
+  try {
+    const data = await guardianCall({action:'run_scan'});
+    $('guardianStatus').textContent = 'Tarama tamamlandı: ' + data.status + ' · ' + (data.summary && data.summary.finding_count || 0) + ' bulgu.';
+    await loadGuardianReports();
+  } catch (e) {
+    $('guardianStatus').textContent = 'Tarama başlatılamadı: ' + (e.message || 'Bilinmeyen hata');
+  } finally {
+    $('btnGuardianScan').disabled = false;
+  }
+}
+
+async function reviewGuardianProposal(proposalId, decision) {
+  if (!session || !isAicOwner) return toast('Bu işlem yalnızca kurucuya açıktır.');
+  try {
+    await guardianCall({action:'review_proposal',proposal_id:proposalId,decision});
+    toast(decision === 'approved' ? 'Öneri inceleme için onaylandı; hiçbir değişiklik uygulanmadı.' : 'Öneri reddedildi.');
+    await loadGuardianReports();
+  } catch (e) {
+    toast('Öneri güncellenemedi: ' + (e.message || 'Bilinmeyen hata'));
+  }
 }
 
 /* ---------- Sunucular ve kanallar ---------- */
@@ -1261,6 +1345,7 @@ function go(id) {
   if (id === 'friends') loadFriends();
   if (id === 'messages') loadConversations();
   if (id === 'servers') loadAicServers();
+  if (id === 'beta-admin') loadGuardianReports();
 }
 
 function showSoon(name) {
