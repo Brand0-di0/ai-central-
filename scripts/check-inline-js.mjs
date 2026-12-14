@@ -20,6 +20,8 @@ assert.match(html, /projects:\s*'Proje Pazarı'/, 'Project page must be register
 assert.match(html, /workspace:\s*'AI Çalışma Alanı'/, 'AI workspace page must be registered in navigation.');
 assert.match(html, /id="page-workspace"/, 'AI workspace shell must exist.');
 assert.match(html, /id="page-beta-admin"/, 'Owner-only beta admin page must exist.');
+assert.match(html, /id="page-feedback"/, 'Beta feedback page must exist.');
+assert.match(html, /async function sendBetaFeedback\(/, 'Beta users must be able to submit feedback.');
 assert.match(html, /async function checkAicOwner\(/, 'Admin UI must verify owner status through the server function.');
 assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared when signed out.');
 assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
@@ -28,5 +30,7 @@ assert.match(html, /function safeHttpUrl\(/, 'External project links must be pro
 assert.match(html, /async function deleteProject\(/, 'Project owners must be able to remove their own listing.');
 assert.doesNotMatch(html, /async function register\(/, 'Public self-registration must remain disabled during closed beta.');
 assert.doesNotMatch(html, /(?:const|let|var)\s+\w*(?:SERVICE_ROLE|service_role)\w*\s*=/i, 'A service-role key must never be assigned in client HTML.');
+
+assert.match(html, /list_feedback/, 'Owner review action must be wired into the frontend.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta registration guard, project navigation, safe links, and client-key safety.');
