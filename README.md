@@ -15,6 +15,7 @@ AI Central is a mobile-first web application in a closed-beta stage. It currentl
 - Friend search against visible public profiles.
 - Friend request send, accept, decline, cancel, and remove flows.
 - Private one-to-one conversations between accepted friends, with RLS-protected message history.
+- Public beta community servers, self-join membership, owner-created servers, manager-controlled channels, and RLS-protected channel chat.
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging wiring, and Edge Function type-checking.
 
@@ -30,6 +31,7 @@ The following migrations have been applied to the linked Supabase project:
 - `dm_activity_timestamp`
 - `friendship_rpc_rls_hardening`
 - `aic_foreign_key_indexes`
+- `servers_channels_and_server_chat`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
@@ -47,12 +49,11 @@ Never put a password, service-role key, or provider secret in this repository or
 
 - Real AI chat/model runtime and secure provider connections.
 - Server-side provider-key management and per-task context consent.
-- Servers, channels, server roles, and server chat.
 - File/media uploads and storage policies.
 - System Guardian scheduled monitoring, owner alerts, and approval-based repair proposals.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
-- Realtime delivery/presence for direct messages; the current UI loads messages on demand.
+- Realtime delivery/presence for direct messages and server chat; the current UI loads messages on demand.
 - Design Studio and data import/export.
 
 The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
