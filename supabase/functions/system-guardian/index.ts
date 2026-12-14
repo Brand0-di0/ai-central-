@@ -22,7 +22,7 @@ type Finding = {
   fingerprint: string;
 };
 
-async function runScan(admin: ReturnType<typeof createClient>, triggerSource: "hourly" | "manual", ownerConfigured: boolean) {
+async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConfigured: boolean) {
   const { data: run, error: runError } = await admin
     .from("aic_guardian_runs")
     .insert({ trigger_source: triggerSource, status: "running" })
@@ -137,7 +137,7 @@ async function runScan(admin: ReturnType<typeof createClient>, triggerSource: "h
 
   const criticalCount = findings.filter((x) => x.severity === "critical").length;
   const warningCount = findings.filter((x) => x.severity === "warning").length;
-  const insertedFindings = [];
+  const insertedFindings: string[] = [];
   for (const finding of findings) {
     const { data, error } = await admin.from("aic_guardian_findings")
       .insert({ run_id: run.id, ...finding })
