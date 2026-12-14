@@ -22,6 +22,8 @@ assert.match(html, /id="page-workspace"/, 'AI workspace shell must exist.');
 assert.match(html, /id="page-beta-admin"/, 'Owner-only beta admin page must exist.');
 assert.match(html, /id="page-feedback"/, 'Beta feedback page must exist.');
 assert.match(html, /async function sendBetaFeedback\(/, 'Beta users must be able to submit feedback.');
+assert.match(html, /if \(isAicOwner\) \{\s*betaAccess = true;/, 'The server-verified root owner must bypass tester expiry.');
+assert.match(html, /AIC Sahibi/, 'The owner role must be clearly identified in the account UI.');
 assert.match(html, /async function checkAicOwner\(/, 'Admin UI must verify owner status through the server function.');
 assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared when signed out.');
 assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
