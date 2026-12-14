@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["check_owner", "list_feedback", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
+  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (action === "check_owner") return json({ ok: true, is_owner: true });
@@ -68,6 +68,56 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  if (action === "list_private_viewers") {
+    const { data, error } = await admin
+      .from("aic_private_viewers")
+      .select("viewer_id,added_at")
+      .eq("owner_id", ownerUserId)
+      .order("added_at", { ascending: false });
+    if (error) return json({ error: "private_viewers_read_failed" }, 500);
+    const viewers = [];
+    for (const row of data ?? []) {
+      const { data: userData } = await admin.auth.admin.getUserById(row.viewer_id);
+      viewers.push({
+        user_id: row.viewer_id,
+        email: userData.user?.email ?? null,
+        added_at: row.added_at,
+      });
+    }
+    return json({ ok: true, viewers });
+  }
+
+  if (action === "add_private_viewer" || action === "remove_private_viewer") {
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!email || email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      return json({ error: "valid_email_required" }, 400);
+    }
+
+    let matchedUser = null;
+    for (let page = 1; page <= 10 && !matchedUser; page++) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) return json({ error: "user_lookup_failed" }, 500);
+      matchedUser = (data.users ?? []).find((u) => (u.email ?? "").toLowerCase() === email) ?? null;
+      if (!data.users || data.users.length < 1000) break;
+    }
+    if (!matchedUser) return json({ error: "account_not_found" }, 404);
+    if (matchedUser.id === ownerUserId) return json({ error: "cannot_add_owner_as_viewer" }, 400);
+
+    if (action === "add_private_viewer") {
+      const { error } = await admin.from("aic_private_viewers").upsert({
+        owner_id: ownerUserId,
+        viewer_id: matchedUser.id,
+      }, { onConflict: "owner_id,viewer_id" });
+      if (error) return json({ error: "private_viewer_add_failed" }, 500);
+      return json({ ok: true, action, viewer: { user_id: matchedUser.id, email: matchedUser.email } });
+    }
+
+    const { error } = await admin.from("aic_private_viewers")
+      .delete().eq("owner_id", ownerUserId).eq("viewer_id", matchedUser.id);
+    if (error) return json({ error: "private_viewer_remove_failed" }, 500);
+    return json({ ok: true, action, viewer: { user_id: matchedUser.id, email: matchedUser.email } });
+  }
 
   if (action === "list_feedback") {
     const { data, error } = await admin
