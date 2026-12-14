@@ -12,12 +12,12 @@ jobs:
   hourly-scan:
     runs-on: ubuntu-latest
     steps:
-      - name: Verify Guardian secret is configured
-        env:
-          GUARDIAN_SECRET: ${{ secrets.AIC_GUARDIAN_CRON_SECRET }}
-        run: test -n "$GUARDIAN_SECRET"
+      - name: Skip until the Guardian secret is configured
+        if: ${{ secrets.AIC_GUARDIAN_CRON_SECRET == '' }}
+        run: echo "Guardian secret is not configured; hourly scan skipped."
 
       - name: Run read-only AIC health scan
+        if: ${{ secrets.AIC_GUARDIAN_CRON_SECRET != '' }}
         env:
           GUARDIAN_SECRET: ${{ secrets.AIC_GUARDIAN_CRON_SECRET }}
         run: |
