@@ -861,6 +861,7 @@ async function openAicServer(serverId) {
     .select('role').eq('server_id',serverId).eq('user_id',session.user.id).maybeSingle();
   if (!membership) return toast('Önce sunucuya katılmalısın.');
   activeServerId = serverId;
+  activeServerChannelId = null;
   activeServerName = server.name;
   activeServerDescription = server.description || '';
   activeServerRole = membership.role;
