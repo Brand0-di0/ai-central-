@@ -6,6 +6,20 @@
 
 The function accepts only authenticated requests from the AIC GitHub Pages origin and only the single owner account configured server-side.
 
+## Single-owner root authority
+
+AIC has exactly one root owner: the Auth user whose UUID is stored in the server-side `AIC_OWNER_USER_ID` secret. This identity is not assigned by a browser field, profile name, email display value, client-side role, or database row writable by a tester.
+
+- Only that authenticated account can call owner actions. All other accounts are rejected by the Edge Function before any privileged operation.
+- There are no co-owners, moderators with root privileges, delegated superadmins, or AI-agent superadmin identities.
+- The root owner's beta access is permanent and does not depend on a tester grant or expiry date. The frontend only enables this bypass after the Edge Function verifies the signed-in account.
+- Owner-targeted grant/revoke actions are rejected, preventing accidental removal of the root owner's authority.
+- AI features and automation must never receive the service-role key or the root owner's identity token. They may prepare proposals, but cannot silently exercise root privileges.
+- The owner can grant or revoke ordinary tester access and temporary Pro trials. Additional owner powers must be implemented as explicit server-verified actions, not as client-only buttons.
+
+**Important:** “Root owner” means sole application administrator, not immunity from the hosting provider, Supabase organization owner controls, account recovery rules, or applicable law. Keep account recovery and MFA under the owner's control; do not share the owner login or service-role secret.
+
+
 Supported actions:
 
 - `grant_access`: grant an existing Auth user beta access for 1–90 days.
