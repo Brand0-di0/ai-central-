@@ -177,6 +177,15 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <button class="danger" data-admin-action="revoke_pro">Pro erişimini kaldır</button>
       </div>
       <div class="warn" id="adminResult">Yönetim işlemleri sunucu tarafında doğrulanır. Bu panel açılabilse bile veritabanı tabloları kurulmadan işlemler tamamlanmaz.</div>
+      <div class="card" style="margin-top:18px">
+        <h3>👻 Kurucu Hayalet Modu — izinli arkadaşlar</h3>
+        <p class="small muted">Hesabını “Tamamen gizli” yap. Buraya eklediğin mevcut AIC hesapları profilini ve paylaşımlarını görebilir. İstediğin zaman erişimlerini kaldırabilirsin.</p>
+        <label class="field">Arkadaşının AIC hesap e-postası<input id="privateViewerEmail" type="email" autocomplete="off" placeholder="arkadas@example.com"></label>
+        <button class="primary" id="btnAddPrivateViewer">Arkadaş ekle ve görünürlük ver</button>
+        <div class="row" style="justify-content:space-between;margin-top:12px"><b>İzin verdiğin hesaplar</b><button id="btnLoadPrivateViewers">Listeyi yenile</button></div>
+        <div id="privateViewerList" class="card"><div class="empty">Listeyi yükle.</div></div>
+        <p class="small muted">Bu izin, arkadaşının kendi hesabıyla giriş yapmış olmasını gerektirir. E-posta adresi AIC'de kayıtlı bir hesaba ait olmalıdır.</p>
+      </div>
       <div class="row" style="margin-top:18px"><h3 style="margin:0">Test geri bildirimleri</h3><button id="btnLoadFeedback">Geri bildirimleri getir</button></div>
       <div id="adminFeedbackList" class="card"><div class="empty">Geri bildirimleri görmek için yükle.</div></div>
       <p class="small muted">Bu panel hesap daveti göndermez. Davet işlemi Supabase Auth üzerinden yapılır; AIC paneli yalnızca mevcut kullanıcıya erişim/Pro yetkisi verir.</p>
@@ -390,6 +399,8 @@ function bind() {
   $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
   $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
   $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
+  $('btnLoadPrivateViewers').addEventListener('click', loadPrivateViewers);
+  $('btnAddPrivateViewer').addEventListener('click', addPrivateViewer);
   $('btnSendFeedback').addEventListener('click', sendBetaFeedback);
   document.querySelectorAll('[data-admin-action]').forEach(b => b.addEventListener('click', () => runBetaAdmin(b.dataset.adminAction)));
   $('btnLogout').addEventListener('click', logout);
@@ -476,12 +487,20 @@ async function ensureProfile(user) {
   const cols = 'id,username,display_name,visibility';
   const {data, error} = await sb.from('profiles').select(cols).eq('id', user.id).maybeSingle();
   if (error) { toast('Profil okunamadı: ' + error.message); return; }
-  if (data) { profile = data; return; }
+  if (data) {
+    profile = data;
+    if (isAicOwner && data.visibility !== 'private') {
+      const {error: privacyError} = await sb.from('profiles').update({visibility:'private'}).eq('id',user.id);
+      if (!privacyError) profile.visibility = 'private';
+      else toast('Hayalet modu etkinleştirilemedi; gizlilik migration kurulmalı.');
+    }
+    return;
+  }
 
   const base = (user.user_metadata && user.user_metadata.username) || ('kullanici' + user.id.slice(0, 6));
   const tries = [base, base + '-' + Math.floor(1000 + Math.random() * 9000)];
   for (const uname of tries) {
-    const r = await sb.from('profiles').insert({id: user.id, username: uname, display_name: uname}).select(cols).single();
+    const r = await sb.from('profiles').insert({id: user.id, username: uname, display_name: uname, visibility: isAicOwner ? 'private' : 'public'}).select(cols).single();
     if (!r.error) { profile = r.data; return; }
     if (r.error.code !== '23505') { toast('Profil oluşturulamadı: ' + r.error.message); return; }
   }
@@ -569,6 +588,43 @@ async function sendBetaFeedback() {
   $('feedbackMessage').value = '';
   $('feedbackStatus').textContent = 'Teşekkürler! Geri bildirimin AIC ekibine ulaştı.';
   toast('Geri bildirimin gönderildi.');
+}
+
+async function loadPrivateViewers() {
+  if (!isAicOwner || !sb) return toast('Bu liste yalnızca AIC sahibine açıktır.');
+  const target = $('privateViewerList');
+  target.innerHTML = '<div class="empty">Yükleniyor...</div>';
+  const {data,error} = await sb.functions.invoke('beta-admin',{body:{action:'list_private_viewers'}});
+  if (error || !data || !data.ok) {
+    target.innerHTML = '<div class="empty">Liste alınamadı. Edge Function ve gizlilik migration kurulmalı.</div>';
+    return;
+  }
+  const viewers = Array.isArray(data.viewers) ? data.viewers : [];
+  target.innerHTML = viewers.length ? viewers.map(v =>
+    '<article class="post"><div class="row" style="justify-content:space-between"><span><b>'+esc(v.email || 'E-posta yok')+'</b><div class="small muted">Eklenme: '+esc(new Date(v.added_at).toLocaleDateString('tr-TR'))+'</div></span><button class="danger" data-private-remove="'+esc(v.email || '')+'">Erişimi kaldır</button></div></article>'
+  ).join('') : '<div class="empty">Henüz izin verdiğin arkadaş yok.</div>';
+  target.querySelectorAll('[data-private-remove]').forEach(b => b.addEventListener('click', async () => {
+    const email=b.dataset.privateRemove;
+    if (!email || !confirm(email+' hesabının profilini görme izni kaldırılsın mı?')) return;
+    const result=await sb.functions.invoke('beta-admin',{body:{action:'remove_private_viewer',email}});
+    if (result.error || !result.data?.ok) return toast('Erişim kaldırılamadı.');
+    toast('Arkadaşın erişim listenden çıkarıldı.');
+    await loadPrivateViewers();
+  }));
+}
+
+async function addPrivateViewer() {
+  if (!isAicOwner || !sb) return toast('Bu işlem yalnızca AIC sahibine açıktır.');
+  const email=$('privateViewerEmail').value.trim().toLowerCase();
+  if (!email) return toast('Arkadaşının AIC hesap e-postasını gir.');
+  const {data,error}=await sb.functions.invoke('beta-admin',{body:{action:'add_private_viewer',email}});
+  if (error || !data || !data.ok) {
+    const code=data?.error;
+    return toast(code==='account_not_found' ? 'Bu e-postayla kayıtlı AIC hesabı bulunamadı.' : 'Arkadaş eklenemedi. Edge Function ve migration kurulumunu kontrol et.');
+  }
+  $('privateViewerEmail').value='';
+  toast('Arkadaşın eklendi. Artık gizli profilini görebilir.');
+  await loadPrivateViewers();
 }
 
 async function loadBetaFeedback() {
