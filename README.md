@@ -36,6 +36,7 @@ The following migrations have been applied to the linked Supabase project:
 - `aic_servers_owner_index`
 - `private_profile_avatar_storage`
 - `system_guardian_monitoring_foundation`
+- `guardian_proposal_indexes`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
