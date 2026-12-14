@@ -148,14 +148,28 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, items: data ?? [] });
   }
 
-  const userId = body.user_id;
-  if (typeof userId !== "string" || !uuidPattern.test(userId)) {
-    return json({ error: "invalid_user_id" }, 400);
+  let targetUser = null;
+  if (typeof body.user_id === "string" && uuidPattern.test(body.user_id)) {
+    const { data, error } = await admin.auth.admin.getUserById(body.user_id);
+    if (error || !data.user) return json({ error: "target_user_not_found" }, 404);
+    targetUser = data.user;
+  } else if (typeof body.email === "string") {
+    const email = body.email.trim().toLowerCase();
+    if (!email || email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      return json({ error: "valid_email_or_user_id_required" }, 400);
+    }
+    for (let page = 1; page <= 10 && !targetUser; page++) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) return json({ error: "user_lookup_failed" }, 500);
+      targetUser = (data.users ?? []).find((u) => (u.email ?? "").toLowerCase() === email) ?? null;
+      if (!data.users || data.users.length < 1000) break;
+    }
+    if (!targetUser) return json({ error: "target_user_not_found" }, 404);
+  } else {
+    return json({ error: "valid_email_or_user_id_required" }, 400);
   }
+  const userId = targetUser.id;
   if (userId === ownerUserId) return json({ error: "cannot_change_owner_access" }, 400);
-
-  const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
-  if (targetError || !target.user) return json({ error: "target_user_not_found" }, 404);
 
   if (action === "grant_access") {
     const days = body.days;
