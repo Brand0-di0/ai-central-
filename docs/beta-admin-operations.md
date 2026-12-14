@@ -90,3 +90,11 @@ The current production database has no `beta_access` or `beta_entitlements` tabl
 6. Normal users: username once per rolling 7 days; display name at most twice per rolling 3 days. Database trigger checks are serialized to prevent concurrent requests bypassing the limits.
 
 The current beta is a functional foundation for sign-in, profiles, community posts, project listings, beta feedback, founder controls and theming. AI provider runtime, direct messages, servers/channels, uploads and marketplace checkout/payouts are not yet implemented; these areas remain clearly marked as unavailable rather than simulated.
+
+
+### Tester self-registration
+
+- Testers may create their own AIC Auth account from the beta entry screen with an email and password.
+- Account creation does not grant beta access. The account remains behind the beta gate until the founder approves it.
+- The founder can grant or revoke beta access using either the tester's email address or Auth UUID in the Beta Management panel.
+- Email confirmation follows the Supabase Auth project's configured email-confirmation setting.
