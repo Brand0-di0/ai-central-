@@ -40,6 +40,7 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .post{border-top:1px solid var(--line);padding:12px 0}
 .post:first-child{border-top:0}
+.server-channel-list{display:flex;gap:8px;overflow-x:auto;padding:6px 0}.channel-button{white-space:nowrap;flex:0 0 auto}
 .dm-list{display:grid;gap:8px;max-height:48vh;overflow:auto;margin:12px 0}.dm-message{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#0d1721;overflow-wrap:anywhere}.dm-message.mine{border-color:#5365a0;background:#182038;margin-left:8%}.conversation-button{display:block;width:100%;text-align:left;margin:6px 0}.conversation-button:focus,.conversation-button:hover{border-color:var(--accent)}
 
 .post p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -80,7 +81,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="navlabel">Yakında</div>
     <button data-page="friends">♧ Arkadaşlar</button>
     <button data-page="messages">✉ Mesajlar</button>
-    <button data-soon="Sunucular">▦ Sunucular</button>
+    <button data-page="servers">▦ Sunucular</button>
     <button data-soon="Design Studio">✧ Design Studio</button>
     <button data-soon="Verilerim">⇩ Verilerim</button>
   </nav>
@@ -347,6 +348,36 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
   </section>
 
+  <section class="page" id="page-servers">
+    <div class="card">
+      <h3>▦ Sunucular</h3>
+      <p class="small muted">Topluluk sunucularına katıl veya kendi sunucunu oluştur. Sunucular beta üyelerine açıktır.</p>
+      <label class="field">Sunucu adı<input id="serverNameInput" maxlength="48" placeholder="Örn. Oyun ve sohbet"></label>
+      <label class="field">Açıklama<textarea id="serverDescriptionInput" maxlength="500" placeholder="Sunucunu kısaca tanıt..."></textarea></label>
+      <button class="primary" id="btnCreateServer">Sunucu oluştur</button>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3>Keşfet</h3><button id="btnReloadServers">Yenile</button></div>
+      <div id="serverDirectory"><div class="empty">Sunucular yükleniyor...</div></div>
+    </div>
+    <div class="card hide" id="serverWorkspace">
+      <div class="row" style="justify-content:space-between">
+        <div><h3 id="activeServerTitle">Sunucu</h3><p id="activeServerDescription" class="small muted"></p></div>
+        <button id="btnLeaveServer" class="danger">Sunucudan ayrıl</button>
+      </div>
+      <div class="server-channel-list" id="serverChannelList"></div>
+      <div class="row" style="margin-top:12px">
+        <input id="serverChannelName" maxlength="32" placeholder="kanal-adi" style="flex:1;min-width:130px">
+        <button id="btnCreateServerChannel">Kanal oluştur</button>
+      </div>
+      <div class="small muted" id="serverChannelHint">Kanal oluşturma yalnızca sunucu sahibi ve yöneticilerine açıktır.</div>
+      <h3 id="activeServerChannelTitle">Bir kanal seç</h3>
+      <div id="serverMessageList" class="dm-list"><div class="empty">Mesajları görmek için kanal seç.</div></div>
+      <label class="field">Mesaj<textarea id="serverMessageInput" maxlength="2000" placeholder="Sunucuya mesaj yaz..." disabled></textarea></label>
+      <button class="primary" id="btnSendServerMessage" disabled>Gönder</button>
+    </div>
+  </section>
+
   <section class="page" id="page-soon">
     <div class="card">
       <h3 id="soonTitle"></h3>
@@ -372,7 +403,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -390,6 +421,11 @@ let projectFilter = 'all';
 let activeDmId = null;
 let activeDmUserId = null;
 let activeDmUserName = '';
+let activeServerId = null;
+let activeServerName = '';
+let activeServerDescription = '';
+let activeServerRole = '';
+let activeServerChannelId = null;
 let betaAccess = false;
 let proEntitlement = null;
 let isAicOwner = false;
@@ -456,6 +492,11 @@ function bind() {
   $('btnReloadFriends').addEventListener('click', loadFriends);
   $('btnReloadConversations').addEventListener('click', loadConversations);
   $('btnSendDirectMessage').addEventListener('click', sendDirectMessage);
+  $('btnCreateServer').addEventListener('click', createAicServer);
+  $('btnReloadServers').addEventListener('click', loadAicServers);
+  $('btnCreateServerChannel').addEventListener('click', createAicServerChannel);
+  $('btnLeaveServer').addEventListener('click', leaveAicServer);
+  $('btnSendServerMessage').addEventListener('click', sendAicServerMessage);
   $('directMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDirectMessage(); } });
   $('btnAccent').addEventListener('click', () => saveTheme(null, $('accentInput').value));
   $('btnPublishProject').addEventListener('click', publishProject);
@@ -761,6 +802,153 @@ async function saveProfile() {
   toast('Profil kaydedildi.');
 }
 
+/* ---------- Sunucular ve kanallar ---------- */
+async function loadAicServers() {
+  if (!session || !betaAccess) return;
+  const target = $('serverDirectory');
+  target.innerHTML = '<div class="empty">Sunucular yükleniyor...</div>';
+  const {data,error} = await sb.from('aic_servers')
+    .select('id,owner_id,name,description,created_at')
+    .order('created_at',{ascending:false})
+    .limit(100);
+  if (error) { target.innerHTML = '<div class="empty">Sunucular yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  const {data:members} = await sb.from('aic_server_members').select('server_id,role').eq('user_id',session.user.id);
+  const membership = {};
+  (members || []).forEach(m => membership[m.server_id] = m.role);
+  const rows = data || [];
+  target.innerHTML = rows.length ? rows.map(s => {
+    const role = membership[s.id];
+    const action = role
+      ? '<button data-server-open="' + esc(s.id) + '">Aç</button>'
+      : '<button data-server-join="' + esc(s.id) + '">Katıl</button>';
+    return '<article class="post"><div class="row" style="justify-content:space-between"><div><b>' + esc(s.name) + '</b><div class="small muted">' + esc(s.description || 'Açıklama yok') + '</div><div class="small muted">' + (role ? 'Üyesin · ' + esc(role) : 'Açık sunucu') + '</div></div>' + action + '</div></article>';
+  }).join('') : '<div class="empty">Henüz sunucu yok. İlk sunucuyu sen oluşturabilirsin.</div>';
+  target.querySelectorAll('[data-server-join]').forEach(b => b.addEventListener('click', () => joinAicServer(b.dataset.serverJoin)));
+  target.querySelectorAll('[data-server-open]').forEach(b => b.addEventListener('click', () => openAicServer(b.dataset.serverOpen)));
+}
+
+async function createAicServer() {
+  if (!session || !betaAccess) return toast('Sunucu oluşturmak için aktif beta erişimi gerekli.');
+  const name = $('serverNameInput').value.trim();
+  const description = $('serverDescriptionInput').value.trim();
+  if (name.length < 2 || name.length > 48) return toast('Sunucu adı 2-48 karakter olmalı.');
+  if (description.length > 500) return toast('Açıklama 500 karakteri aşamaz.');
+  const {data,error} = await sb.from('aic_servers')
+    .insert({owner_id:session.user.id,name,description})
+    .select('id')
+    .single();
+  if (error) return toast('Sunucu oluşturulamadı: ' + error.message);
+  $('serverNameInput').value = '';
+  $('serverDescriptionInput').value = '';
+  toast('Sunucu oluşturuldu.');
+  await loadAicServers();
+  await openAicServer(data.id);
+}
+
+async function joinAicServer(serverId) {
+  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
+  const {error} = await sb.from('aic_server_members').insert({server_id:serverId,user_id:session.user.id,role:'member'});
+  if (error && !String(error.message).includes('duplicate key')) return toast('Sunucuya katılınamadı: ' + error.message);
+  toast(error ? 'Zaten bu sunucunun üyesisin.' : 'Sunucuya katıldın.');
+  await loadAicServers();
+}
+
+async function openAicServer(serverId) {
+  const {data:server,error} = await sb.from('aic_servers')
+    .select('id,name,description,owner_id').eq('id',serverId).maybeSingle();
+  if (error || !server) return toast('Sunucu bulunamadı veya erişimin yok.');
+  const {data:membership} = await sb.from('aic_server_members')
+    .select('role').eq('server_id',serverId).eq('user_id',session.user.id).maybeSingle();
+  if (!membership) return toast('Önce sunucuya katılmalısın.');
+  activeServerId = serverId;
+  activeServerName = server.name;
+  activeServerDescription = server.description || '';
+  activeServerRole = membership.role;
+  $('serverWorkspace').classList.remove('hide');
+  $('activeServerTitle').textContent = server.name;
+  $('activeServerDescription').textContent = activeServerDescription;
+  $('btnLeaveServer').classList.toggle('hide', membership.role === 'owner');
+  $('serverChannelName').disabled = !['owner','admin'].includes(membership.role);
+  $('btnCreateServerChannel').disabled = !['owner','admin'].includes(membership.role);
+  $('serverChannelHint').textContent = ['owner','admin'].includes(membership.role)
+    ? 'Kanal adında küçük harf, rakam, tire ve alt çizgi kullan.'
+    : 'Kanal oluşturma yalnızca sunucu sahibi ve yöneticilerine açıktır.';
+  await loadAicServerChannels();
+}
+
+async function loadAicServerChannels() {
+  if (!activeServerId) return;
+  const target = $('serverChannelList');
+  const {data,error} = await sb.from('aic_server_channels')
+    .select('id,name,topic,position').eq('server_id',activeServerId)
+    .order('position').order('created_at');
+  if (error) { target.innerHTML = '<div class="empty">Kanallar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  const rows = data || [];
+  target.innerHTML = rows.length ? rows.map(c =>
+    '<button class="channel-button" data-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '"># ' + esc(c.name) + '</button>'
+  ).join('') : '<div class="empty">Bu sunucuda kanal yok.</div>';
+  target.querySelectorAll('[data-server-channel]').forEach(b => b.addEventListener('click', () => openAicServerChannel(b.dataset.serverChannel,b.dataset.channelName)));
+  if (rows.length && !activeServerChannelId) await openAicServerChannel(rows[0].id,rows[0].name);
+}
+
+async function createAicServerChannel() {
+  if (!activeServerId || !['owner','admin'].includes(activeServerRole)) return toast('Kanal oluşturma yetkin yok.');
+  const name = $('serverChannelName').value.trim().toLowerCase().replace(/\s+/g,'-');
+  if (!/^[a-z0-9][a-z0-9_-]{1,31}$/.test(name)) return toast('Kanal adı 2-32 karakter olmalı; harf, rakam, tire veya _ kullan.');
+  const {error} = await sb.from('aic_server_channels').insert({server_id:activeServerId,name,topic:''});
+  if (error) return toast('Kanal oluşturulamadı: ' + error.message);
+  $('serverChannelName').value = '';
+  toast('Kanal oluşturuldu.');
+  await loadAicServerChannels();
+}
+
+async function openAicServerChannel(channelId, channelName) {
+  activeServerChannelId = channelId;
+  $('activeServerChannelTitle').textContent = '# ' + channelName;
+  $('serverMessageInput').disabled = false;
+  $('btnSendServerMessage').disabled = false;
+  await loadAicServerMessages();
+}
+
+async function loadAicServerMessages() {
+  if (!activeServerChannelId) return;
+  const target = $('serverMessageList');
+  target.innerHTML = '<div class="empty">Mesajlar yükleniyor...</div>';
+  const {data,error} = await sb.from('aic_server_messages')
+    .select('id,sender_id,content,created_at')
+    .eq('channel_id',activeServerChannelId)
+    .order('created_at',{ascending:true})
+    .limit(100);
+  if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  target.innerHTML = data && data.length ? data.map(m => {
+    const mine = m.sender_id === session.user.id;
+    return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (mine ? 'Sen' : 'Üye') + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
+  }).join('') : '<div class="empty">Henüz mesaj yok.</div>';
+}
+
+async function sendAicServerMessage() {
+  if (!activeServerChannelId || !session || !betaAccess) return toast('Önce bir sunucu kanalı seç.');
+  const content = $('serverMessageInput').value.trim();
+  if (!content) return;
+  if (content.length > 2000) return toast('Mesaj en fazla 2000 karakter olabilir.');
+  const {error} = await sb.from('aic_server_messages').insert({channel_id:activeServerChannelId,sender_id:session.user.id,content});
+  if (error) return toast('Mesaj gönderilemedi: ' + error.message);
+  $('serverMessageInput').value = '';
+  await loadAicServerMessages();
+}
+
+async function leaveAicServer() {
+  if (!activeServerId || activeServerRole === 'owner') return toast('Sunucu sahibi sunucudan ayrılamaz.');
+  const {error} = await sb.from('aic_server_members').delete()
+    .eq('server_id',activeServerId).eq('user_id',session.user.id);
+  if (error) return toast('Sunucudan ayrılamadın: ' + error.message);
+  activeServerId = null;
+  activeServerChannelId = null;
+  $('serverWorkspace').classList.add('hide');
+  toast('Sunucudan ayrıldın.');
+  await loadAicServers();
+}
+
 /* ---------- Arkadaşlıklar ---------- */
 async function searchAicUsers() {
   if (!session || !betaAccess) return toast('Bu alan için aktif beta erişimi gerekli.');
@@ -1028,6 +1216,7 @@ function go(id) {
   if (id === 'projects') loadProjects();
   if (id === 'friends') loadFriends();
   if (id === 'messages') loadConversations();
+  if (id === 'servers') loadAicServers();
 }
 
 function showSoon(name) {
