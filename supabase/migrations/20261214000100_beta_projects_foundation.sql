@@ -65,6 +65,27 @@ create policy "Users can read their own beta entitlements"
 
 grant select on public.beta_access, public.beta_entitlements to authenticated;
 
+-- Structured feedback submitted by invited beta testers.
+create table if not exists public.beta_feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  category text not null check (category in ('bug','idea','usability','performance','security','other')),
+  severity text not null default 'normal' check (severity in ('low','normal','high','critical')),
+  title text not null check (char_length(title) between 4 and 100),
+  message text not null check (char_length(message) between 10 and 3000),
+  created_at timestamptz not null default now()
+);
+create index if not exists beta_feedback_created_idx on public.beta_feedback (created_at desc);
+create index if not exists beta_feedback_user_created_idx on public.beta_feedback (user_id, created_at desc);
+alter table public.beta_feedback enable row level security;
+create policy "Beta users can submit their own feedback"
+  on public.beta_feedback for insert to authenticated
+  with check ((select auth.uid()) = user_id and (select private.has_beta_access()));
+create policy "Beta users can read their own feedback"
+  on public.beta_feedback for select to authenticated
+  using ((select auth.uid()) = user_id and (select private.has_beta_access()));
+grant select, insert on public.beta_feedback to authenticated;
+
 -- Restrict the existing social foundation to invited beta members.
 alter table public.profiles enable row level security;
 alter table public.posts enable row level security;
