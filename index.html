@@ -545,7 +545,7 @@ async function runBetaAdmin(action) {
   if (!isAicOwner || !sb) return toast('Yönetim yetkisi doğrulanamadı.');
   const target = $('adminTargetUser').value.trim();
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(target);
-  const isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(target);
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target);
   if (!isUuid && !isEmail) return toast('Geçerli bir AIC e-postası veya Auth UUID gir.');
   const body = {action};
   if (isUuid) body.user_id = target; else body.email = target;
