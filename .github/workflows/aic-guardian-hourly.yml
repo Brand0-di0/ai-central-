@@ -1,0 +1,29 @@
+name: AIC System Guardian hourly scan
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hourly-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Guardian secret is configured
+        env:
+          GUARDIAN_SECRET: ${{ secrets.AIC_GUARDIAN_CRON_SECRET }}
+        run: test -n "$GUARDIAN_SECRET"
+
+      - name: Run read-only AIC health scan
+        env:
+          GUARDIAN_SECRET: ${{ secrets.AIC_GUARDIAN_CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            "https://tzbopbxjobrrlvdhaphf.supabase.co/functions/v1/system-guardian" \
+            --header "Content-Type: application/json" \
+            --header "x-aic-guardian-secret: $GUARDIAN_SECRET" \
+            --data '{"action":"scheduled_scan"}'
