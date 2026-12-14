@@ -27,3 +27,5 @@ jobs:
           deno-version: v2.x
       - name: Type-check owner-only beta admin function
         run: deno check supabase/functions/beta-admin/index.ts
+      - name: Type-check System Guardian function
+        run: deno check supabase/functions/system-guardian/index.ts
