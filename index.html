@@ -102,9 +102,11 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">E-posta<input id="betaLoginEmail" type="email" autocomplete="email" placeholder="Davet edildiğin e-posta"></label>
       <label class="field">Parola<input id="betaLoginPass" type="password" autocomplete="current-password"></label>
       <button class="primary" id="btnLogin">Giriş yap</button>
+      <label class="field">Yeni hesap için parola<input id="betaSignupPass" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></label>
+      <button id="btnSignup">Hesap oluştur (beta onayı gerekir)</button>
       <button id="btnBetaLogout" class="hide">Bu hesaptan çıkış yap</button>
       <button id="btnOwnerAdmin" class="hide">AIC Yönetim Paneli</button>
-      <p class="small muted">Genel kayıt kapalıdır. Davet almadan hesap oluşturulamaz.</p>
+      <p class="small muted">Hesap oluşturabilirsin; ancak topluluğa giriş için AIC kurucusunun beta onayı gerekir. Parolanı kimseyle paylaşma.</p>
       <div class="beta-social">
         <b>AIC duyuruları</b>
         <p class="small muted">AIC'nin resmi sosyal medya hesabı ve test başvuru duyuruları yakında paylaşılacak.</p>
@@ -166,8 +168,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <h3>🔐 AIC Beta Yönetimi</h3>
         <button id="btnAdminBack">Geri</button>
       </div>
-      <p class="small muted">Bu panel yalnızca sunucuda tanımlı AIC sahibine açılır. Önce test kullanıcısını Supabase Auth üzerinden davet et; ardından kullanıcının UUID bilgisini buraya gir.</p>
-      <label class="field">Test kullanıcısının Auth UUID bilgisi<input id="adminTargetUser" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+      <p class="small muted">Bu panel yalnızca sunucuda tanımlı AIC sahibine açılır. Test kullanıcıları hesap oluşturduktan sonra e-posta adresleriyle erişim verebilirsin.</p>
+      <label class="field">Test kullanıcısının AIC e-postası veya Auth UUID bilgisi<input id="adminTargetUser" autocomplete="off" placeholder="test@example.com veya UUID"></label>
       <label class="field">Beta erişim süresi (gün, 1–90)<input id="adminBetaDays" type="number" min="1" max="90" value="14"></label>
       <button class="primary" data-admin-action="grant_access">Beta erişimi ver</button>
       <label class="field">Pro deneme süresi (gün, 1–30)<input id="adminProDays" type="number" min="1" max="30" value="14"></label>
@@ -394,6 +396,7 @@ function bind() {
   $('menuBtn').addEventListener('click', () => setSide(!document.body.classList.contains('open')));
   $('scrim').addEventListener('click', () => setSide(false));
   $('btnLogin').addEventListener('click', login);
+  $('btnSignup').addEventListener('click', createBetaAccount);
   $('btnBetaLogout').addEventListener('click', logout);
   $('btnOwnerAdmin').addEventListener('click', () => go('beta-admin'));
   $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
@@ -540,11 +543,12 @@ async function checkAicOwner() {
 
 async function runBetaAdmin(action) {
   if (!isAicOwner || !sb) return toast('Yönetim yetkisi doğrulanamadı.');
-  const userId = $('adminTargetUser').value.trim();
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
-    return toast('Geçerli bir Auth UUID gir.');
-  }
-  const body = {action, user_id: userId};
+  const target = $('adminTargetUser').value.trim();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(target);
+  const isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(target);
+  if (!isUuid && !isEmail) return toast('Geçerli bir AIC e-postası veya Auth UUID gir.');
+  const body = {action};
+  if (isUuid) body.user_id = target; else body.email = target;
   if (action === 'grant_access') {
     body.days = Number($('adminBetaDays').value);
     if (!Number.isInteger(body.days) || body.days < 1 || body.days > 90) return toast('Beta süresi 1–90 gün olmalı.');
@@ -652,6 +656,24 @@ async function login() {
   toast('Giriş yapıldı.');
 }
 
+
+async function createBetaAccount() {
+  if (!sb) return toast('Bağlantı ayarlı değil.');
+  const email = $('betaLoginEmail').value.trim().toLowerCase();
+  const password = $('betaSignupPass').value;
+  if (!email) return toast('Hesap oluşturmak için e-posta gir.');
+  if (password.length < 8) return toast('Parola en az 8 karakter olmalı.');
+  $('btnSignup').disabled = true;
+  const {data, error} = await sb.auth.signUp({email, password});
+  $('btnSignup').disabled = false;
+  if (error) return toast('Hesap oluşturulamadı: ' + error.message);
+  $('betaSignupPass').value = '';
+  if (data.session) {
+    toast('Hesap oluşturuldu. Erişim için kurucu beta onayı bekleniyor.');
+  } else {
+    toast('Hesap oluşturuldu. E-postanı doğrula; ardından kurucu beta onayı gerekecek.');
+  }
+}
 
 async function logout() {
   if (!sb) return;
