@@ -1,0 +1,249 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const allowedOrigin = "https://brand0-di0.github.io";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": allowedOrigin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-aic-guardian-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+  });
+
+type Finding = {
+  severity: "info" | "warning" | "critical";
+  category: string;
+  title: string;
+  detail: string;
+  recommendation: string;
+  fingerprint: string;
+};
+
+async function runScan(admin: ReturnType<typeof createClient>, triggerSource: "hourly" | "manual", ownerConfigured: boolean) {
+  const { data: run, error: runError } = await admin
+    .from("aic_guardian_runs")
+    .insert({ trigger_source: triggerSource, status: "running" })
+    .select("id")
+    .single();
+  if (runError || !run) return json({ error: "guardian_run_create_failed" }, 500);
+
+  const findings: Finding[] = [];
+  const add = (finding: Finding) => findings.push(finding);
+
+  try {
+    const appResponse = await fetch("https://brand0-di0.github.io/ai-central-/", { redirect: "follow" });
+    const appHtml = await appResponse.text();
+    if (!appResponse.ok || !appHtml.includes("<title>AI Central</title>")) {
+      add({
+        severity: "critical",
+        category: "frontend",
+        title: "AIC web uygulaması kontrolü başarısız",
+        detail: "GitHub Pages yanıtı beklenen HTTP durumunu veya uygulama başlığını döndürmedi.",
+        recommendation: "GitHub Pages deployment geçmişini ve son başarılı ana dal derlemesini elle incele. Otomatik dosya değişikliği yapılmadı.",
+        fingerprint: "frontend-pages-check",
+      });
+    }
+  } catch {
+    add({
+      severity: "critical",
+      category: "frontend",
+      title: "AIC web uygulamasına ulaşılamadı",
+      detail: "GitHub Pages adresine yapılan sağlık isteği tamamlanamadı.",
+      recommendation: "GitHub Pages servis durumunu ve deployment geçmişini kontrol et. Otomatik düzeltme yapılmadı.",
+      fingerprint: "frontend-pages-fetch",
+    });
+  }
+
+  try {
+    const authResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/health`);
+    if (!authResponse.ok) {
+      add({
+        severity: "critical",
+        category: "supabase-auth",
+        title: "Supabase Auth sağlık kontrolü başarısız",
+        detail: `Auth sağlık endpoint'i HTTP ${authResponse.status} yanıtı verdi.`,
+        recommendation: "Supabase Auth durumunu ve proje günlüklerini incele. Otomatik yapılandırma değişikliği yapılmadı.",
+        fingerprint: "supabase-auth-health",
+      });
+    }
+  } catch {
+    add({
+      severity: "critical",
+      category: "supabase-auth",
+      title: "Supabase Auth endpoint'ine ulaşılamadı",
+      detail: "Auth sağlık isteği tamamlanamadı.",
+      recommendation: "Supabase servis durumunu ve ağ erişimini kontrol et. Otomatik düzeltme yapılmadı.",
+      fingerprint: "supabase-auth-fetch",
+    });
+  }
+
+  const requiredTables = [
+    "profiles",
+    "posts",
+    "beta_access",
+    "beta_entitlements",
+    "beta_feedback",
+    "projects",
+    "aic_friendships",
+    "aic_direct_conversations",
+    "aic_direct_messages",
+    "aic_servers",
+    "aic_server_members",
+    "aic_server_channels",
+    "aic_server_messages",
+    "aic_guardian_runs",
+    "aic_guardian_findings",
+    "aic_guardian_proposals",
+  ];
+  for (const table of requiredTables) {
+    const { error } = await admin.from(table).select("*", { head: true, count: "exact" }).limit(1);
+    if (error) {
+      add({
+        severity: "critical",
+        category: "database",
+        title: `Veritabanı tablosu kontrol edilemedi: ${table}`,
+        detail: "Beklenen tablo sorgusu başarısız oldu. Ayrıntı güvenlik amacıyla genel tutuldu.",
+        recommendation: "Tablonun migration geçmişini ve Supabase API erişimini incele. Guardian şema değişikliği uygulamaz.",
+        fingerprint: `table-check-${table}`,
+      });
+    }
+  }
+
+  const { data: bucket, error: bucketError } = await admin.storage.getBucket("aic-avatars");
+  if (bucketError || !bucket || bucket.public) {
+    add({
+      severity: "warning",
+      category: "storage",
+      title: "Profil fotoğrafı deposu beklenen özel ayarda değil",
+      detail: "aic-avatars deposu bulunamadı veya özel erişim ayarı doğrulanamadı.",
+      recommendation: "Supabase Storage bölümünde aic-avatars deposunun private olduğunu ve RLS politikalarının etkin olduğunu elle kontrol et.",
+      fingerprint: "avatar-bucket-private",
+    });
+  }
+
+  if (!ownerConfigured) {
+    add({
+      severity: "warning",
+      category: "founder-setup",
+      title: "Kurucu hesabı henüz yapılandırılmamış",
+      detail: "AIC_OWNER_USER_ID Edge Function secret bulunamadı veya geçerli bir UUID değil.",
+      recommendation: "Kurucu Auth UUID bilgisini Supabase Edge Function Secrets bölümünde AIC_OWNER_USER_ID olarak yapılandır. Kimlik bilgisini sohbetlerde paylaşma.",
+      fingerprint: "founder-owner-secret",
+    });
+  }
+
+  const criticalCount = findings.filter((x) => x.severity === "critical").length;
+  const warningCount = findings.filter((x) => x.severity === "warning").length;
+  const insertedFindings = [];
+  for (const finding of findings) {
+    const { data, error } = await admin.from("aic_guardian_findings")
+      .insert({ run_id: run.id, ...finding })
+      .select("id")
+      .single();
+    if (error || !data) continue;
+    insertedFindings.push(data.id);
+    await admin.from("aic_guardian_proposals").insert({
+      finding_id: data.id,
+      title: `İnceleme: ${finding.title}`,
+      description: finding.recommendation,
+      proposed_action: { kind: "manual_review", automated_apply: false },
+      status: "proposed",
+    });
+  }
+
+  const status = criticalCount > 0 ? "failed" : warningCount > 0 ? "warning" : "completed";
+  const summary = {
+    checked_tables: requiredTables.length,
+    finding_count: findings.length,
+    critical_count: criticalCount,
+    warning_count: warningCount,
+    proposal_count: insertedFindings.length,
+  };
+  const { error: updateError } = await admin.from("aic_guardian_runs")
+    .update({ status, summary, completed_at: new Date().toISOString() })
+    .eq("id", run.id);
+  if (updateError) return json({ error: "guardian_run_finalize_failed", run_id: run.id }, 500);
+  return json({ ok: true, run_id: run.id, status, summary });
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (req.method === "OPTIONS") {
+    if (origin && origin !== allowedOrigin) return new Response(null, { status: 403, headers: corsHeaders });
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (origin && origin !== allowedOrigin) return json({ error: "origin_not_allowed" }, 403);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const ownerUserId = Deno.env.get("AIC_OWNER_USER_ID") || "";
+  const cronSecret = Deno.env.get("AIC_GUARDIAN_CRON_SECRET") || "";
+  const ownerConfigured = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerUserId);
+
+  if (!supabaseUrl || !serviceRoleKey) return json({ error: "server_not_configured" }, 503);
+  const rawBody = await req.text();
+  if (rawBody.length > 4096) return json({ error: "request_too_large" }, 413);
+  let body: Record<string, unknown>;
+  try { body = JSON.parse(rawBody) as Record<string, unknown>; }
+  catch { return json({ error: "invalid_json" }, 400); }
+
+  const action = body.action;
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  if (action === "scheduled_scan") {
+    if (!cronSecret || req.headers.get("x-aic-guardian-secret") !== cronSecret) {
+      return json({ error: "scheduled_scan_unauthorized" }, 401);
+    }
+    return await runScan(admin, "hourly", ownerConfigured);
+  }
+
+  if (!["run_scan", "list_reports", "review_proposal"].includes(String(action))) {
+    return json({ error: "unsupported_action" }, 400);
+  }
+  if (!anonKey || !ownerConfigured) return json({ error: "owner_setup_required" }, 503);
+  const authorization = req.headers.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) return json({ error: "unauthorized" }, 401);
+  const authClient = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: authData, error: authError } = await authClient.auth.getUser(token);
+  if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
+  if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
+
+  if (action === "run_scan") return await runScan(admin, "manual", ownerConfigured);
+
+  if (action === "list_reports") {
+    const [runs, findings, proposals] = await Promise.all([
+      admin.from("aic_guardian_runs").select("id,trigger_source,status,summary,started_at,completed_at").order("started_at", { ascending: false }).limit(10),
+      admin.from("aic_guardian_findings").select("id,run_id,severity,category,title,detail,recommendation,created_at").order("created_at", { ascending: false }).limit(100),
+      admin.from("aic_guardian_proposals").select("id,finding_id,title,description,status,created_at,reviewed_at").order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (runs.error || findings.error || proposals.error) return json({ error: "guardian_reports_read_failed" }, 500);
+    return json({ ok: true, runs: runs.data ?? [], findings: findings.data ?? [], proposals: proposals.data ?? [] });
+  }
+
+  const proposalId = typeof body.proposal_id === "string" ? body.proposal_id : "";
+  const decision = body.decision;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(proposalId)
+      || !["approved", "rejected"].includes(String(decision))) {
+    return json({ error: "valid_proposal_and_decision_required" }, 400);
+  }
+  const { data, error } = await admin.from("aic_guardian_proposals")
+    .update({ status: decision, reviewed_by: ownerUserId, reviewed_at: new Date().toISOString() })
+    .eq("id", proposalId)
+    .eq("status", "proposed")
+    .select("id,status")
+    .maybeSingle();
+  if (error) return json({ error: "proposal_review_failed" }, 500);
+  if (!data) return json({ error: "proposal_not_pending" }, 409);
+  return json({ ok: true, proposal: data, note: "Approval records review only; no production change was applied." });
+});
