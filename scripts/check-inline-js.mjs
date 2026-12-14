@@ -51,5 +51,11 @@ assert.match(html, /respond_aic_friend/, 'Friend request acceptance and decline 
 assert.match(html, /get_or_create_aic_dm/, 'Direct conversations must be created only for accepted friends.');
 assert.match(html, /async function sendDirectMessage\(/, 'Direct messages must be sendable.');
 assert.doesNotMatch(html, /data-soon="Mesajlar"/, 'Direct messages must not remain a placeholder.');
+assert.match(html, /servers:\s*'Sunucular'/, 'Server page must be registered.');
+assert.match(html, /id="page-servers"/, 'Server directory and chat UI must exist.');
+assert.match(html, /async function createAicServer\(/, 'Beta users must be able to create servers.');
+assert.match(html, /async function createAicServerChannel\(/, 'Server managers must be able to create channels.');
+assert.match(html, /async function sendAicServerMessage\(/, 'Server members must be able to send channel messages.');
+assert.doesNotMatch(html, /data-soon="Sunucular"/, 'Servers must not remain a placeholder.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, safe links, and client-key safety.');
