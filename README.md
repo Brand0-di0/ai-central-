@@ -1,48 +1,74 @@
 # AI Central
 
-AI Central is a mobile-first web app. The current production preview is a small Supabase-backed community/profile prototype, not yet a complete AI platform.
+AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
-## Current verified foundation
+## Implemented foundation
 
-- GitHub Pages deployment from the `main` branch.
-- Supabase project is active and reachable by its management connection.
-- Existing frontend uses the Supabase publishable key (safe for browser use when RLS is correctly configured).
-- Existing database tables: `public.profiles` and `public.posts`, both with RLS enabled.
-- Existing frontend features: email/password sign-in, profile editing, community posts, theme selection.
-- Feature-branch preview adds an invite-only beta landing and removes public self-registration from the UI. The beta gate expects server-enforced `beta_access` and `beta_entitlements` tables; these are not yet present in production, so this branch is not ready to merge or deploy as a secure closed beta.
+- GitHub Pages source is configured on `main`.
+- Supabase Auth email/password sign-in and beta-gated account creation.
+- Server-verified founder identity and owner-only beta administration.
+- Beta access grants/revocations and temporary Pro entitlement records.
+- Profile editing, public/friends/private visibility, founder-only visibility allowlist.
+- Server-side username and display-name change limits.
+- Community posts and private beta feedback.
+- Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
+- Friend search against visible public profiles.
+- Friend request send, accept, decline, cancel, and remove flows.
+- Private one-to-one conversations between accepted friends, with RLS-protected message history.
+- Mobile-first themes and local appearance preferences.
+- GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging wiring, and Edge Function type-checking.
 
-## Not implemented yet
+## Production database
 
-- AI chat/model runtime.
-- Secure server-side AI provider integration.
-- Direct messages, servers, file storage, Design Studio, and data import/export.
-- Owner monitoring, scheduled health scans, and approval-based repair workflow.
-- Real Pro feature entitlements; the current beta Pro label is only an expiry-aware display hook.
+The following migrations have been applied to the linked Supabase project:
 
-An AI model cannot be called merely because the frontend exists. A provider/runtime must be connected on the server side. Never put provider secret keys or Supabase service-role keys in `index.html`, local storage, or any public repository. Do not claim an AI response is real until a configured model has returned it.
+- `beta_projects_foundation`
+- `profile_ghost_mode`
+- `founder_privacy_and_name_limits`
+- `owner_immutability_and_name_limit_race`
+- `friend_requests_and_direct_messages`
+- `dm_activity_timestamp`
+- `friendship_rpc_rls_hardening`
+- `aic_foreign_key_indexes`
 
-## Branch implementation notes
+Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
-- `docs/closed-beta-rollout.md`: proposed invite-only access, temporary Pro entitlements, and beta RLS.
-- `docs/project-market-rollout.md`: proposed Project Market table, ownership rules, and beta-only RLS.
-- `docs/ai-workspace-rollout.md`: secure AI chat/provider design, context permissions, and multi-agent consent.
-- `scripts/check-inline-js.mjs`: lightweight frontend syntax and closed-beta safeguard checks, run by GitHub Actions.
-- `supabase/functions/beta-admin/index.ts`: owner-only beta access and temporary Pro grant/revoke endpoint source; not deployed.
-- The closed-beta landing and Account page expose a Beta Management panel only after the server confirms the signed-in owner; it supports beta/Pro grants and revocations for existing Auth users.
-- `docs/beta-admin-operations.md`: owner workflow, required server secret, and deployment/test checklist.
-- `docs/ai-workspace-rollout.md`: private conversation storage, provider credential boundaries, context grants, and multi-agent consent design.
-- The Project Market UI supports browsing filters, publishing, safe external links, and owner-only listing removal once its table and policies are installed.
+## Founder account setup still required
+
+1. Create the separate founder account through the AIC signup screen.
+2. Confirm the email if Supabase Auth requires it.
+3. Find that account's Auth UUID in Supabase Dashboard → Authentication → Users.
+4. In Supabase Dashboard → Edge Functions → Secrets, set `AIC_OWNER_USER_ID` to that UUID.
+5. Sign into AIC with that founder account so the server can initialize the immutable owner identity.
+
+Never put a password, service-role key, or provider secret in this repository or in browser storage. Do not send credentials in chat. Follow the account provider's age and guardian-consent requirements.
+
+## Not yet implemented
+
+- Real AI chat/model runtime and secure provider connections.
+- Server-side provider-key management and per-task context consent.
+- Servers, channels, server roles, and server chat.
+- File/media uploads and storage policies.
+- System Guardian scheduled monitoring, owner alerts, and approval-based repair proposals.
+- Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
+- Complete premium feature gating and entitlement management.
+- Realtime delivery/presence for direct messages; the current UI loads messages on demand.
+- Design Studio and data import/export.
+
+The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
+
+## Deployment and verification
+
+- Main repository: https://github.com/Brand0-di0/ai-central-
+- App URL: https://brand0-di0.github.io/ai-central-/
+- Supabase project ref: `tzbopbxjobrrlvdhaphf`
+
+GitHub Actions is configured to run the AIC checks on pushes to `main` and on pull requests targeting `main`. A successful workflow run is required before treating a frontend change as validated. GitHub Pages may take a short time to publish a newly merged commit; check the live app after deployment.
 
 ## Development safety
 
-- Work on feature branches; do not push unreviewed changes to `main`.
-- Production database changes require explicit owner approval.
-- Never deploy a migration automatically from a code edit.
-- Keep RLS enabled on every exposed table.
-- Use Supabase publishable keys in browser code; keep secret/service-role keys server-side only.
-
-## First audit findings
-
-The linked Supabase project currently reports a warning that `public.rls_auto_enable()` is a SECURITY DEFINER function executable by `anon` and `authenticated`. It also reports RLS policy performance warnings and a missing index on `posts.user_id`.
-
-A proposed hardening migration is in `supabase/migrations/20261213000100_security_hardening.sql`. It has **not** been applied to the live database.
+- Keep secrets server-side. Never expose Supabase service-role keys in browser code.
+- Keep RLS enabled on every browser-accessible table.
+- Do not enable checkout or payouts until legal, provider, identity, and age requirements are properly satisfied.
+- System Guardian must prepare recommendations and wait for explicit owner approval before changing production.
+- Do not silently remove user content or production data.
