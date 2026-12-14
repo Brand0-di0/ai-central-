@@ -40,6 +40,8 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .post{border-top:1px solid var(--line);padding:12px 0}
 .post:first-child{border-top:0}
+.dm-list{display:grid;gap:8px;max-height:48vh;overflow:auto;margin:12px 0}.dm-message{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#0d1721;overflow-wrap:anywhere}.dm-message.mine{border-color:#5365a0;background:#182038;margin-left:8%}.conversation-button{display:block;width:100%;text-align:left;margin:6px 0}.conversation-button:focus,.conversation-button:hover{border-color:var(--accent)}
+
 .post p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
 .empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed #3b4a59;border-radius:12px}
 .warn{border:1px solid #6d5a38;background:#2a2419;color:#f4d99e;padding:10px 12px;border-radius:12px;margin:12px 0;font-size:13px}
@@ -76,7 +78,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="navlabel">Üretim ve keşif</div>
     <button data-page="projects">✧ Proje Pazarı</button>
     <div class="navlabel">Yakında</div>
-    <button data-soon="Mesajlar">✉ Mesajlar</button>
+    <button data-page="friends">♧ Arkadaşlar</button>
+    <button data-page="messages">✉ Mesajlar</button>
     <button data-soon="Sunucular">▦ Sunucular</button>
     <button data-soon="Design Studio">✧ Design Studio</button>
     <button data-soon="Verilerim">⇩ Verilerim</button>
@@ -309,6 +312,41 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div id="projectList" class="card"><div class="empty">Projeler yükleniyor...</div></div>
   </section>
 
+  <section class="page" id="page-friends">
+    <div class="card">
+      <h3>♧ Arkadaş bul</h3>
+      <p class="small muted">Kullanıcı adını arat. Yalnızca görünürlüğü herkese açık profiller listelenir.</p>
+      <div class="row">
+        <input id="friendSearchInput" maxlength="24" placeholder="Kullanıcı adı" style="flex:1;min-width:160px">
+        <button class="primary" id="btnFriendSearch">Ara</button>
+      </div>
+      <div id="friendSearchResults"><div class="empty">Bir kullanıcı adı arat.</div></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3>Arkadaşlıkların</h3><button id="btnReloadFriends">Yenile</button>
+      </div>
+      <div id="friendList"><div class="empty">Yükleniyor...</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-messages">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3>✉ Mesajlar</h3><button id="btnReloadConversations">Yenile</button>
+      </div>
+      <p class="small muted">Özel mesajlaşma yalnızca kabul edilmiş arkadaşlar arasında kullanılabilir.</p>
+      <div id="conversationList"><div class="empty">Sohbetlerin yükleniyor...</div></div>
+    </div>
+    <div class="card" id="activeConversationCard">
+      <h3 id="activeConversationTitle">Bir sohbet seç</h3>
+      <div id="directMessageList" class="dm-list"><div class="empty">Mesajları görmek için bir sohbet aç.</div></div>
+      <label class="field">Mesajın<textarea id="directMessageInput" maxlength="2000" placeholder="Mesaj yaz..." disabled></textarea></label>
+      <button class="primary" id="btnSendDirectMessage" disabled>Gönder</button>
+      <p class="small muted" id="directMessageStatus">Mesajlar yalnızca sohbetin iki katılımcısına açıktır.</p>
+    </div>
+  </section>
+
   <section class="page" id="page-soon">
     <div class="card">
       <h3 id="soonTitle"></h3>
@@ -334,7 +372,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -349,6 +387,9 @@ let profile = null;  // profiles tablosundaki kullanıcı satırı
 let currentPage = 'home';
 let projectItems = [];
 let projectFilter = 'all';
+let activeDmId = null;
+let activeDmUserId = null;
+let activeDmUserName = '';
 let betaAccess = false;
 let proEntitlement = null;
 let isAicOwner = false;
@@ -410,6 +451,12 @@ function bind() {
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnPost').addEventListener('click', addPost);
   $('btnReload').addEventListener('click', loadPosts);
+  $('btnFriendSearch').addEventListener('click', searchAicUsers);
+  $('friendSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchAicUsers(); });
+  $('btnReloadFriends').addEventListener('click', loadFriends);
+  $('btnReloadConversations').addEventListener('click', loadConversations);
+  $('btnSendDirectMessage').addEventListener('click', sendDirectMessage);
+  $('directMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDirectMessage(); } });
   $('btnAccent').addEventListener('click', () => saveTheme(null, $('accentInput').value));
   $('btnPublishProject').addEventListener('click', publishProject);
   $('btnReloadProjects').addEventListener('click', loadProjects);
@@ -714,7 +761,166 @@ async function saveProfile() {
   toast('Profil kaydedildi.');
 }
 
+/* ---------- Arkadaşlıklar ---------- */
+async function searchAicUsers() {
+  if (!session || !betaAccess) return toast('Bu alan için aktif beta erişimi gerekli.');
+  const q = $('friendSearchInput').value.trim().replace(/^@/, '');
+  if (q.length < 3) return toast('En az 3 karakterlik kullanıcı adı yaz.');
+  const target = $('friendSearchResults');
+  target.innerHTML = '<div class="empty">Aranıyor...</div>';
+  const {data,error} = await sb.from('profiles')
+    .select('id,username,display_name')
+    .ilike('username', '%' + q + '%')
+    .limit(12);
+  if (error) { target.innerHTML = '<div class="empty">Arama yapılamadı: ' + esc(error.message) + '</div>'; return; }
+  const rows = (data || []).filter(p => p.id !== session.user.id);
+  target.innerHTML = rows.length ? rows.map(p =>
+    '<div class="post row" style="justify-content:space-between"><div><b>' + esc(p.display_name || p.username) + '</b><div class="small muted">@' + esc(p.username) + '</div></div><button data-friend-add="' + esc(p.id) + '">İstek gönder</button></div>'
+  ).join('') : '<div class="empty">Eşleşen herkese açık profil bulunamadı.</div>';
+  target.querySelectorAll('[data-friend-add]').forEach(b => b.addEventListener('click', () => friendAction('request', b.dataset.friendAdd)));
+}
+
+async function loadFriends() {
+  if (!session || !betaAccess) return;
+  const target = $('friendList');
+  target.innerHTML = '<div class="empty">Yükleniyor...</div>';
+  const uid = session.user.id;
+  const {data,error} = await sb.from('aic_friendships')
+    .select('user_low,user_high,status,requested_by,created_at,accepted_at')
+    .or('user_low.eq.' + uid + ',user_high.eq.' + uid)
+    .order('created_at', {ascending:false});
+  if (error) { target.innerHTML = '<div class="empty">Arkadaşlıklar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  const rows = data || [];
+  const ids = [...new Set(rows.map(r => r.user_low === uid ? r.user_high : r.user_low))];
+  let names = {};
+  if (ids.length) {
+    const p = await sb.from('profiles').select('id,username,display_name').in('id', ids);
+    (p.data || []).forEach(x => names[x.id] = x);
+  }
+  if (!rows.length) { target.innerHTML = '<div class="empty">Henüz arkadaşlık isteğin yok.</div>'; return; }
+  target.innerHTML = rows.map(r => {
+    const other = r.user_low === uid ? r.user_high : r.user_low;
+    const person = names[other];
+    const name = person ? (person.display_name || person.username || 'Kullanıcı') : 'AIC kullanıcısı';
+    const handle = person && person.username ? '@' + person.username : '';
+    let actions = '';
+    let state = '';
+    if (r.status === 'accepted') {
+      state = 'Arkadaş';
+      actions = '<button data-friend-dm="' + esc(other) + '">Mesaj gönder</button><button class="danger" data-friend-remove="' + esc(other) + '">Arkadaşlıktan çıkar</button>';
+    } else if (r.status === 'pending' && r.requested_by !== uid) {
+      state = 'Gelen istek';
+      actions = '<button data-friend-accept="' + esc(other) + '">Kabul et</button><button class="danger" data-friend-decline="' + esc(other) + '">Reddet</button>';
+    } else if (r.status === 'pending') {
+      state = 'İstek gönderildi';
+      actions = '<button class="danger" data-friend-remove="' + esc(other) + '">İsteği iptal et</button>';
+    } else {
+      state = 'Engellenmiş ilişki';
+    }
+    return '<div class="post"><div class="row" style="justify-content:space-between"><div><b>' + esc(name) + '</b><div class="small muted">' + esc(handle) + ' · ' + esc(state) + '</div></div><div class="row">' + actions + '</div></div></div>';
+  }).join('');
+  target.querySelectorAll('[data-friend-accept]').forEach(b => b.addEventListener('click', () => friendAction('accept', b.dataset.friendAccept)));
+  target.querySelectorAll('[data-friend-decline]').forEach(b => b.addEventListener('click', () => friendAction('decline', b.dataset.friendDecline)));
+  target.querySelectorAll('[data-friend-remove]').forEach(b => b.addEventListener('click', () => friendAction('remove', b.dataset.friendRemove)));
+  target.querySelectorAll('[data-friend-dm]').forEach(b => b.addEventListener('click', () => startDirectMessage(b.dataset.friendDm)));
+}
+
+async function friendAction(action, targetId) {
+  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
+  let result;
+  if (action === 'request') result = await sb.rpc('request_aic_friend', {target_user_id: targetId});
+  else if (action === 'accept') result = await sb.rpc('respond_aic_friend', {target_user_id: targetId, accept_request: true});
+  else if (action === 'decline') result = await sb.rpc('respond_aic_friend', {target_user_id: targetId, accept_request: false});
+  else result = await sb.rpc('remove_aic_friend', {target_user_id: targetId});
+  if (result.error) return toast('İşlem yapılamadı: ' + result.error.message);
+  const messages = {
+    request: {request_sent:'Arkadaşlık isteği gönderildi.',request_already_sent:'Bu kişiye zaten istek gönderdin.',already_friends:'Zaten arkadaşsınız.',incoming_request_exists:'Bu kişiden gelen isteği kabul edebilirsin.'},
+    accept: {friend_accepted:'Arkadaşlık isteği kabul edildi.',no_pending_request:'Bekleyen istek bulunamadı.'},
+    decline: {request_declined:'Arkadaşlık isteği reddedildi.',no_pending_request:'Bekleyen istek bulunamadı.'},
+    remove: {relationship_removed:'Arkadaşlık/istek kaldırıldı.',nothing_to_remove:'Kaldırılacak bir ilişki yok.'}
+  };
+  toast((messages[action] || {})[result.data] || 'İşlem tamamlandı.');
+  await loadFriends();
+}
+
+async function startDirectMessage(userId) {
+  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
+  const {data,error} = await sb.rpc('get_or_create_aic_dm', {target_user_id:userId});
+  if (error) return toast('Sohbet açılamadı: ' + error.message);
+  activeDmId = data;
+  activeDmUserId = userId;
+  const {data:person} = await sb.from('profiles').select('username,display_name').eq('id',userId).maybeSingle();
+  activeDmUserName = person ? (person.display_name || person.username || 'Arkadaş') : 'Arkadaş';
+  go('messages');
+  await loadConversations();
+  await openDirectMessage(activeDmId, activeDmUserId, activeDmUserName);
+}
+
+async function loadConversations() {
+  if (!session || !betaAccess) return;
+  const target = $('conversationList');
+  target.innerHTML = '<div class="empty">Sohbetler yükleniyor...</div>';
+  const uid = session.user.id;
+  const {data,error} = await sb.from('aic_direct_conversations')
+    .select('id,user_low,user_high,updated_at')
+    .or('user_low.eq.' + uid + ',user_high.eq.' + uid)
+    .order('updated_at',{ascending:false});
+  if (error) { target.innerHTML = '<div class="empty">Sohbetler yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  const rows = data || [];
+  if (!rows.length) { target.innerHTML = '<div class="empty">Henüz sohbetin yok. Önce bir arkadaşlık isteğini kabul edin.</div>'; return; }
+  const ids = [...new Set(rows.map(r => r.user_low === uid ? r.user_high : r.user_low))];
+  const {data:people} = await sb.from('profiles').select('id,username,display_name').in('id',ids);
+  const names = {};
+  (people || []).forEach(p => names[p.id] = p);
+  target.innerHTML = rows.map(r => {
+    const other = r.user_low === uid ? r.user_high : r.user_low;
+    const person = names[other];
+    const name = person ? (person.display_name || person.username || 'Arkadaş') : 'Arkadaş';
+    return '<button class="conversation-button" data-conversation="' + esc(r.id) + '" data-user="' + esc(other) + '" data-name="' + esc(name) + '">' + esc(name) + '<span class="small muted"> · Mesajları aç</span></button>';
+  }).join('');
+  target.querySelectorAll('[data-conversation]').forEach(b => b.addEventListener('click', () => openDirectMessage(b.dataset.conversation,b.dataset.user,b.dataset.name)));
+}
+
+async function openDirectMessage(conversationId, userId, name) {
+  activeDmId = conversationId;
+  activeDmUserId = userId;
+  activeDmUserName = name || 'Arkadaş';
+  $('activeConversationTitle').textContent = activeDmUserName;
+  $('directMessageInput').disabled = false;
+  $('btnSendDirectMessage').disabled = false;
+  await loadDirectMessages();
+}
+
+async function loadDirectMessages() {
+  if (!activeDmId || !session) return;
+  const target = $('directMessageList');
+  target.innerHTML = '<div class="empty">Mesajlar yükleniyor...</div>';
+  const {data,error} = await sb.from('aic_direct_messages')
+    .select('id,sender_id,content,created_at')
+    .eq('conversation_id',activeDmId)
+    .order('created_at',{ascending:true})
+    .limit(100);
+  if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  target.innerHTML = data && data.length ? data.map(m => {
+    const mine = m.sender_id === session.user.id;
+    return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (mine ? 'Sen' : esc(activeDmUserName)) + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
+  }).join('') : '<div class="empty">Henüz mesaj yok. İlk mesajı sen gönder.</div>';
+}
+
+async function sendDirectMessage() {
+  if (!session || !betaAccess || !activeDmId) return toast('Önce bir arkadaş sohbeti aç.');
+  const content = $('directMessageInput').value.trim();
+  if (!content) return;
+  if (content.length > 2000) return toast('Mesaj en fazla 2000 karakter olabilir.');
+  const {error} = await sb.from('aic_direct_messages').insert({conversation_id:activeDmId,sender_id:session.user.id,content});
+  if (error) return toast('Mesaj gönderilemedi: ' + error.message);
+  $('directMessageInput').value = '';
+  await loadDirectMessages();
+  await loadConversations();
+}
+
 /* ---------- Topluluk gönderileri ---------- */
+
 async function fetchPosts(limit) {
   if (!sb) return {list: [], names: {}, err: 'Bağlantı ayarlı değil.'};
   const {data, error} = await sb.from('posts')
@@ -820,6 +1026,8 @@ function go(id) {
   if (id === 'home') loadHomePosts();
   if (id === 'profile') renderProfile();
   if (id === 'projects') loadProjects();
+  if (id === 'friends') loadFriends();
+  if (id === 'messages') loadConversations();
 }
 
 function showSoon(name) {
