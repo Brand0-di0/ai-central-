@@ -109,7 +109,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "add_private_viewer" || action === "remove_private_viewer") {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-    if (!email || email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: "valid_email_required" }, 400);
     }
 
@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
     targetUser = data.user;
   } else if (typeof body.email === "string") {
     const email = body.email.trim().toLowerCase();
-    if (!email || email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: "valid_email_or_user_id_required" }, 400);
     }
     for (let page = 1; page <= 10 && !targetUser; page++) {
