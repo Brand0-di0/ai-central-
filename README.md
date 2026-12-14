@@ -8,7 +8,7 @@ AI Central is a mobile-first web application in a closed-beta stage. It currentl
 - Supabase Auth email/password sign-in and beta-gated account creation.
 - Server-verified founder identity and owner-only beta administration.
 - Beta access grants/revocations and temporary Pro entitlement records.
-- Profile editing, public/friends/private visibility, founder-only visibility allowlist.
+- Profile editing, public/friends/private visibility, founder-only visibility allowlist, and private visibility-aware profile photo uploads.
 - Server-side username and display-name change limits.
 - Community posts and private beta feedback.
 - Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
@@ -32,6 +32,8 @@ The following migrations have been applied to the linked Supabase project:
 - `friendship_rpc_rls_hardening`
 - `aic_foreign_key_indexes`
 - `servers_channels_and_server_chat`
+- `aic_servers_owner_index`
+- `private_profile_avatar_storage`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
@@ -49,7 +51,7 @@ Never put a password, service-role key, or provider secret in this repository or
 
 - Real AI chat/model runtime and secure provider connections.
 - Server-side provider-key management and per-task context consent.
-- File/media uploads and storage policies.
+- General file/media attachments in posts, direct messages, and server chat; profile photo storage is implemented.
 - System Guardian scheduled monitoring, owner alerts, and approval-based repair proposals.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
