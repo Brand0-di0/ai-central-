@@ -802,7 +802,7 @@ async function uploadProfileAvatar() {
   if (file.size > 3 * 1024 * 1024) return toast('Fotoğraf en fazla 3 MB olabilir.');
   $('btnUploadAvatar').disabled = true;
   $('avatarStatus').textContent = 'Fotoğraf yükleniyor...';
-  const path = session.user.id + '/avatar-' + Date.now() + '.' + allowed[file.type];
+  const path = session.user.id + '/avatar/avatar-' + Date.now() + '.' + allowed[file.type];
   const {error:uploadError} = await sb.storage.from('aic-avatars').upload(path,file,{
     cacheControl:'3600',upsert:false,contentType:file.type
   });
