@@ -29,3 +29,5 @@ jobs:
         run: deno check supabase/functions/beta-admin/index.ts
       - name: Type-check System Guardian function
         run: deno check supabase/functions/system-guardian/index.ts
+      - name: Type-check AI chat provider function
+        run: deno check supabase/functions/ai-chat/index.ts
