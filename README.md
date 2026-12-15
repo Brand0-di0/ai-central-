@@ -1,4 +1,6 @@
-# AI Central
+# AI Central (AI-C)
+
+**AI-C**, platformun kısa adıdır. **AIC** ise platformun içindeki yapay zekâ asistanının adıdır. Arayüzde, dokümantasyonda ve teknik metinlerde bu iki ad birbirinin yerine kullanılmamalıdır.
 
 AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
@@ -13,7 +15,7 @@ To activate it, the project administrator (or a parent/guardian where provider a
 
 No key is included in the repository. After saving the secret, reopen AI Workspace and refresh the model list. The function only exposes models whose published prompt and completion prices are both zero, and applies a 20-request-per-user rolling hourly limit. Provider free tiers can still have changing availability or rate limits.
 
-The chat transcript is currently kept in page memory only and is not persisted to the AIC database. Messages are sent to the selected model provider for processing. Do not send sensitive personal information. AIC stores only request timestamps and account IDs for rate limiting.
+The chat transcript is currently kept in page memory only and is not persisted to the AI-C database. Messages are sent to the selected model provider for processing. Do not send sensitive personal information. AI-C platformu yalnızca istek zamanlarını ve hesap kimliklerini hız sınırı uygulamak için saklar.
 
 The AI provider integration is not fully live until the administrator adds `OPENROUTER_API_KEY` to Supabase Secrets.
 
