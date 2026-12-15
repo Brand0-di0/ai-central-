@@ -122,23 +122,30 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   <section class="page" id="page-workspace">
     <div class="card">
       <h3>✧ AI Çalışma Alanı</h3>
-      <p class="muted">Sohbetlerini, modellerini ve projelerini tek bir alanda yönet. AIC, bağladığın sağlayıcıları tek tek gösterecek.</p>
-      <div class="warn">AI bağlantısı henüz etkin değil. Bu ekranda sahte yanıt üretilmez; gerçek model bağlantısı kurulana kadar sohbet gönderimi kapalıdır.</div>
-      <label class="field">Model sağlayıcısı
-        <select disabled><option>Henüz bağlı sağlayıcı yok</option></select>
+      <p class="muted">AIC üzerinden gerçek model yanıtları al. Bu beta sürümünde OpenRouter bağlantısı ve ücretsiz fiyatlı modeller kullanılır.</p>
+      <div class="warn" id="aiProviderStatus">Sağlayıcı bağlantısı kontrol ediliyor...</div>
+      <label class="field">Model
+        <select id="aiModelSelect" disabled><option value="">Modeller yükleniyor...</option></select>
       </label>
-      <label class="field">Sohbet adı<input value="Yeni sohbet" disabled></label>
-      <label class="field">Mesaj<textarea placeholder="AI sağlayıcısı bağlandığında burada sohbet edebileceksin..." disabled></textarea></label>
-      <button class="primary" disabled>Gönder</button>
-      <p class="small muted">ChatGPT, Claude ve diğer sağlayıcılar yalnızca resmî olarak desteklenen bağlantı yöntemleriyle eklenir. Tüketici aboneliği tek başına API erişimi sağlamaz.</p>
+      <div id="aiChatTranscript" class="card" aria-live="polite" style="min-height:150px;max-height:48vh;overflow:auto">
+        <div class="empty">Sohbete başlamak için bir mesaj yaz.</div>
+      </div>
+      <label class="field">Mesaj
+        <textarea id="aiMessageInput" maxlength="6000" placeholder="AIC'ye bir şey sor..." disabled></textarea>
+      </label>
+      <div class="row" style="justify-content:space-between">
+        <span class="small muted" id="aiUsageNote">Her beta hesabı için saatlik kullanım sınırı uygulanır.</span>
+        <button class="primary" id="btnAiSend" disabled>Gönder</button>
+      </div>
+      <p class="small muted">Sohbet geçmişi şimdilik yalnızca bu açık sayfa oturumunda tutulur. Mesajların seçtiğin model tarafından işlenmek üzere OpenRouter'a gönderilir. Ücretsiz model kataloğu değişebilir; ücretsizliği doğrulanmayan modeller seçilemez.</p>
     </div>
     <div class="card">
-      <h3>Gizlilik ve bağlam izni</h3>
-      <p class="muted">Birden fazla AI birlikte çalıştığında her görev için hangi konuşmaların, dosyaların veya proje bilgilerinin paylaşılacağını sen seçersin.</p>
+      <h3>Gizlilik ve güvenlik</h3>
       <ul class="small muted">
-        <li>Varsayılan olarak özel sohbetler başka ajanlara açılmaz.</li>
-        <li>Harici sağlayıcıya veri gönderilmeden önce hedef ve paylaşılacak içerik gösterilir.</li>
-        <li>Sağlayıcı parolaları, oturum çerezleri veya gizli anahtarlar sohbet alanına yazılmaz.</li>
+        <li>API anahtarı tarayıcıya veya GitHub deposuna konmaz; yalnızca Supabase Edge Function Secrets içinde tutulur.</li>
+        <li>AIC sohbet içeriğini kendi veritabanına kaydetmez; yalnızca kötüye kullanımı sınırlamak için hesap başına kullanım zamanı tutulur.</li>
+        <li>Başka AI sağlayıcılarına otomatik aktarım yapılmaz.</li>
+        <li>Beta sürümünde yalnızca ücretsiz fiyatlı modeller kabul edilir ve her hesap için saatlik 20 istek sınırı vardır.</li>
       </ul>
     </div>
   </section>
@@ -444,6 +451,8 @@ let activeServerChannelId = null;
 let betaAccess = false;
 let proEntitlement = null;
 let isAicOwner = false;
+let aiMessages = [];
+let aiModelsLoaded = false;
 
 function toast(msg) {
   const t = $('toast');
@@ -496,6 +505,8 @@ function bind() {
   $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
+  $('btnAiSend').addEventListener('click', sendAiMessage);
+  $('aiMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendAiMessage(); });
   $('btnLoadPrivateViewers').addEventListener('click', loadPrivateViewers);
   $('btnAddPrivateViewer').addEventListener('click', addPrivateViewer);
   $('btnSendFeedback').addEventListener('click', sendBetaFeedback);
@@ -546,6 +557,7 @@ function onAuthChange(event, s) {
       if (currentPage === 'beta') go('home');
       if (currentPage === 'profile') renderProfile();
       if (currentPage === 'community') loadPosts();
+      if (currentPage === 'workspace') loadAiModels();
       loadHomePosts();
     } else {
       showBetaGate(s ? 'Hesabın henüz test kullanıcıları listesinde değil. AIC ekibinden davet beklemelisin.' : 'Erişim yalnızca davet edilen test kullanıcılarına açıktır.');
@@ -857,6 +869,111 @@ async function saveProfile() {
   renderAuth();
   renderProfile();
   toast('Profil kaydedildi.');
+}
+
+/* ---------- AI Workspace / OpenRouter ---------- */
+function renderAiTranscript() {
+  const host = $('aiChatTranscript');
+  if (!host) return;
+  if (!aiMessages.length) {
+    host.innerHTML = '<div class="empty">Sohbete başlamak için bir mesaj yaz.</div>';
+    return;
+  }
+  host.innerHTML = '';
+  aiMessages.forEach(item => {
+    const article = document.createElement('article');
+    article.className = 'post';
+    const title = document.createElement('b');
+    title.textContent = item.role === 'user' ? 'Sen' : 'AIC';
+    const content = document.createElement('p');
+    content.style.whiteSpace = 'pre-wrap';
+    content.textContent = item.content;
+    article.append(title, content);
+    host.append(article);
+  });
+  host.scrollTop = host.scrollHeight;
+}
+
+function setAiComposerEnabled(enabled) {
+  $('aiModelSelect').disabled = !enabled || !aiModelsLoaded;
+  $('aiMessageInput').disabled = !enabled || !aiModelsLoaded;
+  $('btnAiSend').disabled = !enabled || !aiModelsLoaded;
+}
+
+async function loadAiModels() {
+  if (!sb || !session || !betaAccess) {
+    $('aiProviderStatus').textContent = 'AI sohbeti için beta hesabınla giriş yapmalısın.';
+    setAiComposerEnabled(false);
+    return;
+  }
+  $('aiProviderStatus').textContent = 'OpenRouter bağlantısı kontrol ediliyor...';
+  setAiComposerEnabled(false);
+  try {
+    const {data, error} = await sb.functions.invoke('ai-chat', {body:{action:'models'}});
+    if (error) throw error;
+    if (data && data.error === 'provider_not_configured') {
+      $('aiProviderStatus').textContent = 'Kurucu kurulumu gerekiyor: OPENROUTER_API_KEY henüz Supabase Edge Function Secrets bölümünde ayarlı değil.';
+      aiModelsLoaded = false;
+      return;
+    }
+    if (!data || !data.ok || !Array.isArray(data.models) || !data.models.length) {
+      throw new Error(data && data.message ? data.message : 'Ücretsiz model bulunamadı.');
+    }
+    const select = $('aiModelSelect');
+    select.innerHTML = '';
+    data.models.forEach(model => {
+      const option = document.createElement('option');
+      option.value = model.id;
+      option.textContent = model.name + ' · ücretsiz';
+      select.append(option);
+    });
+    aiModelsLoaded = true;
+    $('aiProviderStatus').textContent = 'OpenRouter bağlı. ' + data.models.length + ' ücretsiz model bulundu.';
+    setAiComposerEnabled(true);
+  } catch (e) {
+    aiModelsLoaded = false;
+    $('aiProviderStatus').textContent = 'Sağlayıcıya bağlanılamadı: ' + (e.message || 'Bilinmeyen hata');
+    setAiComposerEnabled(false);
+  }
+}
+
+async function sendAiMessage() {
+  if (!sb || !session || !betaAccess || !aiModelsLoaded) return;
+  const input = $('aiMessageInput');
+  const content = input.value.trim();
+  if (!content) return toast('Önce bir mesaj yaz.');
+  if (content.length > 6000) return toast('Mesaj en fazla 6000 karakter olabilir.');
+  if (aiMessages.length >= 12) return toast('Bu sohbetin beta mesaj sınırına ulaştın. Yeni sohbet için sayfayı yenileyebilirsin.');
+  const pending = [...aiMessages, {role:'user',content}];
+  if (pending.filter(x => x.role === 'user').length > 6) return toast('Bir sohbet içinde en fazla 6 kullanıcı mesajı gönderebilirsin.');
+  input.value = '';
+  aiMessages = pending;
+  renderAiTranscript();
+  $('btnAiSend').disabled = true;
+  $('aiProviderStatus').textContent = 'AIC yanıt hazırlıyor...';
+  try {
+    const {data,error} = await sb.functions.invoke('ai-chat', {
+      body:{action:'chat',model:$('aiModelSelect').value,messages:pending}
+    });
+    if (error) throw error;
+    if (!data || !data.ok || typeof data.answer !== 'string') {
+      const messages = {
+        rate_limit:'Saatlik 20 istek sınırına ulaştın. Bir saatlik pencere yenilendiğinde tekrar deneyebilirsin.',
+        free_model_only:'Bu model ücretsiz olarak doğrulanamadı. Başka bir ücretsiz model seç.',
+        provider_not_configured:'Kurucu henüz OpenRouter anahtarını Supabase'e eklemedi.',
+      };
+      throw new Error(messages[data && data.error] || (data && data.message) || 'AI yanıtı alınamadı.');
+    }
+    aiMessages.push({role:'assistant',content:data.answer});
+    renderAiTranscript();
+    $('aiProviderStatus').textContent = 'Yanıt alındı · ' + (data.model || $('aiModelSelect').value);
+  } catch (e) {
+    $('aiProviderStatus').textContent = 'İstek tamamlanamadı: ' + (e.message || 'Bilinmeyen hata');
+    toast('AI yanıtı alınamadı.');
+  } finally {
+    $('btnAiSend').disabled = false;
+    if (!aiModelsLoaded) setAiComposerEnabled(false);
+  }
 }
 
 /* ---------- System Guardian ---------- */
@@ -1345,6 +1462,7 @@ function go(id) {
   if (id === 'friends') loadFriends();
   if (id === 'messages') loadConversations();
   if (id === 'servers') loadAicServers();
+  if (id === 'workspace') loadAiModels();
   if (id === 'beta-admin') loadGuardianReports();
 }
 
