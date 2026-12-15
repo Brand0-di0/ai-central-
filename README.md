@@ -2,6 +2,21 @@
 
 AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
+## AI Workspace provider setup
+
+The beta AI Workspace uses the OpenRouter-compatible chat API through the Supabase `ai-chat` Edge Function. The provider key is server-only and must never be placed in `index.html`, browser storage, or Git.
+
+To activate it, the project administrator (or a parent/guardian where provider account terms require it) must configure the provider account in accordance with the provider's age and account requirements, then add this secret in Supabase Dashboard → Edge Functions → Secrets:
+
+- Key: `OPENROUTER_API_KEY`
+- Value: the provider API key
+
+No key is included in the repository. After saving the secret, reopen AI Workspace and refresh the model list. The function only exposes models whose published prompt and completion prices are both zero, and applies a 20-request-per-user rolling hourly limit. Provider free tiers can still have changing availability or rate limits.
+
+The chat transcript is currently kept in page memory only and is not persisted to the AIC database. Messages are sent to the selected model provider for processing. Do not send sensitive personal information. AIC stores only request timestamps and account IDs for rate limiting.
+
+The AI provider integration is not fully live until the administrator adds `OPENROUTER_API_KEY` to Supabase Secrets.
+
 ## Implemented foundation
 
 - GitHub Pages source is configured on `main`.
