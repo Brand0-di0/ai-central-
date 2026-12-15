@@ -27,7 +27,9 @@ assert.match(html, /AIC Sahibi/, 'The owner role must be clearly identified in t
 assert.match(html, /async function checkAicOwner\(/, 'Admin UI must verify owner status through the server function.');
 assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared when signed out.');
 assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
-assert.match(html, /AI bağlantısı henüz etkin değil/, 'AI workspace must not pretend a provider is connected.');
+assert.match(html, /async function sendAiMessage\(/, 'AI workspace must call the authenticated provider proxy.');
+assert.match(html, /OPENROUTER_API_KEY/, 'The provider setup requirement must be explained.');
+assert.match(html, /Sohbet geçmişi şimdilik yalnızca bu açık sayfa oturumunda tutulur/, 'The beta workspace must explain session-only chat retention.');
 assert.match(html, /function safeHttpUrl\(/, 'External project links must be protocol-checked.');
 assert.match(html, /async function deleteProject\(/, 'Project owners must be able to remove their own listing.');
 assert.doesNotMatch(html, /async function register\(/, 'Public self-registration must remain disabled during closed beta.');
@@ -67,4 +69,10 @@ assert.match(html, /async function loadGuardianReports\(/, 'The owner must be ab
 assert.match(html, /review_proposal/, 'Guardian review decisions must be recorded by the server.');
 assert.match(html, /Gerçek düzeltmeler ayrıca hazırlanır ve uygulanmadan önce açık onay gerektirir/, 'Guardian approvals must not silently apply production changes.');
 
-console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, safe links, and client-key safety.');
+assert.match(html, /id="aiModelSelect"/, 'AI workspace must expose model selection.');
+assert.match(html, /id="aiChatTranscript"/, 'AI workspace must render a chat transcript.');
+assert.match(html, /async function loadAiModels\(/, 'AI workspace must load provider models.');
+assert.match(html, /async function sendAiMessage\(/, 'AI workspace must send chat requests.');
+assert.match(html, /20 istek/, 'AI workspace must disclose the hourly beta limit.');
+
+console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, AI provider wiring, safe links, and client-key safety.');
