@@ -151,6 +151,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   </section>
 
   <section class="page" id="page-home">
+    <div class="card hide" id="aicWelcome" role="status" aria-live="polite" style="border-color:#665d9c">
+      <b id="aicWelcomeTitle">AI-C</b>
+      <p id="aicWelcomeMessage" style="margin:8px 0 0"></p>
+    </div>
     <div class="card">
       <h3>AI Central'a hoş geldin</h3>
       <p class="muted">Topluluk gönderilerini oku, hesap aç ve profilini düzenle.</p>
@@ -545,7 +549,7 @@ function onAuthChange(event, s) {
     if (s) {
       await checkAicOwner();
       await refreshBetaAccess();
-      if (betaAccess) await ensureProfile(s.user);
+      if (betaAccess) { await ensureProfile(s.user); await maybeShowAicWelcome(); }
       else profile = null;
     } else {
       profile = null;
@@ -626,6 +630,63 @@ async function ensureProfile(user) {
     if (r.error.code !== '23505') { toast('Profil oluşturulamadı: ' + r.error.message); return; }
   }
   toast('Profil oluşturulamadı, tekrar dene.');
+}
+
+const AIC_WELCOME_VARIANTS = {
+  god: [
+    "Tanrı mı? İddialı bir unvan. AI-C'ye hoş geldin; bakalım bu unvanı ne kadar taşıyacaksın.",
+    "Hoş geldin. Kendine epey büyük bir unvan seçmişsin... AI-C bunu not etti. 😏",
+    "Yüce unvanınla teşrif ettin demek. Umarım beklentilerin kadar iddialısındır."
+  ],
+  dio: [
+    "Dio ismi mi? İlginç seçim. Burada bu ismin neden özel olduğunu zamanla anlarsın.",
+    "Dio mu? Bu isim AI-C'de biraz yankı uyandırıyor. Yine de hoş geldin.",
+    "Hoş geldin. Seçtiğin isim tanıdık... ama burada her ismin bir hikâyesi var."
+  ],
+  normal: [
+    "Hoş geldin! AI-C'de üretmeye, keşfetmeye ve fikirlerini gerçeğe dönüştürmeye başlayabilirsin.",
+    "AI-C'ye hoş geldin. Umarız burada güzel şeyler üretiriz. ✨",
+    "Aramıza hoş geldin! İlk fikrini hayata geçirmek için hazır olduğunda AI-C burada."
+  ]
+};
+const AIC_DIO_NAME_DENIALS = [
+  "Lütfen... Bu ismi seçme. Burada bu ismin gerçek sahibinin kim olduğunu biliyoruz. Başka bir isim seçmeni öneririm.",
+  "Bunu gerçekten yapmak istediğine emin misin? Bu isim sıradan bir kullanıcı adına benzemiyor...",
+  "Hayır, bu talebi onaylayamam. Bazı isimlere dokunulmaması gerektiğini öğrenmen daha iyi olur.",
+  "Sana tavsiyem, başka bir isim seçmen. Burada huzurun bozulmasını kimse istemez.",
+  "Bu talebi gördüm... Fakat bunu onaylamam mümkün değil. Lütfen başka bir isim.",
+  "Lütfen başka bir isim. Gerçekten. Bu konuda tekrar uyarıda bulunmak istemiyorum.",
+  "Ben yalnızca bir yapay zekâyım... Yine de bu ismin neden korunması gerektiğini sorgulamamanı tavsiye ederim."
+];
+function pickAicMessage(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+function normalizeAicName(value) {
+  return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+async function maybeShowAicWelcome() {
+  if (!session || !betaAccess || !profile || profile.welcome_seen_at) return;
+  const rawName = (profile.display_name || "") + " " + (profile.username || "");
+  const normalized = normalizeAicName(rawName);
+  let kind = "normal";
+  if (/tanri|god|deity/.test(normalized)) kind = "god";
+  else if (/dio/.test(normalized)) kind = "dio";
+  const message = isAicOwner
+    ? "Hoş geldin Tanrım. AI-C emrinde. Umarım bugün dünyayı değil, en azından birkaç hatayı düzeltiriz."
+    : pickAicMessage(AIC_WELCOME_VARIANTS[kind]);
+  $("aicWelcomeTitle").textContent = isAicOwner ? "👑 Hoş geldin, Dio Brando" : "✦ AI-C'den sana bir mesaj";
+  $("aicWelcomeMessage").textContent = message;
+  $("aicWelcome").classList.remove("hide");
+  const {error} = await sb.from("profiles").update({welcome_seen_at:new Date().toISOString()}).eq("id",session.user.id);
+  if (!error) profile.welcome_seen_at = new Date().toISOString();
+}
+function rejectReservedDioName() {
+  const requested = normalizeAicName($("pUser").value);
+  if (requested === "diobrando" || requested === "dioebrando") {
+    toast(pickAicMessage(AIC_DIO_NAME_DENIALS));
+    return true;
+  }
+  return false;
 }
 
 function renderAuth() {
@@ -855,6 +916,7 @@ async function saveProfile() {
   const un = $('pUser').value.trim().replace(/^@/, '');
   const dn = $('pName').value.trim().slice(0, 32) || un;
   if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
+  if (rejectReservedDioName()) return;
   const visibility = $('pVisibility').value;
   if (!['public','friends','private'].includes(visibility)) return toast('Geçersiz görünürlük seçimi.');
   const {error} = await sb.from('profiles').update({display_name: dn, username: un, visibility}).eq('id', session.user.id);
