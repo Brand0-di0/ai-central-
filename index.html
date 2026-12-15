@@ -609,7 +609,7 @@ function showBetaGate(message) {
 
 // Giriş yapan kullanıcının profiles satırı yoksa oluşturur (RLS: sadece kendi id'si).
 async function ensureProfile(user) {
-  const cols = 'id,username,display_name,visibility,avatar_path';
+  const cols = 'id,username,display_name,visibility,avatar_path,welcome_seen_at';
   const {data, error} = await sb.from('profiles').select(cols).eq('id', user.id).maybeSingle();
   if (error) { toast('Profil okunamadı: ' + error.message); return; }
   if (data) {
