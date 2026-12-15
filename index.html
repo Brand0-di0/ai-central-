@@ -960,7 +960,7 @@ async function sendAiMessage() {
       const messages = {
         rate_limit:'Saatlik 20 istek sınırına ulaştın. Bir saatlik pencere yenilendiğinde tekrar deneyebilirsin.',
         free_model_only:'Bu model ücretsiz olarak doğrulanamadı. Başka bir ücretsiz model seç.',
-        provider_not_configured:'Kurucu henüz OpenRouter anahtarını Supabase'e eklemedi.',
+        provider_not_configured:"Kurucu henüz OpenRouter anahtarını Supabase ayarlarına eklemedi.",
       };
       throw new Error(messages[data && data.error] || (data && data.message) || 'AI yanıtı alınamadı.');
     }
