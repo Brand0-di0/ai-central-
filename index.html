@@ -92,10 +92,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 
   <section class="page active" id="page-beta">
     <div class="card beta-hero">
-      <div class="beta-mark">AIC</div>
+      <div class="beta-mark">AI-C</div>
       <p class="beta-kicker">DAVETLİ KAPALI BETA</p>
       <h1>AI Central'ı ilk deneyenlerden biri ol.</h1>
-      <p class="muted">AIC şu anda herkese açık değil. İlk test kullanıcılarını biz seçeceğiz; geri bildirimleriyle platformu birlikte geliştireceğiz.</p>
+      <p class="muted">AI-C şu anda herkese açık değil. İlk test kullanıcılarını biz seçeceğiz; geri bildirimleriyle platformu birlikte geliştireceğiz.</p>
       <div class="beta-points">
         <div>✦ Yeni özellikleri herkesten önce dene</div>
         <div>✦ Geliştirme sürecine doğrudan katkı ver</div>
@@ -109,11 +109,11 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">Yeni hesap için parola<input id="betaSignupPass" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></label>
       <button id="btnSignup">Hesap oluştur (beta onayı gerekir)</button>
       <button id="btnBetaLogout" class="hide">Bu hesaptan çıkış yap</button>
-      <button id="btnOwnerAdmin" class="hide">AIC Yönetim Paneli</button>
-      <p class="small muted">Hesap oluşturabilirsin; ancak topluluğa giriş için AIC kurucusunun beta onayı gerekir. Parolanı kimseyle paylaşma.</p>
+      <button id="btnOwnerAdmin" class="hide">AI-C Yönetim Paneli</button>
+      <p class="small muted">Hesap oluşturabilirsin; ancak topluluğa giriş için AI-C kurucusunun beta onayı gerekir. Parolanı kimseyle paylaşma.</p>
       <div class="beta-social">
-        <b>AIC duyuruları</b>
-        <p class="small muted">AIC'nin resmi sosyal medya hesabı ve test başvuru duyuruları yakında paylaşılacak.</p>
+        <b>AI-C duyuruları</b>
+        <p class="small muted">AI-C'nin resmi sosyal medya hesabı ve test başvuru duyuruları yakında paylaşılacak.</p>
         <span class="small">İlk deneyenlerden biri olmak için duyuruları takip et.</span>
       </div>
     </div>
@@ -176,10 +176,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   <section class="page" id="page-beta-admin">
     <div class="card">
       <div class="row" style="justify-content:space-between">
-        <h3>🔐 AIC Beta Yönetimi</h3>
+        <h3>🔐 AI-C Beta Yönetimi</h3>
         <button id="btnAdminBack">Geri</button>
       </div>
-      <p class="small muted">Bu panel yalnızca sunucuda tanımlı AIC sahibine açılır. Test kullanıcıları hesap oluşturduktan sonra e-posta adresleriyle erişim verebilirsin.</p>
+      <p class="small muted">Bu panel yalnızca sunucuda tanımlı AI-C sahibine açılır. Test kullanıcıları hesap oluşturduktan sonra e-posta adresleriyle erişim verebilirsin.</p>
       <label class="field">Test kullanıcısının AIC e-postası veya Auth UUID bilgisi<input id="adminTargetUser" autocomplete="off" placeholder="test@example.com veya UUID"></label>
       <label class="field">Beta erişim süresi (gün, 1–90)<input id="adminBetaDays" type="number" min="1" max="90" value="14"></label>
       <button class="primary" data-admin-action="grant_access">Beta erişimi ver</button>
@@ -192,8 +192,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <div class="warn" id="adminResult">Yönetim işlemleri sunucu tarafında doğrulanır. Bu panel açılabilse bile veritabanı tabloları kurulmadan işlemler tamamlanmaz.</div>
       <div class="card" style="margin-top:18px">
         <h3>👻 Kurucu Hayalet Modu — izinli arkadaşlar</h3>
-        <p class="small muted">Hesabını “Tamamen gizli” yap. Buraya eklediğin mevcut AIC hesapları profilini ve paylaşımlarını görebilir. İstediğin zaman erişimlerini kaldırabilirsin.</p>
-        <label class="field">Arkadaşının AIC hesap e-postası<input id="privateViewerEmail" type="email" autocomplete="off" placeholder="arkadas@example.com"></label>
+        <p class="small muted">Hesabını “Tamamen gizli” yap. Buraya eklediğin mevcut AI-C hesapları profilini ve paylaşımlarını görebilir. İstediğin zaman erişimlerini kaldırabilirsin.</p>
+        <label class="field">Arkadaşının AI-C hesap e-postası<input id="privateViewerEmail" type="email" autocomplete="off" placeholder="arkadas@example.com"></label>
         <button class="primary" id="btnAddPrivateViewer">Arkadaş ekle ve görünürlük ver</button>
         <div class="row" style="justify-content:space-between;margin-top:12px"><b>İzin verdiğin hesaplar</b><button id="btnLoadPrivateViewers">Listeyi yenile</button></div>
         <div id="privateViewerList" class="card"><div class="empty">Listeyi yükle.</div></div>
@@ -202,7 +202,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <div class="row" style="margin-top:18px"><h3 style="margin:0">Test geri bildirimleri</h3><button id="btnLoadFeedback">Geri bildirimleri getir</button></div>
       <div id="adminFeedbackList" class="card"><div class="empty">Geri bildirimleri görmek için yükle.</div></div>
       <div class="card" style="margin-top:18px">
-        <div class="row" style="justify-content:space-between"><h3>🛡 AIC System Guardian</h3><button id="btnGuardianReload">Raporları yenile</button></div>
+        <div class="row" style="justify-content:space-between"><h3>🛡 AI-C System Guardian</h3><button id="btnGuardianReload">Raporları yenile</button></div>
         <p class="small muted">Guardian saatlik olarak uygulama ve veritabanı sağlığını kontrol eder. Sorun bulursa rapor ve inceleme önerisi oluşturur. Hiçbir üretim ayarını veya veriyi otomatik değiştirmez.</p>
         <button class="primary" id="btnGuardianScan">Şimdi tara</button>
         <p class="small muted" id="guardianStatus">Saatlik tarama, GitHub Actions secret ayarlandıktan sonra çalışır.</p>
@@ -261,7 +261,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   <section class="page" id="page-feedback">
     <div class="card">
       <h3>✎ Beta geri bildirimi</h3>
-      <p class="muted">Hata, kullanım zorluğu, performans sorunu veya yeni fikirlerini AIC ekibine ilet. Geri bildirimin yalnızca AIC ekibi tarafından incelenir.</p>
+      <p class="muted">Hata, kullanım zorluğu, performans sorunu veya yeni fikirlerini AI-C ekibine ilet. Geri bildirimin yalnızca AI-C ekibi tarafından incelenir.</p>
       <label class="field">Konu<select id="feedbackCategory">
         <option value="bug">Hata / Çalışmıyor</option><option value="usability">Kullanım zorluğu</option>
         <option value="performance">Performans</option><option value="idea">Yeni özellik fikri</option>
@@ -274,7 +274,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">Başlık<input id="feedbackTitle" maxlength="100" placeholder="Örn. Profil kaydetme hatası"></label>
       <label class="field">Açıklama<textarea id="feedbackMessage" maxlength="3000" placeholder="Ne yapmaya çalışıyordun, ne oldu, ne bekliyordun?"></textarea></label>
       <button class="primary" id="btnSendFeedback">Geri bildirimi gönder</button>
-      <p class="small muted" id="feedbackStatus">Raporun hesabınla ilişkilendirilir ve AIC yönetim panelinde incelenir.</p>
+      <p class="small muted" id="feedbackStatus">Raporun hesabınla ilişkilendirilir ve AI-C yönetim panelinde incelenir.</p>
     </div>
   </section>
 
@@ -295,7 +295,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 
   <section class="page" id="page-projects">
     <div class="card">
-      <h3>✧ AIC Proje Pazarı</h3>
+      <h3>✧ AI-C Proje Pazarı</h3>
       <p class="muted">Oyunlar, yapay zekâ projeleri, web uygulamaları, manga, animasyon, 3D çalışmalar ve daha fazlasını keşfet.</p>
       <div class="row">
         <input id="projectSearch" placeholder="Proje ara..." aria-label="Proje ara" style="flex:1;min-width:180px">
@@ -325,7 +325,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">Proje bağlantısı<input id="projectUrl" type="url" placeholder="https://..."></label>
       <label class="field">Fiyat (TL) — ücretsiz için 0<input id="projectPrice" type="number" min="0" max="100000" step="1" value="0"></label>
       <div class="warn">Ücretli ilanları şimdilik yayınlayabilir ve fiyatlarını gösterebilirsin. Gerçek ödeme, dosya teslimi ve satıcıya para aktarımı henüz etkin değil; ödeme kuruluşu ve yaş/kimlik şartları tamamlanmadan alıcıdan para alınmayacak.</div>
-      <p id="commissionPreview" class="small muted">10 TL satışta örnek komisyon: 3 TL AIC, 7 TL üretici.</p>
+      <p id="commissionPreview" class="small muted">10 TL satışta örnek komisyon: 3 TL AI-C, 7 TL üretici.</p>
       <button class="primary" id="btnPublishProject">Projeyi yayınla</button>
       <span class="small muted" id="projectPublishHint"></span>
     </div>
@@ -486,7 +486,7 @@ function init() {
     }
   }
   bind();
-  showBetaGate('AIC kapalı beta aşamasında. Devam etmek için davetli hesabınla giriş yap.');
+  showBetaGate('AI-C kapalı beta aşamasında. Devam etmek için davetli hesabınla giriş yap.');
   renderAuth();
 }
 
@@ -631,7 +631,7 @@ async function ensureProfile(user) {
 function renderAuth() {
   const on = !!session && betaAccess;
   const name = profile && (profile.display_name || profile.username);
-  $('authPill').textContent = on ? (isAicOwner ? 'AIC Sahibi' : (proEntitlement ? 'Pro Deneme' : (name || 'Test kullanıcısı'))) : 'Kapalı Beta';
+  $('authPill').textContent = on ? (isAicOwner ? 'AI-C Sahibi' : (proEntitlement ? 'Pro Deneme' : (name || 'Test kullanıcısı'))) : 'Kapalı Beta';
   $('btnBetaLogout').classList.toggle('hide', !session || on);
   $('accountCard').classList.toggle('hide', !on);
   $('accEmail').textContent = on ? 'Giriş yapılan e-posta: ' + session.user.email : '';
@@ -738,7 +738,7 @@ async function loadPrivateViewers() {
 async function addPrivateViewer() {
   if (!isAicOwner || !sb) return toast('Bu işlem yalnızca AIC sahibine açıktır.');
   const email=$('privateViewerEmail').value.trim().toLowerCase();
-  if (!email) return toast('Arkadaşının AIC hesap e-postasını gir.');
+  if (!email) return toast('Arkadaşının AI-C hesap e-postasını gir.');
   const {data,error}=await sb.functions.invoke('beta-admin',{body:{action:'add_private_viewer',email}});
   if (error || !data || !data.ok) {
     const code=data?.error;
