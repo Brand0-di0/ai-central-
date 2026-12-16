@@ -522,6 +522,8 @@ let projectFilter = 'all';
 let activeDmId = null;
 let activeDmUserId = null;
 let activeDmUserName = '';
+let directMessageRealtime = null;
+let serverMessageRealtime = null;
 let activeServerId = null;
 let activeServerName = '';
 let activeServerDescription = '';
@@ -658,6 +660,10 @@ function onAuthChange(event, s) {
     } else {
       profile = null;
       isAicOwner = false;
+      if (directMessageRealtime && sb) { await sb.removeChannel(directMessageRealtime); directMessageRealtime = null; }
+      if (serverMessageRealtime && sb) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
+      activeDmId = null;
+      activeServerChannelId = null;
     }
     renderAuth();
     if (betaAccess) {
@@ -960,6 +966,8 @@ async function createBetaAccount() {
 
 async function logout() {
   if (!sb) return;
+  if (directMessageRealtime) { await sb.removeChannel(directMessageRealtime); directMessageRealtime = null; }
+  if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
   await sb.auth.signOut();
   toast('Çıkış yapıldı.');
 }
@@ -1433,7 +1441,13 @@ async function openAicServerChannel(channelId, channelName) {
   $('activeServerChannelTitle').textContent = '# ' + channelName;
   $('serverMessageInput').disabled = false;
   $('btnSendServerMessage').disabled = false;
+  if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
   await loadAicServerMessages();
+  serverMessageRealtime = sb.channel('server-channel:' + channelId)
+    .on('postgres_changes', {event:'INSERT',schema:'public',table:'aic_server_messages',filter:'channel_id=eq.' + channelId}, payload => {
+      if (activeServerChannelId === channelId && payload.new && payload.new.sender_id !== session.user.id) loadAicServerMessages();
+    })
+    .subscribe(status => { if (status === 'CHANNEL_ERROR') console.warn('AIC server-message realtime subscription failed.'); });
 }
 
 async function loadAicServerMessages() {
@@ -1465,6 +1479,7 @@ async function sendAicServerMessage() {
 
 async function leaveAicServer() {
   if (!activeServerId || activeServerRole === 'owner') return toast('Sunucu sahibi sunucudan ayrılamaz.');
+  if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
   const {error} = await sb.from('aic_server_members').delete()
     .eq('server_id',activeServerId).eq('user_id',session.user.id);
   if (error) return toast('Sunucudan ayrılamadın: ' + error.message);
@@ -1602,7 +1617,13 @@ async function openDirectMessage(conversationId, userId, name) {
   $('activeConversationTitle').textContent = activeDmUserName;
   $('directMessageInput').disabled = false;
   $('btnSendDirectMessage').disabled = false;
+  if (directMessageRealtime) { await sb.removeChannel(directMessageRealtime); directMessageRealtime = null; }
   await loadDirectMessages();
+  directMessageRealtime = sb.channel('dm:' + conversationId)
+    .on('postgres_changes', {event:'INSERT',schema:'public',table:'aic_direct_messages',filter:'conversation_id=eq.' + conversationId}, payload => {
+      if (activeDmId === conversationId && payload.new && payload.new.sender_id !== session.user.id) loadDirectMessages();
+    })
+    .subscribe(status => { if (status === 'CHANNEL_ERROR') console.warn('AIC direct-message realtime subscription failed.'); });
 }
 
 async function loadDirectMessages() {
