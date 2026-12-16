@@ -74,7 +74,7 @@ Never put a password, service-role key, or provider secret in this repository or
 - Live AIC provider requests require `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; no provider key is stored in the repository.
 
 - Per-task context consent and configurable provider selection beyond the current OpenRouter-compatible free-model path.
-- Server-side provider-key management and per-task context consent.
+- Per-task context consent; the provider key is handled server-side through Supabase Edge Function Secrets.
 - General file/media attachments in posts, direct messages, and server chat; profile photo storage is implemented.
 - Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
