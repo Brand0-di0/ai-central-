@@ -124,7 +124,13 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <h3>✧ AI Çalışma Alanı</h3>
       <p class="muted">AIC üzerinden gerçek model yanıtları al. Bu beta sürümünde OpenRouter bağlantısı ve ücretsiz fiyatlı modeller kullanılır.</p>
       <div class="warn" id="aiProviderStatus">Sağlayıcı bağlantısı kontrol ediliyor...</div>
-      <label class="field">Model
+      <div class="row" style="align-items:end">
+        <label class="field" style="flex:1;min-width:190px">Model ara
+          <input id="aiModelSearch" type="search" placeholder="Model adı veya sağlayıcı..." disabled>
+        </label>
+        <button id="btnAiRefreshModels" type="button">Modelleri yenile</button>
+      </div>
+      <label class="field">Kullanılabilir modeller
         <select id="aiModelSelect" disabled><option value="">Modeller yükleniyor...</option></select>
       </label>
       <div id="aiChatTranscript" class="card" aria-live="polite" style="min-height:150px;max-height:48vh;overflow:auto">
@@ -135,7 +141,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </label>
       <div class="row" style="justify-content:space-between">
         <span class="small muted" id="aiUsageNote">Her beta hesabı için saatlik kullanım sınırı uygulanır.</span>
-        <button class="primary" id="btnAiSend" disabled>Gönder</button>
+        <div class="row">
+          <button id="btnAiNewChat" type="button">Yeni sohbet</button>
+          <button class="primary" id="btnAiSend" disabled>Gönder</button>
+        </div>
       </div>
       <p class="small muted">Sohbet geçmişi şimdilik yalnızca bu açık sayfa oturumunda tutulur. Mesajların seçtiğin model tarafından işlenmek üzere OpenRouter'a gönderilir. Ücretsiz model kataloğu değişebilir; ücretsizliği doğrulanmayan modeller seçilemez.</p>
     </div>
@@ -456,6 +465,7 @@ let betaAccess = false;
 let proEntitlement = null;
 let isAicOwner = false;
 let aiMessages = [];
+let aiModels = [];
 let aiModelsLoaded = false;
 
 function toast(msg) {
@@ -510,6 +520,9 @@ function bind() {
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
   $('btnAiSend').addEventListener('click', sendAiMessage);
+  $('btnAiRefreshModels').addEventListener('click', loadAiModels);
+  $('btnAiNewChat').addEventListener('click', startNewAiChat);
+  $('aiModelSearch').addEventListener('input', renderAiModelOptions);
   $('aiMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendAiMessage(); });
   $('btnLoadPrivateViewers').addEventListener('click', loadPrivateViewers);
   $('btnAddPrivateViewer').addEventListener('click', addPrivateViewer);
@@ -958,8 +971,39 @@ function renderAiTranscript() {
 
 function setAiComposerEnabled(enabled) {
   $('aiModelSelect').disabled = !enabled || !aiModelsLoaded;
+  $('aiModelSearch').disabled = !enabled || !aiModelsLoaded;
   $('aiMessageInput').disabled = !enabled || !aiModelsLoaded;
   $('btnAiSend').disabled = !enabled || !aiModelsLoaded;
+  $('btnAiRefreshModels').disabled = !enabled;
+  $('btnAiNewChat').disabled = !enabled;
+}
+
+function renderAiModelOptions() {
+  const select = $('aiModelSelect');
+  const previous = select.value;
+  const query = ($('aiModelSearch').value || '').trim().toLocaleLowerCase('tr-TR');
+  const filtered = aiModels.filter(model => (model.name + ' ' + model.id).toLocaleLowerCase('tr-TR').includes(query));
+  select.innerHTML = '';
+  if (!filtered.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = 'Aramana uygun model bulunamadı';
+    select.append(option);
+    return;
+  }
+  filtered.forEach(model => {
+    const option = document.createElement('option');
+    option.value = model.id;
+    option.textContent = model.name + ' · ücretsiz';
+    select.append(option);
+  });
+  if (filtered.some(model => model.id === previous)) select.value = previous;
+}
+
+function startNewAiChat() {
+  aiMessages = [];
+  renderAiTranscript();
+  toast('Yeni sohbet hazır.');
 }
 
 async function loadAiModels() {
@@ -981,19 +1025,14 @@ async function loadAiModels() {
     if (!data || !data.ok || !Array.isArray(data.models) || !data.models.length) {
       throw new Error(data && data.message ? data.message : 'Ücretsiz model bulunamadı.');
     }
-    const select = $('aiModelSelect');
-    select.innerHTML = '';
-    data.models.forEach(model => {
-      const option = document.createElement('option');
-      option.value = model.id;
-      option.textContent = model.name + ' · ücretsiz';
-      select.append(option);
-    });
+    aiModels = data.models;
+    renderAiModelOptions();
     aiModelsLoaded = true;
     $('aiProviderStatus').textContent = 'OpenRouter bağlı. ' + data.models.length + ' ücretsiz model bulundu.';
     setAiComposerEnabled(true);
   } catch (e) {
     aiModelsLoaded = false;
+    aiModels = [];
     $('aiProviderStatus').textContent = 'Sağlayıcıya bağlanılamadı: ' + (e.message || 'Bilinmeyen hata');
     setAiComposerEnabled(false);
   }
