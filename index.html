@@ -61,6 +61,23 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);
 .model-selected-copy b{display:block;font-size:12px}
 .model-selected-copy span{display:block;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 .model-empty{grid-column:1/-1;padding:18px;text-align:center;color:var(--muted);border:1px dashed #3b4a59;border-radius:12px;font-size:13px}
+.studio-pack-grid,.studio-catalog-list{display:grid;gap:10px}
+.studio-pack{display:flex;flex-direction:column;gap:8px;padding:13px;background:#0d1620;border:1px solid #344354;border-radius:13px}
+.studio-pack h4,.studio-tool h4{margin:0;font-size:14px}
+.studio-pack p,.studio-tool p{margin:0;color:var(--muted);font-size:12px}
+.studio-pack .row{justify-content:space-between}
+.studio-tool{padding:13px;background:#0d1620;border:1px solid var(--line);border-radius:13px}
+.studio-tool-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.studio-tool-meta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.studio-tag{font-size:10px;padding:3px 7px;border-radius:20px;background:#202b3a;color:#c6d5e5}
+.studio-tag.ready{background:#17352f;color:#9be7c9}
+.studio-tag.pending{background:#342b1d;color:#f0d39b}
+.studio-selected-tools{display:grid;gap:7px}
+.studio-selected-tool{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;background:#0b131c;border:1px solid var(--line);border-radius:10px;font-size:12px}
+.studio-selected-tool small{display:block;color:var(--muted)}
+.studio-tool button,.studio-pack button{white-space:nowrap}
+@media(min-width:560px){.studio-pack-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 @media(max-width:420px){.model-grid{grid-template-columns:1fr}.model-option{min-height:72px}}
 
 .post p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -90,7 +107,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 <aside id="side">
   <nav class="nav">
     <button data-page="home" class="active">⌂ Ana sayfa</button>
-    <button data-page="workspace">✧ AI Çalışma Alanı</button>
+    <button data-page="workspace">✧ AI Stüdyosu & Araçlar</button>
     <button data-page="account">👤 Hesap</button>
     <button data-page="profile">♙ Profilim</button>
     <button data-page="community">◎ Topluluk</button>
@@ -172,6 +189,31 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <p class="small muted">Sohbet geçmişi şimdilik yalnızca bu açık sayfa oturumunda tutulur. Mesajların seçtiğin model tarafından işlenmek üzere OpenRouter'a gönderilir. Ücretsiz model kataloğu değişebilir; ücretsizliği doğrulanmayan modeller seçilemez.</p>
     </div>
+    <section class="card" id="projectStudio">
+      <h3>✦ Proje Stüdyosu</h3>
+      <p class="muted">Önce projenin amacına uygun hazır paketi seç. Paketteki araçlar projenin araç listesine eklenir.</p>
+      <label class="field">Proje adı<input id="studioProjectName" maxlength="80" placeholder="Örn. Shijin Manga"></label>
+      <div class="model-picker">
+        <div class="model-picker-head"><div><div class="model-picker-title">Sana uygun hazır paketler</div><div class="small muted">Tek dokunuşla bir üretim akışı kur.</div></div><span class="model-count">Önerilen</span></div>
+        <div class="studio-pack-grid" id="studioPackGrid"></div>
+      </div>
+      <div class="model-picker">
+        <div class="model-picker-head"><div><div class="model-picker-title">Projenin AI araçları</div><div class="small muted">Paketle eklenen veya kendin seçtiğin araçlar.</div></div><button type="button" id="studioClearTools">Temizle</button></div>
+        <div id="studioSelectedTools" class="studio-selected-tools"><div class="empty">Henüz araç eklenmedi.</div></div>
+        <p class="small muted" id="studioProjectStatus">Araç seçimleri bu cihazda saklanır.</p>
+      </div>
+    </section>
+    <section class="card" id="aiCatalog">
+      <h3>🧰 AI Araç Kataloğu</h3>
+      <p class="muted">Hepsi sohbet botu değil. Görsel, video, ses, kod ve üretim işlerine özel araçları keşfet.</p>
+      <label class="field">Araç ara<input id="studioCatalogSearch" type="search" placeholder="Örn. karakter çizimi, kod, video..."></label>
+      <label class="field">Kategori
+        <select id="studioCatalogCategory">
+          <option value="all">Tüm kategoriler</option><option value="text">Metin ve planlama</option><option value="image">Görsel üretimi</option><option value="video">Video üretimi</option><option value="code">Kod ve uygulama</option><option value="audio">Ses ve müzik</option><option value="design">Tasarım ve düzenleme</option>
+        </select>
+      </label>
+      <div id="studioCatalogList" class="studio-catalog-list"></div>
+    </section>
     <div class="card">
       <h3>Gizlilik ve güvenlik</h3>
       <ul class="small muted">
@@ -509,6 +551,7 @@ function showWarn(msg) {
 /* ---------- Başlatma ---------- */
 function init() {
   applyTheme();
+  initStudio();
   if (!window.supabase) {
     showWarn('Supabase kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.');
   } else if (!SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY.startsWith('BURAYA')) {
@@ -547,6 +590,23 @@ function bind() {
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
   $('btnAiNewChat').addEventListener('click', startNewAiChat);
   $('aiModelSearch').addEventListener('input', renderAiModelOptions);
+  $('studioPackGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-pack-id]');
+    if (b) applyStudioPack(b.dataset.packId);
+  });
+  $('studioCatalogList').addEventListener('click', e => {
+    const b = e.target.closest('[data-add-tool]');
+    if (b) addStudioTool(b.dataset.addTool);
+  });
+  $('studioSelectedTools').addEventListener('click', e => {
+    const b = e.target.closest('[data-remove-tool]');
+    if (b) removeStudioTool(b.dataset.removeTool);
+  });
+  $('studioCatalogSearch').addEventListener('input', renderStudioCatalog);
+  $('studioCatalogCategory').addEventListener('change', renderStudioCatalog);
+  $('studioClearTools').addEventListener('click', clearStudioTools);
+  $('studioProjectName').addEventListener('change', saveStudioProject);
+
   $('aiModelGrid').addEventListener('click', e => {
     const option = e.target.closest('[data-model-id]');
     if (!option) return;
@@ -1134,6 +1194,67 @@ async function sendAiMessage() {
     $('btnAiSend').disabled = false;
     if (!aiModelsLoaded) setAiComposerEnabled(false);
   }
+}
+
+/* ---------- AI katalogu ve proje paketleri ---------- */
+const STUDIO_TOOLS = [
+  {id:'chatgpt',name:'ChatGPT / OpenAI',category:'text',purpose:'Fikir geliştirme, metin, analiz ve çok adımlı çalışma.',strength:'Genel amaçlı düşünme ve üretim; OpenAI görsel API’si ayrı araç olarak kullanılabilir.',fit:'Senaryo, karakter biyografisi, proje planı ve kontrol listeleri için uygun.',cost:'API kullanımı ücretli olabilir; ChatGPT üyeliği API erişimi değildir.',status:'Bağlantı gerekli',provider:'OpenAI'},
+  {id:'gpt-image',name:'GPT Image',category:'image',purpose:'Metinden görsel üretme ve mevcut görselleri düzenleme.',strength:'Görsel oluşturma, düzenleme ve tasarım varyasyonları.',fit:'Manga karakter konsepti, kapak, arka plan ve referans görselleri için uygun.',cost:'API kullanımına göre ücretli; ücretsiz olduğu varsayılmaz.',status:'Bağlantı gerekli',provider:'OpenAI'},
+  {id:'gemini',name:'Google Gemini',category:'text',purpose:'Metin, görsel ve dosya anlayışı; kod ve çok modlu analiz.',strength:'Uzun içeriklerle çalışma ve farklı medya türlerini birlikte değerlendirme.',fit:'Hikâye dosyalarını analiz etme, bölüm özeti ve araştırma için uygun.',cost:'Model ve kota bazında ücretsiz kullanım/ücret koşulları değişir.',status:'Bağlantı gerekli',provider:'Google'},
+  {id:'nano-banana',name:'Gemini Image (Nano Banana)',category:'image',purpose:'Görsel üretme ve görseller üzerinde yinelemeli düzenleme.',strength:'Referans görsellerle çalışabilen görsel üretim akışı.',fit:'Karakter tasarımı ve aynı karakterin farklı sahneleri için uygun.',cost:'Model ve API kotasına bağlı; ücretsiz erişim garanti değil.',status:'Bağlantı gerekli',provider:'Google'},
+  {id:'veo',name:'Google Veo',category:'video',purpose:'Metin veya görsel girdisinden video üretimi.',strength:'Kısa video ve hareketli sahne üretimi.',fit:'Manga tanıtım videosu, fragman ve sahne canlandırma için uygun.',cost:'Kota ve ücretlendirme modele göre değişir.',status:'Bağlantı gerekli',provider:'Google'},
+  {id:'claude',name:'Anthropic Claude',category:'text',purpose:'Metin, görsel analizi, kod ve uzun dokümanlarla çalışma.',strength:'Uzun metinlerde analiz, yapılandırma ve yazılım geliştirme desteği.',fit:'Evren kuralları, karakter tutarlılığı ve bölüm senaryosu incelemesi için uygun.',cost:'API kullanımı ücretli olabilir; Claude üyeliği API erişimi değildir.',status:'Bağlantı gerekli',provider:'Anthropic'},
+  {id:'claude-code',name:'Claude Code',category:'code',purpose:'Kod tabanında görev odaklı yazılım geliştirme ve düzenleme.',strength:'Birden fazla dosyada kod değişikliği ve geliştirici iş akışı.',fit:'AI Central gibi web projelerinde geliştirme desteği için uygun.',cost:'Erişim ve ücret planına bağlı.',status:'Bağlantı gerekli',provider:'Anthropic'},
+  {id:'openrouter',name:'OpenRouter Ücretsiz Modeller',category:'text',purpose:'Birden fazla sağlayıcının sohbet/metin modellerine tek bağlantı.',strength:'Mevcut AIC sohbetinde ücretsiz fiyatlı modelleri listeler.',fit:'Fikir üretme, taslak ve genel metin işleri için uygun.',cost:'Yalnızca ücretsiz olarak doğrulanan modeller mevcut akışta seçilebilir.',status:'AIC sohbetinde bağlı',provider:'OpenRouter'},
+  {id:'flux',name:'FLUX Görsel Üretimi',category:'image',purpose:'Metin istemlerinden görsel üretimi.',strength:'Stil, kompozisyon ve konsept varyasyonları.',fit:'Karakter konseptleri, mekân taslakları ve kapak denemeleri için uygun.',cost:'Kullanılan barındırma/API sağlayıcısına göre ücretsiz veya ücretli.',status:'Bağlantı gerekli',provider:'Black Forest Labs / sağlayıcılar'},
+  {id:'stable-diffusion',name:'Stable Diffusion',category:'image',purpose:'Görsel üretimi ve uygun iş akışlarında özelleştirme.',strength:'Kontrollü üretim ve geniş ekosistem.',fit:'Tekrarlanan karakter tasarımları ve arka plan varyasyonları için uygun.',cost:'Yerel kullanımda donanım; bulut/API kullanımında sağlayıcı ücreti olabilir.',status:'Bağlantı gerekli',provider:'Stability AI / ekosistem'},
+  {id:'ideogram',name:'Ideogram',category:'design',purpose:'Yazı içeren tasarımlar ve görsel kompozisyonlar.',strength:'Poster, logo ve tipografi odaklı görseller.',fit:'Manga kapağı yazıları, afiş ve tanıtım görselleri için uygun.',cost:'Plan ve kullanım kotasına bağlı.',status:'Bağlantı gerekli',provider:'Ideogram'},
+  {id:'kling',name:'Kling AI',category:'video',purpose:'Metin/görsel girdilerinden video ve hareket üretimi.',strength:'Kısa sahne ve görsel hareket denemeleri.',fit:'Karakter tanıtımı ve kısa animatik fikirleri için uygun.',cost:'Plan ve kredi kotasına bağlı.',status:'Bağlantı gerekli',provider:'Kuaishou'},
+  {id:'elevenlabs',name:'ElevenLabs',category:'audio',purpose:'Metinden konuşma, seslendirme ve ses araçları.',strength:'Karakter sesleri ve anlatıcı seslendirmeleri.',fit:'Manga tanıtım videosu, karakter replikleri ve sesli içerik için uygun.',cost:'Ücretsiz kota ve ücretli plan koşulları değişebilir.',status:'Bağlantı gerekli',provider:'ElevenLabs'},
+  {id:'suno',name:'Suno',category:'audio',purpose:'Metin açıklamalarından müzik üretimi.',strength:'Konsept müzik ve atmosfer denemeleri.',fit:'Manga/oyun fragmanı için müzik taslakları hazırlamada uygun.',cost:'Plan ve kullanım sınırlarına bağlı.',status:'Bağlantı gerekli',provider:'Suno'},
+  {id:'cursor',name:'Cursor',category:'code',purpose:'AI destekli kod editörü ve proje geliştirme.',strength:'Kod tabanında bağlamlı düzenleme ve hata ayıklama.',fit:'Web uygulaması, oyun araçları ve otomasyon kodları için uygun.',cost:'Ücretsiz katman ve ücretli kullanım koşulları değişebilir.',status:'Harici araç',provider:'Cursor'}
+];
+const STUDIO_PACKS = [
+  {id:'manga',name:'AI Manga Stüdyosu',icon:'🎨',desc:'Hikâyeden karakter tasarımına, panelden kapak ve tanıtıma kadar manga üretim akışı.',tools:['chatgpt','claude','gemini','nano-banana','gpt-image','flux','ideogram','elevenlabs'],recommended:'Manga, webtoon ve çizgi roman'},
+  {id:'game',name:'Oyun Geliştirme',icon:'🎮',desc:'Oyun fikri, mekanikler, kod, arayüz ve konsept görselleri.',tools:['claude','chatgpt','gemini','cursor','gpt-image','flux','elevenlabs'],recommended:'2D/3D oyun ve prototip'},
+  {id:'website',name:'Web Sitesi & Uygulama',icon:'💻',desc:'Planlama, kod yazımı, hata analizi ve arayüz tasarımı.',tools:['claude','chatgpt','gemini','cursor','ideogram'],recommended:'Web sitesi ve mobil uyumlu uygulama'},
+  {id:'video',name:'AI Video Stüdyosu',icon:'🎬',desc:'Senaryo, görsel, kısa video, seslendirme ve müzik akışı.',tools:['chatgpt','gemini','gpt-image','nano-banana','veo','kling','elevenlabs','suno'],recommended:'Fragman, kısa video ve sosyal içerik'},
+  {id:'study',name:'Ders & Araştırma',icon:'📚',desc:'Konu açıklama, dosya analizi, özet, soru ve çalışma planı.',tools:['chatgpt','gemini','claude'],recommended:'Öğrenme ve araştırma'},
+  {id:'brand',name:'Marka & Tasarım',icon:'✦',desc:'Marka fikri, logo/afiş taslakları, metin ve tanıtım içeriği.',tools:['chatgpt','gemini','ideogram','gpt-image','flux','suno'],recommended:'Logo, afiş ve marka içeriği'}
+];
+const STUDIO_PROJECT_KEY = 'aic_studio_project_v1';
+let studioProject = {name:'',tools:[],pack:null};
+function readStudioProject(){try{return JSON.parse(localStorage.getItem(STUDIO_PROJECT_KEY)||'null')||{name:'',tools:[],pack:null};}catch(_){return {name:'',tools:[],pack:null};}}
+function saveStudioProject(){studioProject.name=$('studioProjectName').value.trim();try{localStorage.setItem(STUDIO_PROJECT_KEY,JSON.stringify(studioProject));}catch(_){}}
+function renderStudioPacks(){
+  $('studioPackGrid').innerHTML=STUDIO_PACKS.map(p=>'<article class="studio-pack"><div class="row"><b>'+p.icon+' '+esc(p.name)+'</b><span class="studio-tag">Hazır paket</span></div><p>'+esc(p.desc)+'</p><small class="muted">Uygun olduğu işler: '+esc(p.recommended)+'</small><button class="primary" type="button" data-pack-id="'+p.id+'">Paketi projeme ekle</button></article>').join('');
+}
+function renderStudioSelected(){
+  const host=$('studioSelectedTools');
+  const tools=studioProject.tools.map(id=>STUDIO_TOOLS.find(t=>t.id===id)).filter(Boolean);
+  host.innerHTML=tools.length?tools.map(t=>'<div class="studio-selected-tool"><div><b>'+esc(t.name)+'</b><small>'+esc(t.category.toLocaleUpperCase('tr-TR'))+' · '+esc(t.status)+'</small></div><button type="button" data-remove-tool="'+t.id+'">Çıkar</button></div>').join(''):'<div class="empty">Henüz araç eklenmedi. Bir hazır paket seçebilir veya katalogdan araç ekleyebilirsin.</div>';
+  $('studioProjectStatus').textContent=(studioProject.pack?'Seçili paket: '+(STUDIO_PACKS.find(p=>p.id===studioProject.pack)?.name||'Özel paket')+' · ':'')+tools.length+' araç projene eklendi. Bu liste bu cihazda saklanır; bağlantısı olmayan araçlar çalıştırılamaz.';
+}
+function applyStudioPack(id){
+  const pack=STUDIO_PACKS.find(p=>p.id===id);if(!pack)return;
+  studioProject.pack=id;studioProject.tools=[...new Set([...studioProject.tools,...pack.tools])];
+  saveStudioProject();renderStudioSelected();toast(pack.name+' araçları projene eklendi.');
+}
+function addStudioTool(id){
+  const tool=STUDIO_TOOLS.find(t=>t.id===id);if(!tool)return;
+  if(!studioProject.tools.includes(id))studioProject.tools.push(id);
+  saveStudioProject();renderStudioSelected();toast(tool.name+' projene eklendi.');
+}
+function removeStudioTool(id){studioProject.tools=studioProject.tools.filter(x=>x!==id);saveStudioProject();renderStudioSelected();}
+function clearStudioTools(){studioProject.tools=[];studioProject.pack=null;saveStudioProject();renderStudioSelected();}
+function renderStudioCatalog(){
+  const q=$('studioCatalogSearch').value.trim().toLocaleLowerCase('tr-TR'),cat=$('studioCatalogCategory').value;
+  const items=STUDIO_TOOLS.filter(t=>(cat==='all'||t.category===cat)&&(!q||(t.name+' '+t.purpose+' '+t.fit+' '+t.provider).toLocaleLowerCase('tr-TR').includes(q)));
+  $('studioCatalogList').innerHTML=items.map(t=>'<article class="studio-tool"><div class="studio-tool-top"><div><h4>'+esc(t.name)+'</h4><div class="small muted">'+esc(t.provider)+' · '+esc(t.category.toLocaleUpperCase('tr-TR'))+'</div></div><span class="studio-tag '+(t.status==='AIC sohbetinde bağlı'?'ready':'pending')+'">'+esc(t.status)+'</span></div><p style="margin-top:8px"><b>Ne yapar?</b> '+esc(t.purpose)+'</p><p style="margin-top:5px"><b>Güçlü yanı:</b> '+esc(t.strength)+'</p><p style="margin-top:5px"><b>Projene uygunluğu:</b> '+esc(t.fit)+'</p><div class="studio-tool-meta"><span class="studio-tag">'+esc(t.cost)+'</span></div><button type="button" data-add-tool="'+t.id+'">Projeye ekle</button></article>').join('')||'<div class="empty">Bu aramayla araç bulunamadı.</div>';
+}
+function initStudio(){
+  studioProject=readStudioProject();$('studioProjectName').value=studioProject.name||'';
+  renderStudioPacks();renderStudioSelected();renderStudioCatalog();
 }
 
 /* ---------- System Guardian ---------- */
