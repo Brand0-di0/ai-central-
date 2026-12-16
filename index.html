@@ -42,6 +42,26 @@ main{max-width:720px;margin:0 auto;padding:16px 14px 60px}
 .post:first-child{border-top:0}
 .server-channel-list{display:flex;gap:8px;overflow-x:auto;padding:6px 0}.channel-button{white-space:nowrap;flex:0 0 auto}
 .dm-list{display:grid;gap:8px;max-height:48vh;overflow:auto;margin:12px 0}.dm-message{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#0d1721;overflow-wrap:anywhere}.dm-message.mine{border-color:#5365a0;background:#182038;margin-left:8%}.conversation-button{display:block;width:100%;text-align:left;margin:6px 0}.conversation-button:focus,.conversation-button:hover{border-color:var(--accent)}
+select{appearance:none;-webkit-appearance:none;background-color:#0b131c;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2391a0b1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;padding-right:42px;min-height:44px;border-radius:12px;cursor:pointer}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px #8b7cff22}
+.model-picker{margin:14px 0 18px;padding:14px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#131e2a,#101722)}
+.model-picker-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.model-picker-title{font-weight:750;font-size:15px}
+.model-count{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:4px 8px;border-radius:30px}
+.model-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:340px;overflow:auto;padding:2px}
+.model-option{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;min-width:0;min-height:90px;padding:12px;background:#0d1620;border:1px solid #2a3949;border-radius:13px;transition:border-color .15s,background .15s}
+.model-option:hover{border-color:#6874b8;background:#141f2d}
+.model-option.selected{border-color:var(--accent);background:linear-gradient(145deg,#252344,#152b32);box-shadow:inset 0 0 0 1px #8b7cff55}
+.model-option-name{font-size:13px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.model-option-id{font-size:10px;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}
+.model-option-meta{font-size:10px;color:#9be7c9;background:#17352f;border-radius:20px;padding:2px 7px}
+.model-selected{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;background:#0b131c;border:1px solid #385d57;border-radius:12px}
+.model-selected-mark{width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:#17352f;color:#9be7c9;flex:none}
+.model-selected-copy{min-width:0;flex:1}
+.model-selected-copy b{display:block;font-size:12px}
+.model-selected-copy span{display:block;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.model-empty{grid-column:1/-1;padding:18px;text-align:center;color:var(--muted);border:1px dashed #3b4a59;border-radius:12px;font-size:13px}
+@media(max-width:420px){.model-grid{grid-template-columns:1fr}.model-option{min-height:72px}}
 
 .post p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
 .empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed #3b4a59;border-radius:12px}
@@ -124,15 +144,19 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <h3>✧ AI Çalışma Alanı</h3>
       <p class="muted">AIC üzerinden gerçek model yanıtları al. Bu beta sürümünde OpenRouter bağlantısı ve ücretsiz fiyatlı modeller kullanılır.</p>
       <div class="warn" id="aiProviderStatus">Sağlayıcı bağlantısı kontrol ediliyor...</div>
-      <div class="row" style="align-items:end">
-        <label class="field" style="flex:1;min-width:190px">Model ara
+      <div class="model-picker">
+        <div class="model-picker-head">
+          <div><div class="model-picker-title">Modelini seç</div><div class="small muted">İhtiyacına uygun modeli bul ve tek dokunuşla seç.</div></div>
+          <button id="btnAiRefreshModels" type="button">↻ Yenile</button>
+        </div>
+        <label class="field">Model ara
           <input id="aiModelSearch" type="search" placeholder="Model adı veya sağlayıcı..." disabled>
         </label>
-        <button id="btnAiRefreshModels" type="button">Modelleri yenile</button>
+        <div class="model-picker-head"><span class="small muted">Kullanılabilir modeller</span><span class="model-count" id="aiModelCount">Yükleniyor…</span></div>
+        <div class="model-grid" id="aiModelGrid" role="listbox" aria-label="AI modeli seçimi"><div class="model-empty">Modeller yükleniyor…</div></div>
+        <div class="model-selected" id="aiModelSelected"><div class="model-selected-mark">✓</div><div class="model-selected-copy"><b>Seçili model</b><span id="aiModelSelectedName">Henüz model seçilmedi</span></div></div>
+        <label class="hide" aria-hidden="true"><select id="aiModelSelect" disabled><option value="">Modeller yükleniyor...</option></select></label>
       </div>
-      <label class="field">Kullanılabilir modeller
-        <select id="aiModelSelect" disabled><option value="">Modeller yükleniyor...</option></select>
-      </label>
       <div id="aiChatTranscript" class="card" aria-live="polite" style="min-height:150px;max-height:48vh;overflow:auto">
         <div class="empty">Sohbete başlamak için bir mesaj yaz.</div>
       </div>
@@ -523,6 +547,13 @@ function bind() {
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
   $('btnAiNewChat').addEventListener('click', startNewAiChat);
   $('aiModelSearch').addEventListener('input', renderAiModelOptions);
+  $('aiModelGrid').addEventListener('click', e => {
+    const option = e.target.closest('[data-model-id]');
+    if (!option) return;
+    const select = $('aiModelSelect');
+    select.value = option.dataset.modelId;
+    renderAiModelOptions();
+  });
   $('aiMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendAiMessage(); });
   $('btnLoadPrivateViewers').addEventListener('click', loadPrivateViewers);
   $('btnAddPrivateViewer').addEventListener('click', addPrivateViewer);
@@ -980,6 +1011,7 @@ function setAiComposerEnabled(enabled) {
 
 function renderAiModelOptions() {
   const select = $('aiModelSelect');
+  const grid = $('aiModelGrid');
   const previous = select.value;
   const query = ($('aiModelSearch').value || '').trim().toLocaleLowerCase('tr-TR');
   const filtered = aiModels.filter(model => (model.name + ' ' + model.id).toLocaleLowerCase('tr-TR').includes(query));
@@ -987,8 +1019,11 @@ function renderAiModelOptions() {
   if (!filtered.length) {
     const option = document.createElement('option');
     option.value = '';
-    option.textContent = 'Aramana uygun model bulunamadı';
+    option.textContent = 'Model bulunamadı';
     select.append(option);
+    grid.innerHTML = '<div class="model-empty">Bu aramayla eşleşen model yok. Farklı bir kelime dene.</div>';
+    $('aiModelCount').textContent = '0 model';
+    $('aiModelSelectedName').textContent = 'Model seçilmedi';
     return;
   }
   filtered.forEach(model => {
@@ -998,6 +1033,30 @@ function renderAiModelOptions() {
     select.append(option);
   });
   if (filtered.some(model => model.id === previous)) select.value = previous;
+  else if (!previous || !filtered.some(model => model.id === previous)) select.value = filtered[0].id;
+  grid.innerHTML = '';
+  filtered.forEach(model => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'model-option' + (model.id === select.value ? ' selected' : '');
+    button.setAttribute('role','option');
+    button.setAttribute('aria-selected',model.id === select.value ? 'true' : 'false');
+    button.dataset.modelId = model.id;
+    const name = document.createElement('span');
+    name.className = 'model-option-name';
+    name.textContent = model.name;
+    const id = document.createElement('span');
+    id.className = 'model-option-id';
+    id.textContent = model.id;
+    const meta = document.createElement('span');
+    meta.className = 'model-option-meta';
+    meta.textContent = 'Ücretsiz';
+    button.append(name,id,meta);
+    grid.append(button);
+  });
+  $('aiModelCount').textContent = filtered.length + ' model';
+  const selected = aiModels.find(model => model.id === select.value);
+  $('aiModelSelectedName').textContent = selected ? selected.name + ' · ' + selected.id : 'Model seçilmedi';
 }
 
 function startNewAiChat() {
