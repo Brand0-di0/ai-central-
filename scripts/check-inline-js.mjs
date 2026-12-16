@@ -23,7 +23,7 @@ assert.match(html, /id="page-beta-admin"/, 'Owner-only beta admin page must exis
 assert.match(html, /id="page-feedback"/, 'Beta feedback page must exist.');
 assert.match(html, /async function sendBetaFeedback\(/, 'Beta users must be able to submit feedback.');
 assert.match(html, /if \(isAicOwner\) \{\s*betaAccess = true;/, 'The server-verified root owner must bypass tester expiry.');
-assert.match(html, /AIC Sahibi/, 'The owner role must be clearly identified in the account UI.');
+assert.match(html, /AI-C Sahibi/, 'The owner role must be clearly identified in the account UI.');
 assert.match(html, /async function checkAicOwner\(/, 'Admin UI must verify owner status through the server function.');
 assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared when signed out.');
 assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
@@ -52,6 +52,8 @@ assert.match(html, /request_aic_friend/, 'Friend request RPC must be wired.');
 assert.match(html, /respond_aic_friend/, 'Friend request acceptance and decline must be wired.');
 assert.match(html, /get_or_create_aic_dm/, 'Direct conversations must be created only for accepted friends.');
 assert.match(html, /async function sendDirectMessage\(/, 'Direct messages must be sendable.');
+assert.match(html, /directMessageRealtime = sb\.channel\('dm:'/ , 'Direct messages must subscribe to realtime inserts.');
+assert.match(html, /serverMessageRealtime = sb\.channel\('server-channel:'/ , 'Server messages must subscribe to realtime inserts.');
 assert.doesNotMatch(html, /data-soon="Mesajlar"/, 'Direct messages must not remain a placeholder.');
 assert.match(html, /servers:\s*'Sunucular'/, 'Server page must be registered.');
 assert.match(html, /id="page-servers"/, 'Server directory and chat UI must exist.');
