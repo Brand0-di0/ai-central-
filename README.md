@@ -17,7 +17,7 @@ No key is included in the repository. After saving the secret, reopen AI Workspa
 
 The chat transcript is currently kept in page memory only and is not persisted to the AI-C database. Messages are sent to the selected model provider for processing. Do not send sensitive personal information. AI-C platformu yalnızca istek zamanlarını ve hesap kimliklerini hız sınırı uygulamak için saklar.
 
-The AI provider integration is not fully live until the administrator adds `OPENROUTER_API_KEY` to Supabase Secrets.
+The AI chat runtime and model catalog are implemented and deployed. Live provider use remains blocked until an authorized administrator configures `OPENROUTER_API_KEY` in Supabase Edge Function Secrets. The provider account must comply with the provider's age and guardian-consent requirements.
 
 ## Implemented foundation
 
@@ -70,13 +70,16 @@ Never put a password, service-role key, or provider secret in this repository or
 
 ## Not yet implemented
 
-- Real AI chat/model runtime and secure provider connections.
+- The hourly Guardian workflow exists, but its latest scheduled run skipped the scan because `AIC_GUARDIAN_CRON_SECRET` is not configured in GitHub Actions. Configure the same secret in GitHub Actions and Supabase Edge Function Secrets to activate it.
+- Live AIC provider requests require `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; no provider key is stored in the repository.
+
+- Per-task context consent and configurable provider selection beyond the current OpenRouter-compatible free-model path.
 - Server-side provider-key management and per-task context consent.
 - General file/media attachments in posts, direct messages, and server chat; profile photo storage is implemented.
-- System Guardian scheduled monitoring, owner alerts, and approval-based repair proposals.
+- Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
-- Realtime delivery/presence for direct messages and server chat; the current UI loads messages on demand.
+- Online presence and typing indicators. Realtime INSERT subscriptions are now wired for direct and server chat; publication membership has been added, but live end-to-end behavior still needs an authenticated two-account test.
 - Design Studio and data import/export.
 
 The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
