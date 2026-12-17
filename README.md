@@ -4,20 +4,27 @@
 
 AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
+## Multi-provider AI gateway
+
+The Supabase `ai-gateway` Edge Function supports direct OpenAI, Anthropic Claude, Google Gemini, and OpenRouter adapters. It exposes a unified model catalog, chat and up-to-three-model parallel requests, while retaining the atomic rolling-hour request reservation.
+
+Two credential sources are supported:
+- **Platform-managed:** configure `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, and/or `OPENROUTER_API_KEY` as Supabase Edge Function Secrets. Missing providers remain unavailable until configured.
+- **User-managed (BYOK):** authenticated users can validate and save one credential per provider through `ai-gateway`. The function stores secrets with Supabase Vault and only returns connection metadata. The raw key is never returned to the browser or written to GitHub.
+
+The `aic_user_provider_connections` table has RLS enabled and no client-role policies or grants. Only the service-role Edge Function can access the metadata and the three Vault RPC functions; anon and authenticated roles cannot execute those functions. The gateway supports `auto` source selection (user key first, platform key fallback), `user`, and `platform`.
+
+API usage may incur provider charges. OpenRouter model discovery currently exposes only models whose published prompt and completion prices are both zero; direct provider catalogs may include billable models. The app does not promise free usage or unlimited quotas. Live requests still require valid provider credentials and provider account eligibility. Where provider terms require an adult account or guardian consent, the responsible adult must manage that connection.
+
 ## AI Workspace provider setup
 
-The beta AI Workspace uses the OpenRouter-compatible chat API through the Supabase `ai-chat` Edge Function. The provider key is server-only and must never be placed in `index.html`, browser storage, or Git.
+The beta AI Workspace uses the unified Supabase `ai-gateway` Edge Function. Provider credentials must never be placed in `index.html`, browser storage, or Git.
 
-To activate it, the project administrator (or a parent/guardian where provider account terms require it) must configure the provider account in accordance with the provider's age and account requirements, then add this secret in Supabase Dashboard → Edge Functions → Secrets:
-
-- Key: `OPENROUTER_API_KEY`
-- Value: the provider API key
-
-No key is included in the repository. After saving the secret, reopen AI Workspace and refresh the model list. The function only exposes models whose published prompt and completion prices are both zero, and applies a concurrency-safe 20-model-call-per-user rolling hourly limit. Multi-AI mode can run up to three selected free models in parallel; each model call counts separately. Provider free tiers can still have changing availability or rate limits.
+To activate platform-managed providers, an authorized project administrator must configure the corresponding secrets in Supabase Dashboard → Edge Functions → Secrets. No key is included in the repository. After saving secrets, reopen AI Workspace and refresh the model list. Multi-AI mode can run up to three selected models in parallel; each model call counts separately under the concurrency-safe 20-call-per-user rolling hourly limit.
 
 The AI Workspace stores conversation titles and message transcripts in private, per-user Supabase tables protected by RLS. Messages are sent to the selected model provider for processing. Do not send sensitive personal information. AI-C also stores request timestamps and account identifiers for rate limiting.
 
-The AI chat runtime and model catalog are implemented and deployed, including single-model and parallel multi-model requests. Live provider use remains blocked until an authorized administrator configures `OPENROUTER_API_KEY` in Supabase Edge Function Secrets. The provider account must comply with the provider's age and guardian-consent requirements.
+The unified AI gateway is deployed. Live requests remain unavailable for any provider that has no platform key and no saved user key. The provider account must comply with the provider's age and guardian-consent requirements.
 
 ## Implemented foundation
 
