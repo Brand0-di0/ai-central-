@@ -169,6 +169,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <label class="field">Model ara
           <input id="aiModelSearch" type="search" placeholder="Model adı veya sağlayıcı..." disabled>
         </label>
+        <label class="row small muted" style="margin:10px 0;gap:8px"><input id="aiMultiMode" type="checkbox" style="width:auto"> <b>Çoklu AI modu</b> — seçtiğin en fazla 3 model aynı anda yanıtlasın</label>
         <div class="model-picker-head"><span class="small muted">Kullanılabilir modeller</span><span class="model-count" id="aiModelCount">Yükleniyor…</span></div>
         <div class="model-grid" id="aiModelGrid" role="listbox" aria-label="AI modeli seçimi"><div class="model-empty">Modeller yükleniyor…</div></div>
         <div class="model-selected" id="aiModelSelected"><div class="model-selected-mark">✓</div><div class="model-selected-copy"><b>Seçili model</b><span id="aiModelSelectedName">Henüz model seçilmedi</span></div></div>
@@ -187,7 +188,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
           <button class="primary" id="btnAiSend" disabled>Gönder</button>
         </div>
       </div>
-      <p class="small muted">Sohbet geçmişi şimdilik yalnızca bu açık sayfa oturumunda tutulur. Mesajların seçtiğin model tarafından işlenmek üzere OpenRouter'a gönderilir. Ücretsiz model kataloğu değişebilir; ücretsizliği doğrulanmayan modeller seçilemez.</p>
+      <p class="small muted">Tekli modda bir AI, çoklu modda en fazla 3 AI aynı mesajı eş zamanlı yanıtlar. Bu beta sürümünde modeller OpenRouter üzerinden çağrılır; yalnızca ücretsiz fiyatlı olduğu doğrulanan modeller kullanılabilir. Sohbet geçmişi şimdilik bu açık sayfa oturumunda tutulur.</p>
     </div>
     <section class="card" id="projectStudio">
       <h3>✦ Proje Stüdyosu</h3>
@@ -535,6 +536,8 @@ let isAicOwner = false;
 let aiMessages = [];
 let aiModels = [];
 let aiModelsLoaded = false;
+let aiSelectedModels = [];
+let aiMultiMode = false;
 
 function toast(msg) {
   const t = $('toast');
@@ -592,6 +595,16 @@ function bind() {
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
   $('btnAiNewChat').addEventListener('click', startNewAiChat);
   $('aiModelSearch').addEventListener('input', renderAiModelOptions);
+  $('aiMultiMode').addEventListener('change', e => {
+    aiMultiMode = !!e.target.checked;
+    if (!aiMultiMode) {
+      const keep = aiSelectedModels[0] || $('aiModelSelect').value;
+      aiSelectedModels = keep ? [keep] : [];
+    } else if (aiSelectedModels.length < 2 && $('aiModelSelect').value) {
+      aiSelectedModels = [...new Set([...aiSelectedModels, $('aiModelSelect').value])];
+    }
+    renderAiModelOptions();
+  });
   $('studioPackGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-pack-id]');
     if (b) applyStudioPack(b.dataset.packId);
@@ -612,8 +625,17 @@ function bind() {
   $('aiModelGrid').addEventListener('click', e => {
     const option = e.target.closest('[data-model-id]');
     if (!option) return;
+    const modelId = option.dataset.modelId;
     const select = $('aiModelSelect');
-    select.value = option.dataset.modelId;
+    if (aiMultiMode) {
+      if (aiSelectedModels.includes(modelId)) aiSelectedModels = aiSelectedModels.filter(id => id !== modelId);
+      else if (aiSelectedModels.length < 3) aiSelectedModels = [...aiSelectedModels, modelId];
+      else return toast('Aynı anda en fazla 3 AI seçebilirsin.');
+      if (aiSelectedModels[0]) select.value = aiSelectedModels[0];
+    } else {
+      select.value = modelId;
+      aiSelectedModels = [modelId];
+    }
     renderAiModelOptions();
   });
   $('aiMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendAiMessage(); });
@@ -1102,13 +1124,15 @@ function renderAiModelOptions() {
   });
   if (filtered.some(model => model.id === previous)) select.value = previous;
   else if (!previous || !filtered.some(model => model.id === previous)) select.value = filtered[0].id;
+  if (!aiSelectedModels.length && select.value) aiSelectedModels = [select.value];
   grid.innerHTML = '';
   filtered.forEach(model => {
+    const selected = aiMultiMode ? aiSelectedModels.includes(model.id) : model.id === select.value;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'model-option' + (model.id === select.value ? ' selected' : '');
+    button.className = 'model-option' + (selected ? ' selected' : '');
     button.setAttribute('role','option');
-    button.setAttribute('aria-selected',model.id === select.value ? 'true' : 'false');
+    button.setAttribute('aria-selected',selected ? 'true' : 'false');
     button.dataset.modelId = model.id;
     const name = document.createElement('span');
     name.className = 'model-option-name';
@@ -1123,8 +1147,11 @@ function renderAiModelOptions() {
     grid.append(button);
   });
   $('aiModelCount').textContent = filtered.length + ' model';
-  const selected = aiModels.find(model => model.id === select.value);
-  $('aiModelSelectedName').textContent = selected ? selected.name + ' · ' + selected.id : 'Model seçilmedi';
+  const chosen = aiMultiMode ? aiSelectedModels : [select.value];
+  const selectedNames = chosen.map(id => aiModels.find(model => model.id === id)).filter(Boolean);
+  $('aiModelSelectedName').textContent = selectedNames.length
+    ? selectedNames.map(model => model.name).join(' + ') + (aiMultiMode ? ' · ' + selectedNames.length + '/3 seçili' : ' · tek model')
+    : 'Model seçilmedi';
 }
 
 function startNewAiChat() {
@@ -1172,6 +1199,8 @@ async function sendAiMessage() {
   if (!content) return toast('Önce bir mesaj yaz.');
   if (content.length > 6000) return toast('Mesaj en fazla 6000 karakter olabilir.');
   if (aiMessages.length >= 12) return toast('Bu sohbetin beta mesaj sınırına ulaştın. Yeni sohbet için sayfayı yenileyebilirsin.');
+  const chosenModels = aiMultiMode ? aiSelectedModels.slice(0,3) : [ $('aiModelSelect').value ];
+  if (!chosenModels.length || (aiMultiMode && chosenModels.length < 2)) return toast('Çoklu AI için en az 2 model seçmelisin.');
   const pending = [...aiMessages, {role:'user',content}];
   if (pending.filter(x => x.role === 'user').length > 6) return toast('Bir sohbet içinde en fazla 6 kullanıcı mesajı gönderebilirsin.');
   input.value = '';
@@ -1180,21 +1209,42 @@ async function sendAiMessage() {
   $('btnAiSend').disabled = true;
   $('aiProviderStatus').textContent = 'AIC yanıt hazırlıyor...';
   try {
+    const parallel = aiMultiMode && chosenModels.length > 1;
     const {data,error} = await sb.functions.invoke('ai-chat', {
-      body:{action:'chat',model:$('aiModelSelect').value,messages:pending}
+      body: parallel
+        ? {action:'parallel',models:chosenModels,messages:pending}
+        : {action:'chat',model:chosenModels[0],messages:pending}
     });
     if (error) throw error;
-    if (!data || !data.ok || typeof data.answer !== 'string') {
-      const messages = {
-        rate_limit:'Saatlik 20 istek sınırına ulaştın. Bir saatlik pencere yenilendiğinde tekrar deneyebilirsin.',
-        free_model_only:'Bu model ücretsiz olarak doğrulanamadı. Başka bir ücretsiz model seç.',
-        provider_not_configured:"Kurucu henüz OpenRouter anahtarını Supabase ayarlarına eklemedi.",
-      };
-      throw new Error(messages[data && data.error] || (data && data.message) || 'AI yanıtı alınamadı.');
+    if (parallel) {
+      if (!data || !data.ok || !Array.isArray(data.results) || !data.results.length) {
+        const messages = {rate_limit:'Saatlik AI kullanım sınırına ulaştın.',free_model_only:'Seçilen modellerden biri ücretsiz olarak doğrulanamadı.',provider_not_configured:'OpenRouter anahtarı sunucuda yapılandırılmamış.'};
+        throw new Error(messages[data && data.error] || (data && data.message) || 'AI modellerinden yanıt alınamadı.');
+      }
+      const successful = data.results.filter(item => item.ok && typeof item.answer === 'string');
+      const failed = data.results.filter(item => !item.ok);
+      if (!successful.length) throw new Error('Seçilen AI modellerinin hiçbiri yanıt veremedi.');
+      const combined = successful.map(item => {
+        const model = aiModels.find(x => x.id === item.model);
+        return '### ' + (model ? model.name : item.model) + '\n' + item.answer;
+      });
+      if (failed.length) combined.push('Yanıt veremeyen modeller: ' + failed.map(x => x.model).join(', '));
+      aiMessages.push({role:'assistant',content:combined.join('\n\n')});
+      renderAiTranscript();
+      $('aiProviderStatus').textContent = successful.length + '/' + chosenModels.length + ' AI yanıt verdi; paralel çalışma tamamlandı.';
+    } else {
+      if (!data || !data.ok || typeof data.answer !== 'string') {
+        const messages = {
+          rate_limit:'Saatlik AI kullanım sınırına ulaştın. Bir saatlik pencere yenilendiğinde tekrar deneyebilirsin.',
+          free_model_only:'Bu model ücretsiz olarak doğrulanamadı. Başka bir ücretsiz model seç.',
+          provider_not_configured:"Kurucu henüz OpenRouter anahtarını Supabase ayarlarına eklemedi.",
+        };
+        throw new Error(messages[data && data.error] || (data && data.message) || 'AI yanıtı alınamadı.');
+      }
+      aiMessages.push({role:'assistant',content:data.answer});
+      renderAiTranscript();
+      $('aiProviderStatus').textContent = 'Yanıt alındı · ' + (data.model || chosenModels[0]);
     }
-    aiMessages.push({role:'assistant',content:data.answer});
-    renderAiTranscript();
-    $('aiProviderStatus').textContent = 'Yanıt alındı · ' + (data.model || $('aiModelSelect').value);
   } catch (e) {
     $('aiProviderStatus').textContent = 'İstek tamamlanamadı: ' + (e.message || 'Bilinmeyen hata');
     toast('AI yanıtı alınamadı.');
