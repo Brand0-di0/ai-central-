@@ -28,7 +28,12 @@ assert.match(html, /async function checkAicOwner\(/, 'Admin UI must verify owner
 assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared when signed out.');
 assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
 assert.match(html, /async function sendAiMessage\(/, 'AI workspace must call the authenticated provider proxy.');
-assert.match(html, /OPENROUTER_API_KEY/, 'The provider setup requirement must be explained.');
+assert.match(html, /ai-gateway/, 'AI workspace must use the unified multi-provider gateway.');
+assert.match(html, /id="aiProviderSelect"/, 'AI workspace must let users choose a provider.');
+assert.match(html, /id="aiCredentialSource"/, 'AI workspace must support platform and personal credential sources.');
+assert.match(html, /connections\.save/, 'AI workspace must save user-owned provider credentials through the backend.');
+assert.match(html, /async function loadAiConnections\(/, 'AI workspace must list saved provider connections.');
+assert.match(html, /async function deleteAiProviderConnection\(/, 'Users must be able to revoke their own provider connections.');
 assert.match(html, /Sohbetlerin hesabına kaydedilir ve diğer cihazlarından da açılabilir/, 'AI chat history must persist to the signed-in account.');
 assert.match(html, /id=\"aiConversationSelect\"/, 'AI workspace must list saved conversations.');
 assert.match(html, /async function loadAiHistory\(/, 'AI workspace must load saved conversations.');
