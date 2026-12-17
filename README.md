@@ -70,6 +70,7 @@ The following migrations have been applied to the linked Supabase project:
 - `add_private_dm_file_sharing`
 - `secure_dm_attachment_message_creation`
 - `index_dm_attachment_sender_fk`
+- `aic_multi_provider_user_connections`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
