@@ -16,6 +16,26 @@ The `aic_user_provider_connections` table has RLS enabled and no client-role pol
 
 API usage may incur provider charges. OpenRouter model discovery currently exposes only models whose published prompt and completion prices are both zero; direct provider catalogs may include billable models. The app does not promise free usage or unlimited quotas. Live requests still require valid provider credentials and provider account eligibility. Where provider terms require an adult account or guardian consent, the responsible adult must manage that connection.
 
+## Provider account linking (separate from API keys)
+
+AI Central's target billing model is user-authorized provider access: provider usage and billing must remain with the user's own provider account, not an AI Central platform key. This must not be represented as a generic "connect subscription" feature because each provider has different products and eligibility rules.
+
+Current verified constraints (December 2026):
+
+- **OpenAI / ChatGPT plan usage:** OpenAI's Sign in with ChatGPT can authorize eligible ChatGPT plans for AI requests in supported apps. The open-source token-sharing flow is documented for open-source/local clients. OpenAI says remotely hosted apps must complete its separate interest/approval path. AI Central currently runs as a remote GitHub Pages app, so ChatGPT plan inference is not enabled yet. Identity-only sign-in is not equivalent to plan usage.
+- **Anthropic / Claude:** Claude Pro/Max/Team/Enterprise subscriptions cannot be linked through Anthropic Linked Billing. Linked Billing is a beta for eligible Claude Console organizations, and the third-party app must support the feature. This is Console/API billing, not consumer Claude subscription usage.
+- **Google / Gemini:** Google documents OAuth for Gemini API requests using a user's Google Cloud project. API charges/quota are associated with that Cloud project; OAuth does not consume a Gemini Advanced consumer subscription.
+- **OpenRouter:** OpenRouter documents a PKCE flow that creates a user-controlled API key. Its authorization-code creation endpoint itself requires an OpenRouter API credential, so the hosted AIC integration needs a reviewed app-registration/bootstrap design before it can be enabled. The existing secure BYOK route remains available as a separate API-key fallback.
+
+Official references:
+- OpenAI Sign in with ChatGPT: https://developers.openai.com/siwc/quickstart
+- OpenAI open-source token sharing and hosted-app eligibility: https://developers.openai.com/siwc/token-sharing-open-source
+- Anthropic Linked Billing: https://support.claude.com/en/articles/18467148-use-your-claude-platform-account-in-a-third-party-app
+- Gemini API OAuth: https://ai.google.dev/gemini-api/docs/oauth
+- OpenRouter OAuth PKCE: https://openrouter.ai/docs/api/api-reference/o-auth/create-auth-keys-code
+
+Do not mark any provider as account-connected until its official authorization flow, consent scopes, secure token storage, refresh/revocation, provider billing attribution, and live end-to-end test are complete. Never silently substitute a platform-owned key for a user's account. The API-key/Vault flow below is only a separate fallback and does not equal a consumer subscription connection.
+
 ## AI Workspace provider setup
 
 The beta AI Workspace uses the unified Supabase `ai-gateway` Edge Function. Provider credentials must never be placed in `index.html`, browser storage, or Git.
