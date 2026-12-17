@@ -22,7 +22,7 @@ type Finding = {
   fingerprint: string;
 };
 
-async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConfigured: boolean) {
+async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConfigured: boolean, anonKey: string) {
   const { data: run, error: runError } = await admin
     .from("aic_guardian_runs")
     .insert({ trigger_source: triggerSource, status: "running" })
@@ -58,7 +58,9 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
   }
 
   try {
-    const authResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/health`);
+    const authResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/health`, {
+      headers: { apikey: anonKey },
+    });
     if (!authResponse.ok) {
       add({
         severity: "critical",
@@ -90,6 +92,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_friendships",
     "aic_direct_conversations",
     "aic_direct_messages",
+    "aic_direct_message_attachments",
     "aic_servers",
     "aic_server_members",
     "aic_server_channels",
@@ -207,7 +210,7 @@ Deno.serve(async (req: Request) => {
     if (secretError || validSecret !== true) {
       return json({ error: "scheduled_scan_unauthorized" }, 401);
     }
-    return await runScan(admin, "hourly", ownerConfigured);
+    return await runScan(admin, "hourly", ownerConfigured, anonKey || "");
   }
 
   if (!["run_scan", "list_reports", "review_proposal"].includes(String(action))) {
@@ -225,7 +228,7 @@ Deno.serve(async (req: Request) => {
   if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
   if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
 
-  if (action === "run_scan") return await runScan(admin, "manual", ownerConfigured);
+  if (action === "run_scan") return await runScan(admin, "manual", ownerConfigured, anonKey || "");
 
   if (action === "list_reports") {
     const [runs, findings, proposals] = await Promise.all([
