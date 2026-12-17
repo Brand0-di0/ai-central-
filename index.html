@@ -159,7 +159,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   <section class="page" id="page-workspace">
     <div class="card">
       <h3>✧ AI Çalışma Alanı</h3>
-      <p class="muted">AIC üzerinden OpenAI, Claude, Gemini ve OpenRouter modellerine tekli veya çoklu bağlantıyla eriş.</p>
+      <p class="muted">AIC, desteklenen sağlayıcılarda kendi hesabını veya API erişimini kullanır. Hesap aboneliği ile API faturalandırması birbirinden ayrı tutulur.</p>
       <div class="warn" id="aiProviderStatus">Sağlayıcı bağlantısı kontrol ediliyor...</div>
       <div class="model-picker">
         <div class="model-picker-head">
@@ -192,9 +192,20 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <div class="model-selected" id="aiModelSelected"><div class="model-selected-mark">✓</div><div class="model-selected-copy"><b>Seçili model</b><span id="aiModelSelectedName">Henüz model seçilmedi</span></div></div>
         <label class="hide" aria-hidden="true"><select id="aiModelSelect" disabled><option value="">Modeller yükleniyor...</option></select></label>
       </div>
+      <section class="card" id="aiAccountConnections">
+        <h3>🔗 Resmî AI hesap bağlantıları</h3>
+        <p class="small muted">Hedefimiz, desteklenen sağlayıcılarda hesabını resmî izin ekranıyla bağlamak. Bağlantı sağlayıcının onayına, hesabın türüne ve platformun barındırılma biçimine bağlıdır. Aşağıdaki durumlar, abonelik planını API erişimiyle karıştırmamak için gösterilir.</p>
+        <div class="studio-selected-tools">
+          <div class="studio-selected-tool"><span><b>OpenAI / ChatGPT planı</b><br><small>GitHub Pages üzerindeki uzaktan barındırılan AIC için plan kullanımı henüz etkin değil. OpenAI'nin açık kaynak akışı yerel/yerel barındırılan istemciler içindir; uzaktan barındırılan uygulamalar için ayrıca onay gerekir.</small></span><span class="small muted">Onay bekliyor</span></div>
+          <div class="studio-selected-tool"><span><b>Anthropic / Claude</b><br><small>Claude Pro/Max/Team/Enterprise aboneliği üçüncü taraf API bağlantısı değildir. Anthropic Linked Billing, uygun Claude Console kuruluşlarının belirli uygulamalara doğrudan faturalandırılmasını sağlar; beta ve uygulama desteği gerekir.</small></span><span class="small muted">Uygulama desteği gerekli</span></div>
+          <div class="studio-selected-tool"><span><b>Google / Gemini</b><br><small>Gemini API için Google OAuth, kullanıcının Google Cloud projesi üzerinden API kullanımını yetkilendirebilir. Bu, Gemini Advanced aboneliğini kullanmakla aynı şey değildir; API faturası Google Cloud projesine gider.</small></span><span class="small muted">Cloud OAuth entegrasyonu gerekli</span></div>
+          <div class="studio-selected-tool"><span><b>OpenRouter</b><br><small>OpenRouter'ın resmî PKCE akışı kullanıcı kontrollü API anahtarı oluşturur. Yetkilendirme kodu oluşturma adımı da bir OpenRouter API kimlik bilgisi gerektirdiğinden AIC tarafında ek uygulama kaydı ve güvenli kurulum olmadan etkinleştirilmeyecek.</small></span><span class="small muted">Kurulum gerekli</span></div>
+        </div>
+        <p class="small muted">Bu durum etiketleri çalışan OAuth bağlantısı olduğu anlamına gelmez. Bir sağlayıcının resmî şartları ve teknik akışı tamamlanmadan sahte bir “Hesabı bağla” düğmesi gösterilmez.</p>
+      </section>
       <section class="card" id="aiProviderConnections">
-        <h3>🔐 AI bağlantılarım</h3>
-        <p class="small muted">Kendi sağlayıcı API anahtarını bağlayabilirsin. Anahtar Supabase Vault'ta şifreli saklanır; tarayıcıya veya GitHub'a yazılmaz. API kullanım ücretleri sağlayıcıya göre değişebilir.</p>
+        <h3>🔑 API anahtarıyla alternatif bağlantı</h3>
+        <p class="small muted">Bu yöntem ChatGPT Pro, Claude Pro veya Gemini Advanced aboneliğini bağlamaz. Yalnızca ilgili sağlayıcının API anahtarını kullanır; API ücretleri ve limitleri doğrudan sağlayıcı hesabına aittir. Anahtar Supabase Vault'ta saklanır, tarayıcıya veya GitHub'a yazılmaz.</p>
         <label class="field">Bağlanacak sağlayıcı
           <select id="aiConnectionProvider">
             <option value="openai">OpenAI / ChatGPT</option>
