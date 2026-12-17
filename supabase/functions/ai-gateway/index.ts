@@ -8,7 +8,7 @@ type Msg={role:"user"|"assistant";content:string};
 const validProvider=(p:any):p is Provider=>providers.includes(p);
 async function identify(req:Request){
  const url=Deno.env.get("SUPABASE_URL")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"",service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
- const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+ const authHeader=req.headers.get("authorization")||""; const token=authHeader.toLowerCase().startsWith("bearer ")?authHeader.slice(7):authHeader;
  if(!url||!anon||!service||!token)return {error:"unauthorized" as const};
  const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data,error}=await auth.auth.getUser(token); if(error||!data.user)return {error:"unauthorized" as const};
@@ -34,7 +34,7 @@ async function models(p:Provider,key:string){
  if(!r.ok)throw new Error("provider_auth_or_catalog_error");
  if(p==="openai")return (d.data||[]).filter((m:any)=>/^(gpt-|o[1-9]|chatgpt-)/i.test(m.id||"")).slice(0,120).map((m:any)=>({id:m.id,name:m.id,provider:p}));
  if(p==="anthropic")return (d.data||[]).slice(0,100).map((m:any)=>({id:m.id,name:m.display_name||m.id,provider:p}));
- if(p==="gemini")return (d.models||[]).filter((m:any)=>(m.supportedGenerationMethods||[]).includes("generateContent")).slice(0,120).map((m:any)=>({id:(m.name||"").replace(/^models\\//,""),name:m.displayName||m.name,provider:p}));
+ if(p==="gemini")return (d.models||[]).filter((m:any)=>(m.supportedGenerationMethods||[]).includes("generateContent")).slice(0,120).map((m:any)=>({id:(String(m.name||"").startsWith("models/")?String(m.name).slice(7):String(m.name||"")),name:m.displayName||m.name,provider:p}));
  return (d.data||[]).filter((m:any)=>Number(m?.pricing?.prompt)===0&&Number(m?.pricing?.completion)===0).slice(0,120).map((m:any)=>({id:m.id,name:m.name||m.id,provider:p}));
 }
 async function runModel(p:Provider,key:string,model:string,msgs:Msg[]){
