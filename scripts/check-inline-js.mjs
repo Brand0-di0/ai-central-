@@ -29,7 +29,10 @@ assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared whe
 assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
 assert.match(html, /async function sendAiMessage\(/, 'AI workspace must call the authenticated provider proxy.');
 assert.match(html, /OPENROUTER_API_KEY/, 'The provider setup requirement must be explained.');
-assert.match(html, /Sohbet geçmişi şimdilik yalnızca bu açık sayfa oturumunda tutulur/, 'The beta workspace must explain session-only chat retention.');
+assert.match(html, /Sohbetlerin hesabına kaydedilir ve diğer cihazlarından da açılabilir/, 'AI chat history must persist to the signed-in account.');
+assert.match(html, /id=\"aiConversationSelect\"/, 'AI workspace must list saved conversations.');
+assert.match(html, /async function loadAiHistory\\(/, 'AI workspace must load saved conversations.');
+assert.match(html, /async function saveAiMessage\\(/, 'AI workspace must persist messages.');
 assert.match(html, /function safeHttpUrl\(/, 'External project links must be protocol-checked.');
 assert.match(html, /async function deleteProject\(/, 'Project owners must be able to remove their own listing.');
 assert.doesNotMatch(html, /async function register\(/, 'Public self-registration must remain disabled during closed beta.');
