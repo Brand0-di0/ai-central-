@@ -166,6 +166,23 @@ body.beta-locked main{max-width:520px;padding-top:12px}
           <div><div class="model-picker-title">Modelini seç</div><div class="small muted">İhtiyacına uygun modeli bul ve tek dokunuşla seç.</div></div>
           <button id="btnAiRefreshModels" type="button">↻ Yenile</button>
         </div>
+        <div class="row">
+          <label class="field" style="flex:1;min-width:145px">AI sağlayıcısı
+            <select id="aiProviderSelect">
+              <option value="openrouter">OpenRouter</option>
+              <option value="openai">OpenAI / ChatGPT</option>
+              <option value="anthropic">Anthropic / Claude</option>
+              <option value="gemini">Google / Gemini</option>
+            </select>
+          </label>
+          <label class="field" style="flex:1;min-width:145px">Bağlantı kaynağı
+            <select id="aiCredentialSource">
+              <option value="auto">Otomatik (önce benim anahtarım)</option>
+              <option value="platform">AI Central bağlantısı</option>
+              <option value="user">Benim bağlantım</option>
+            </select>
+          </label>
+        </div>
         <label class="field">Model ara
           <input id="aiModelSearch" type="search" placeholder="Model adı veya sağlayıcı..." disabled>
         </label>
@@ -175,6 +192,24 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <div class="model-selected" id="aiModelSelected"><div class="model-selected-mark">✓</div><div class="model-selected-copy"><b>Seçili model</b><span id="aiModelSelectedName">Henüz model seçilmedi</span></div></div>
         <label class="hide" aria-hidden="true"><select id="aiModelSelect" disabled><option value="">Modeller yükleniyor...</option></select></label>
       </div>
+      <section class="card" id="aiProviderConnections">
+        <h3>🔐 AI bağlantılarım</h3>
+        <p class="small muted">Kendi sağlayıcı API anahtarını bağlayabilirsin. Anahtar Supabase Vault'ta şifreli saklanır; tarayıcıya veya GitHub'a yazılmaz. API kullanım ücretleri sağlayıcıya göre değişebilir.</p>
+        <label class="field">Bağlanacak sağlayıcı
+          <select id="aiConnectionProvider">
+            <option value="openai">OpenAI / ChatGPT</option>
+            <option value="anthropic">Anthropic / Claude</option>
+            <option value="gemini">Google / Gemini</option>
+            <option value="openrouter">OpenRouter</option>
+          </select>
+        </label>
+        <label class="field">API anahtarı
+          <input id="aiProviderApiKey" type="password" autocomplete="off" spellcheck="false" maxlength="1000" placeholder="Anahtarını buraya yapıştır">
+        </label>
+        <div class="row"><button id="btnSaveProviderKey" type="button">Bağlantıyı doğrula ve kaydet</button></div>
+        <p class="small muted" id="aiConnectionStatus">Bağlantıların henüz yüklenmedi.</p>
+        <div id="aiConnectionsList" class="studio-selected-tools"></div>
+      </section>
       <label class="field">Kayıtlı sohbetler
         <select id="aiConversationSelect"><option value="">+ Yeni sohbet</option></select>
       </label>
@@ -544,6 +579,8 @@ let aiMessages = [];
 let aiConversationId = null;
 let aiModels = [];
 let aiModelsLoaded = false;
+let aiProvider = 'openrouter';
+let aiCredentialSource = 'auto';
 let aiSelectedModels = [];
 let aiMultiMode = false;
 
@@ -601,6 +638,13 @@ function bind() {
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
   $('btnAiSend').addEventListener('click', sendAiMessage);
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
+  $('aiProviderSelect').addEventListener('change', e => { aiProvider=e.target.value; aiSelectedModels=[]; loadAiModels(); });
+  $('aiCredentialSource').addEventListener('change', e => { aiCredentialSource=e.target.value; loadAiModels(); });
+  $('btnSaveProviderKey').addEventListener('click', saveAiProviderConnection);
+  $('aiConnectionsList').addEventListener('click', e => {
+    const b=e.target.closest('[data-delete-provider]');
+    if(b) deleteAiProviderConnection(b.dataset.deleteProvider);
+  });
   $('btnAiNewChat').addEventListener('click', startNewAiChat);
   $('aiConversationSelect').addEventListener('change', e => {
     const id = e.target.value;
@@ -1133,7 +1177,7 @@ function renderAiModelOptions() {
   filtered.forEach(model => {
     const option = document.createElement('option');
     option.value = model.id;
-    option.textContent = model.name + ' · ücretsiz';
+    option.textContent = model.name + ' · ' + (aiProvider === 'openrouter' ? 'ücretsiz' : aiProvider);
     select.append(option);
   });
   if (filtered.some(model => model.id === previous)) select.value = previous;
@@ -1156,7 +1200,7 @@ function renderAiModelOptions() {
     id.textContent = model.id;
     const meta = document.createElement('span');
     meta.className = 'model-option-meta';
-    meta.textContent = 'Ücretsiz';
+    meta.textContent = model.provider || aiProvider;
     button.append(name,id,meta);
     grid.append(button);
   });
@@ -1255,105 +1299,119 @@ async function loadAiModels() {
     setAiComposerEnabled(false);
     return;
   }
-  $('aiProviderStatus').textContent = 'Kayıtlı sohbetler yükleniyor...';
+  $('aiProviderStatus').textContent = 'Kayıtlı sohbetler ve bağlantılar yükleniyor...';
   await loadAiHistory();
-  $('aiProviderStatus').textContent = 'OpenRouter bağlantısı kontrol ediliyor...';
+  await loadAiConnections();
   setAiComposerEnabled(false);
   try {
-    const {data, error} = await sb.functions.invoke('ai-chat', {body:{action:'models'}});
-    if (error) throw error;
-    if (data && data.error === 'provider_not_configured') {
-      $('aiProviderStatus').textContent = 'Kurucu kurulumu gerekiyor: OPENROUTER_API_KEY henüz Supabase Edge Function Secrets bölümünde ayarlı değil.';
-      aiModelsLoaded = false;
-      return;
+    const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'models',provider:aiProvider,source:aiCredentialSource}});
+    if(error)throw error;
+    if(data?.error==='provider_not_configured'||data?.error==='user_connection_not_configured'){
+      $('aiProviderStatus').textContent='Bu sağlayıcı için seçilen bağlantı henüz yapılandırılmadı. AI bağlantılarım bölümünü kullan veya Otomatik kaynağı seç.';
+      aiModelsLoaded=false;aiModels=[];return;
     }
-    if (!data || !data.ok || !Array.isArray(data.models) || !data.models.length) {
-      throw new Error(data && data.message ? data.message : 'Ücretsiz model bulunamadı.');
-    }
-    aiModels = data.models;
-    renderAiModelOptions();
-    aiModelsLoaded = true;
-    $('aiProviderStatus').textContent = 'OpenRouter bağlı. ' + data.models.length + ' ücretsiz model bulundu.';
+    if(!data||!data.ok||!Array.isArray(data.models)||!data.models.length)throw new Error(data?.message||'Kullanılabilir model bulunamadı.');
+    aiModels=data.models;renderAiModelOptions();aiModelsLoaded=true;
+    const labels={openrouter:'OpenRouter',openai:'OpenAI',anthropic:'Claude',gemini:'Gemini'};
+    $('aiProviderStatus').textContent=labels[aiProvider]+' bağlı · '+data.models.length+' model bulundu ('+(data.source==='user'?'kişisel bağlantı':'AI Central bağlantısı')+').';
     setAiComposerEnabled(true);
-  } catch (e) {
-    aiModelsLoaded = false;
-    aiModels = [];
-    $('aiProviderStatus').textContent = 'Sağlayıcıya bağlanılamadı: ' + (e.message || 'Bilinmeyen hata');
-    setAiComposerEnabled(false);
+  }catch(e){
+    aiModelsLoaded=false;aiModels=[];$('aiProviderStatus').textContent='Sağlayıcıya bağlanılamadı: '+(e.message||'Bilinmeyen hata');setAiComposerEnabled(false);
   }
 }
 
+async function loadAiConnections(){
+  if(!sb||!session||!betaAccess)return;
+  const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'connections.list'}});
+  if(error||!data?.ok){$('aiConnectionStatus').textContent='Bağlantı listesi yüklenemedi.';return;}
+  const rows=data.connections||[];
+  $('aiConnectionStatus').textContent=rows.length+' kişisel sağlayıcı bağlantısı kayıtlı.';
+  const list=$('aiConnectionsList');list.innerHTML='';
+  if(!rows.length){list.innerHTML='<div class="empty">Henüz kişisel sağlayıcı bağlantısı eklenmedi.</div>';return;}
+  const names={openai:'OpenAI / ChatGPT',anthropic:'Anthropic / Claude',gemini:'Google / Gemini',openrouter:'OpenRouter'};
+  rows.forEach(row=>{
+    const item=document.createElement('div');item.className='studio-selected-tool';
+    const copy=document.createElement('span');copy.textContent=names[row.provider]||row.provider;
+    const del=document.createElement('button');del.type='button';del.textContent='Bağlantıyı kaldır';del.dataset.deleteProvider=row.provider;
+    item.append(copy,del);list.append(item);
+  });
+}
+
+async function saveAiProviderConnection(){
+  const provider=$('aiConnectionProvider').value;
+  const apiKey=$('aiProviderApiKey').value.trim();
+  if(!apiKey)return toast('Önce API anahtarını gir.');
+  $('btnSaveProviderKey').disabled=true;$('aiConnectionStatus').textContent='Anahtar doğrulanıyor...';
+  try{
+    const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'connections.save',provider,apiKey,label:'My '+provider+' connection'}});
+    if(error)throw error;
+    if(!data?.ok)throw new Error(data?.error||'Bağlantı kaydedilemedi.');
+    $('aiProviderApiKey').value='';
+    $('aiConnectionStatus').textContent='Bağlantı doğrulandı ve güvenli şekilde kaydedildi.';
+    toast('AI bağlantısı kaydedildi.');
+    await loadAiConnections();
+    $('aiProviderSelect').value=provider;aiProvider=provider;
+    $('aiCredentialSource').value='auto';aiCredentialSource='auto';
+    await loadAiModels();
+  }catch(e){
+    $('aiConnectionStatus').textContent='Bağlantı kaydedilemedi: '+(e.message||'Bilinmeyen hata');
+    toast('API bağlantısı doğrulanamadı.');
+  }finally{$('btnSaveProviderKey').disabled=false;}
+}
+
+async function deleteAiProviderConnection(provider){
+  if(!confirm('Bu sağlayıcı bağlantısını ve Vault içindeki kayıtlı anahtarını kaldırmak istiyor musun?'))return;
+  const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'connections.delete',provider}});
+  if(error||!data?.ok){toast('Bağlantı kaldırılamadı.');return;}
+  toast('Bağlantı kaldırıldı.');await loadAiConnections();await loadAiModels();
+}
+
 async function sendAiMessage() {
-  if (!sb || !session || !betaAccess || !aiModelsLoaded) return;
-  const input = $('aiMessageInput');
-  const content = input.value.trim();
-  if (!content) return toast('Önce bir mesaj yaz.');
-  if (content.length > 6000) return toast('Mesaj en fazla 6000 karakter olabilir.');
-  if (aiMessages.length >= 12) return toast('Bu sohbetin beta mesaj sınırına ulaştın. Yeni sohbet için sayfayı yenileyebilirsin.');
-  const chosenModels = aiMultiMode ? aiSelectedModels.slice(0,3) : [ $('aiModelSelect').value ];
-  if (!chosenModels.length || (aiMultiMode && chosenModels.length < 2)) return toast('Çoklu AI için en az 2 model seçmelisin.');
-  const pending = [...aiMessages, {role:'user',content}];
-  if (pending.filter(x => x.role === 'user').length > 6) return toast('Bir sohbet içinde en fazla 6 kullanıcı mesajı gönderebilirsin.');
-  const parallel = aiMultiMode && chosenModels.length > 1;
-  try {
-    await ensureAiConversation(content,chosenModels,parallel);
-    await saveAiMessage('user',content);
-  } catch (saveError) {
-    return toast('Mesaj güvenli biçimde kaydedilemedi: ' + (saveError.message || 'Veritabanı hatası'));
-  }
-  input.value = '';
-  aiMessages = pending;
-  renderAiTranscript();
-  $('btnAiSend').disabled = true;
-  $('aiProviderStatus').textContent = 'AIC yanıt hazırlıyor...';
-  try {
-    const {data,error} = await sb.functions.invoke('ai-chat', {
-      body: parallel
-        ? {action:'parallel',models:chosenModels,messages:pending}
-        : {action:'chat',model:chosenModels[0],messages:pending}
-    });
-    if (error) throw error;
-    if (parallel) {
-      if (!data || !data.ok || !Array.isArray(data.results) || !data.results.length) {
-        const messages = {rate_limit:'Saatlik AI kullanım sınırına ulaştın.',free_model_only:'Seçilen modellerden biri ücretsiz olarak doğrulanamadı.',provider_not_configured:'OpenRouter anahtarı sunucuda yapılandırılmamış.'};
-        throw new Error(messages[data && data.error] || (data && data.message) || 'AI modellerinden yanıt alınamadı.');
+  if(!sb||!session||!betaAccess||!aiModelsLoaded)return;
+  const input=$('aiMessageInput'),content=input.value.trim();
+  if(!content)return toast('Önce bir mesaj yaz.');
+  if(content.length>6000)return toast('Mesaj en fazla 6000 karakter olabilir.');
+  if(aiMessages.length>=12)return toast('Bu sohbetin beta mesaj sınırına ulaştın. Yeni sohbet için yeni sohbet düğmesini kullan.');
+  const chosenModels=aiMultiMode?aiSelectedModels.slice(0,3):[$('aiModelSelect').value];
+  if(!chosenModels.length||(aiMultiMode&&chosenModels.length<2))return toast('Çoklu AI için en az 2 model seçmelisin.');
+  const pending=[...aiMessages,{role:'user',content}];
+  if(pending.filter(x=>x.role==='user').length>6)return toast('Bir sohbet içinde en fazla 6 kullanıcı mesajı gönderebilirsin.');
+  const parallel=aiMultiMode&&chosenModels.length>1;
+  try{await ensureAiConversation(content,chosenModels,parallel);await saveAiMessage('user',content);}
+  catch(e){return toast('Mesaj güvenli biçimde kaydedilemedi: '+(e.message||'Veritabanı hatası'));}
+  input.value='';aiMessages=pending;renderAiTranscript();$('btnAiSend').disabled=true;$('aiProviderStatus').textContent='AIC yanıt hazırlıyor...';
+  try{
+    const models=chosenModels.map(model=>({provider:aiProvider,model,source:aiCredentialSource}));
+    const {data,error}=await sb.functions.invoke('ai-gateway',{body:parallel
+      ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:pending}
+      :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:pending}});
+    if(error)throw error;
+    if(parallel){
+      if(!data?.ok||!Array.isArray(data.results)||!data.results.length){
+        const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için bağlantı yapılandırılmamış.'};
+        throw new Error(messages[data?.error]||data?.error||'AI modellerinden yanıt alınamadı.');
       }
-      const successful = data.results.filter(item => item.ok && typeof item.answer === 'string');
-      const failed = data.results.filter(item => !item.ok);
-      if (!successful.length) throw new Error('Seçilen AI modellerinin hiçbiri yanıt veremedi.');
-      const combined = successful.map(item => {
-        const model = aiModels.find(x => x.id === item.model);
-        return '### ' + (model ? model.name : item.model) + '\n' + item.answer;
+      const successful=data.results.filter(item=>item.ok&&typeof item.answer==='string'),failed=data.results.filter(item=>!item.ok);
+      if(!successful.length)throw new Error('Seçilen AI modellerinin hiçbiri yanıt veremedi.');
+      const combined=successful.map(item=>{
+        const model=aiModels.find(x=>x.id===item.model);
+        return '### '+(model?model.name:item.model)+' ('+item.provider+')\\n'+item.answer;
       });
-      if (failed.length) combined.push('Yanıt veremeyen modeller: ' + failed.map(x => x.model).join(', '));
-      const assistantContent = combined.join('\n\n');
-      aiMessages.push({role:'assistant',content:assistantContent});
-      await saveAiMessage('assistant',assistantContent,'parallel:' + chosenModels.join(','));
-      await loadAiHistory(aiConversationId);
-      renderAiTranscript();
-      $('aiProviderStatus').textContent = successful.length + '/' + chosenModels.length + ' AI yanıt verdi; paralel çalışma tamamlandı.';
-    } else {
-      if (!data || !data.ok || typeof data.answer !== 'string') {
-        const messages = {
-          rate_limit:'Saatlik AI kullanım sınırına ulaştın. Bir saatlik pencere yenilendiğinde tekrar deneyebilirsin.',
-          free_model_only:'Bu model ücretsiz olarak doğrulanamadı. Başka bir ücretsiz model seç.',
-          provider_not_configured:"Kurucu henüz OpenRouter anahtarını Supabase ayarlarına eklemedi.",
-        };
-        throw new Error(messages[data && data.error] || (data && data.message) || 'AI yanıtı alınamadı.');
+      if(failed.length)combined.push('Yanıt veremeyen modeller: '+failed.map(x=>x.provider+'/'+x.model).join(', '));
+      const assistantContent=combined.join('\\n\\n');aiMessages.push({role:'assistant',content:assistantContent});
+      await saveAiMessage('assistant',assistantContent,'parallel:'+chosenModels.join(','));await loadAiHistory(aiConversationId);renderAiTranscript();
+      $('aiProviderStatus').textContent=successful.length+'/'+chosenModels.length+' AI yanıt verdi; paralel çalışma tamamlandı.';
+    }else{
+      if(!data?.ok||typeof data.answer!=='string'){
+        const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için AI Central bağlantısı yapılandırılmamış.',user_connection_not_configured:'Kişisel sağlayıcı bağlantın bulunamadı.'};
+        throw new Error(messages[data?.error]||data?.error||'AI yanıtı alınamadı.');
       }
-      aiMessages.push({role:'assistant',content:data.answer});
-      await saveAiMessage('assistant',data.answer,data.model || chosenModels[0]);
-      await loadAiHistory(aiConversationId);
-      renderAiTranscript();
-      $('aiProviderStatus').textContent = 'Yanıt alındı · ' + (data.model || chosenModels[0]);
+      aiMessages.push({role:'assistant',content:data.answer});await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
+      await loadAiHistory(aiConversationId);renderAiTranscript();
+      $('aiProviderStatus').textContent='Yanıt alındı · '+data.provider+' / '+data.model+' ('+data.source+')';
     }
-  } catch (e) {
-    $('aiProviderStatus').textContent = 'İstek tamamlanamadı: ' + (e.message || 'Bilinmeyen hata');
-    toast('AI yanıtı alınamadı.');
-  } finally {
-    $('btnAiSend').disabled = false;
-    if (!aiModelsLoaded) setAiComposerEnabled(false);
-  }
+  }catch(e){$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
+  finally{$('btnAiSend').disabled=false;if(!aiModelsLoaded)setAiComposerEnabled(false);}
 }
 
 /* ---------- AI katalogu ve proje paketleri ---------- */
