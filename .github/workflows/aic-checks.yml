@@ -31,3 +31,5 @@ jobs:
         run: deno check supabase/functions/system-guardian/index.ts
       - name: Type-check AI chat provider function
         run: deno check supabase/functions/ai-chat/index.ts
+      - name: Type-check multi-provider AI gateway
+        run: deno check supabase/functions/ai-gateway/index.ts
