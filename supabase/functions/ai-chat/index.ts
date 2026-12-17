@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "invalid_chat_request" }, 400);
   }
   if (new Set(requestedModels).size !== requestedModels.length) return reply({ error: "duplicate_models" }, 400);
-  const clean = [];
+  const clean: Array<{ role: "user" | "assistant"; content: string }> = [];
   for (const item of messages) {
     if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string" ||
         item.content.length < 1 || item.content.length > 6000) {
