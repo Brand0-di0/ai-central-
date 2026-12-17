@@ -449,6 +449,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <div id="directMessageList" class="dm-list"><div class="empty">Mesajları görmek için bir sohbet aç.</div></div>
       <label class="field">Mesajın<textarea id="directMessageInput" maxlength="2000" placeholder="Mesaj yaz..." disabled></textarea></label>
       <button class="primary" id="btnSendDirectMessage" disabled>Gönder</button>
+      <label class="field">Dosya ekle (en fazla 8 MB)
+        <input id="directMessageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" disabled>
+      </label>
+      <button id="btnSendDirectFile" type="button" disabled>Dosyayı gönder</button>
       <p class="small muted" id="directMessageStatus">Mesajlar yalnızca sohbetin iki katılımcısına açıktır.</p>
     </div>
   </section>
@@ -662,6 +666,7 @@ function bind() {
   $('btnReloadFriends').addEventListener('click', loadFriends);
   $('btnReloadConversations').addEventListener('click', loadConversations);
   $('btnSendDirectMessage').addEventListener('click', sendDirectMessage);
+  $('btnSendDirectFile').addEventListener('click', sendDirectFile);
   $('btnCreateServer').addEventListener('click', createAicServer);
   $('btnReloadServers').addEventListener('click', loadAicServers);
   $('btnCreateServerChannel').addEventListener('click', createAicServerChannel);
@@ -1764,11 +1769,16 @@ async function openDirectMessage(conversationId, userId, name) {
   $('activeConversationTitle').textContent = activeDmUserName;
   $('directMessageInput').disabled = false;
   $('btnSendDirectMessage').disabled = false;
+  $('directMessageFile').disabled = false;
+  $('btnSendDirectFile').disabled = false;
   if (directMessageRealtime) { await sb.removeChannel(directMessageRealtime); directMessageRealtime = null; }
   await loadDirectMessages();
   directMessageRealtime = sb.channel('dm:' + conversationId)
     .on('postgres_changes', {event:'INSERT',schema:'public',table:'aic_direct_messages',filter:'conversation_id=eq.' + conversationId}, payload => {
       if (activeDmId === conversationId && payload.new && payload.new.sender_id !== session.user.id) loadDirectMessages();
+    })
+    .on('postgres_changes', {event:'INSERT',schema:'public',table:'aic_direct_message_attachments',filter:'conversation_id=eq.' + conversationId}, () => {
+      if (activeDmId === conversationId) loadDirectMessages();
     })
     .subscribe(status => { if (status === 'CHANNEL_ERROR') console.warn('AIC direct-message realtime subscription failed.'); });
 }
@@ -1783,9 +1793,27 @@ async function loadDirectMessages() {
     .order('created_at',{ascending:true})
     .limit(100);
   if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  const messageIds = (data || []).map(m => m.id);
+  const attachmentByMessage = {};
+  if (messageIds.length) {
+    const {data:attachments} = await sb.from('aic_direct_message_attachments')
+      .select('id,message_id,object_path,file_name,mime_type,size_bytes')
+      .in('message_id',messageIds);
+    for (const attachment of attachments || []) {
+      const {data:signed,error:signedError} = await sb.storage.from('aic-dm-files')
+        .createSignedUrl(attachment.object_path,3600);
+      if (!signedError && signed?.signedUrl) attachmentByMessage[attachment.message_id] = {
+        url:signed.signedUrl,file_name:attachment.file_name,size_bytes:attachment.size_bytes
+      };
+    }
+  }
   target.innerHTML = data && data.length ? data.map(m => {
     const mine = m.sender_id === session.user.id;
-    return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (mine ? 'Sen' : esc(activeDmUserName)) + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
+    const attachment = attachmentByMessage[m.id];
+    const fileLink = attachment
+      ? '<div class="small"><a href="' + esc(attachment.url) + '" target="_blank" rel="noopener noreferrer">📎 ' + esc(attachment.file_name) + ' · ' + (attachment.size_bytes/1024/1024).toFixed(2) + ' MB</a></div>'
+      : '';
+    return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div>' + fileLink + '<div class="small muted">' + (mine ? 'Sen' : esc(activeDmUserName)) + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
   }).join('') : '<div class="empty">Henüz mesaj yok. İlk mesajı sen gönder.</div>';
 }
 
@@ -1799,6 +1827,47 @@ async function sendDirectMessage() {
   $('directMessageInput').value = '';
   await loadDirectMessages();
   await loadConversations();
+}
+
+async function sendDirectFile() {
+  if (!session || !betaAccess || !activeDmId) return toast('Önce bir arkadaş sohbeti aç.');
+  const input = $('directMessageFile');
+  const file = input.files && input.files[0];
+  if (!file) return toast('Önce bir dosya seç.');
+  const allowed = {
+    'image/jpeg':'jpg','image/png':'png','image/webp':'webp',
+    'image/gif':'gif','application/pdf':'pdf','text/plain':'txt'
+  };
+  if (!allowed[file.type]) return toast('Bu dosya türüne izin verilmiyor.');
+  if (file.size < 1 || file.size > 8388608) return toast('Dosya 8 MB sınırını aşmamalı.');
+  $('btnSendDirectFile').disabled = true;
+  const path = activeDmId + '/' + session.user.id + '/' + crypto.randomUUID() + '.' + allowed[file.type];
+  try {
+    const {error:uploadError} = await sb.storage.from('aic-dm-files').upload(path,file,{
+      cacheControl:'3600',upsert:false,contentType:file.type
+    });
+    if (uploadError) throw uploadError;
+    const {data,error} = await sb.rpc('create_aic_dm_attachment_message',{
+      p_conversation_id:activeDmId,
+      p_content:'📎 ' + file.name.slice(0,170),
+      p_object_path:path,
+      p_file_name:file.name.slice(0,180),
+      p_mime_type:file.type,
+      p_size_bytes:file.size
+    });
+    if (error || !data) {
+      await sb.storage.from('aic-dm-files').remove([path]);
+      throw error || new Error('Dosya mesajı kaydedilemedi.');
+    }
+    input.value = '';
+    toast('Dosya güvenli biçimde gönderildi.');
+    await loadDirectMessages();
+    await loadConversations();
+  } catch (e) {
+    toast('Dosya gönderilemedi: ' + (e.message || 'Bilinmeyen hata'));
+  } finally {
+    $('btnSendDirectFile').disabled = false;
+  }
 }
 
 /* ---------- Topluluk gönderileri ---------- */
