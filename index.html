@@ -175,6 +175,9 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <div class="model-selected" id="aiModelSelected"><div class="model-selected-mark">✓</div><div class="model-selected-copy"><b>Seçili model</b><span id="aiModelSelectedName">Henüz model seçilmedi</span></div></div>
         <label class="hide" aria-hidden="true"><select id="aiModelSelect" disabled><option value="">Modeller yükleniyor...</option></select></label>
       </div>
+      <label class="field">Kayıtlı sohbetler
+        <select id="aiConversationSelect"><option value="">+ Yeni sohbet</option></select>
+      </label>
       <div id="aiChatTranscript" class="card" aria-live="polite" style="min-height:150px;max-height:48vh;overflow:auto">
         <div class="empty">Sohbete başlamak için bir mesaj yaz.</div>
       </div>
@@ -188,7 +191,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
           <button class="primary" id="btnAiSend" disabled>Gönder</button>
         </div>
       </div>
-      <p class="small muted">Tekli modda bir AI, çoklu modda en fazla 3 AI aynı mesajı eş zamanlı yanıtlar. Bu beta sürümünde modeller OpenRouter üzerinden çağrılır; yalnızca ücretsiz fiyatlı olduğu doğrulanan modeller kullanılabilir. Sohbet geçmişi şimdilik yalnızca bu açık sayfa oturumunda tutulur.</p>
+      <p class="small muted">Tekli modda bir AI, çoklu modda en fazla 3 AI aynı mesajı eş zamanlı yanıtlar. Bu beta sürümünde modeller OpenRouter üzerinden çağrılır; yalnızca ücretsiz fiyatlı olduğu doğrulanan modeller kullanılabilir. Sohbetlerin hesabına kaydedilir ve diğer cihazlarından da açılabilir.</p>
     </div>
     <section class="card" id="projectStudio">
       <h3>✦ Proje Stüdyosu</h3>
@@ -534,6 +537,7 @@ let betaAccess = false;
 let proEntitlement = null;
 let isAicOwner = false;
 let aiMessages = [];
+let aiConversationId = null;
 let aiModels = [];
 let aiModelsLoaded = false;
 let aiSelectedModels = [];
@@ -594,6 +598,11 @@ function bind() {
   $('btnAiSend').addEventListener('click', sendAiMessage);
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
   $('btnAiNewChat').addEventListener('click', startNewAiChat);
+  $('aiConversationSelect').addEventListener('change', e => {
+    const id = e.target.value;
+    if (!id) return startNewAiChat();
+    loadAiConversation(id);
+  });
   $('aiModelSearch').addEventListener('input', renderAiModelOptions);
   $('aiMultiMode').addEventListener('change', e => {
     aiMultiMode = !!e.target.checked;
@@ -1154,8 +1163,83 @@ function renderAiModelOptions() {
     : 'Model seçilmedi';
 }
 
+async function loadAiHistory(preferredId = null) {
+  if (!sb || !session || !betaAccess) return;
+  const select = $('aiConversationSelect');
+  const {data,error} = await sb.from('aic_ai_conversations')
+    .select('id,title,updated_at')
+    .eq('user_id',session.user.id)
+    .order('updated_at',{ascending:false})
+    .limit(40);
+  if (error) {
+    $('aiProviderStatus').textContent = 'Sohbet geçmişi yüklenemedi: ' + error.message;
+    return;
+  }
+  const rows = data || [];
+  select.innerHTML = '<option value="">+ Yeni sohbet</option>';
+  rows.forEach(row => {
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = row.title + ' · ' + new Date(row.updated_at).toLocaleDateString('tr-TR');
+    select.append(option);
+  });
+  const targetId = preferredId || aiConversationId || (rows[0] && rows[0].id) || '';
+  if (targetId && rows.some(row => row.id === targetId)) {
+    select.value = targetId;
+    await loadAiConversation(targetId);
+  } else {
+    aiConversationId = null;
+    select.value = '';
+    aiMessages = [];
+    renderAiTranscript();
+  }
+}
+
+async function loadAiConversation(conversationId) {
+  if (!sb || !session || !conversationId) return;
+  const {data,error} = await sb.from('aic_ai_messages')
+    .select('id,role,content,model_id,created_at')
+    .eq('conversation_id',conversationId)
+    .eq('user_id',session.user.id)
+    .order('created_at',{ascending:true})
+    .limit(100);
+  if (error) return toast('Sohbet açılamadı: ' + error.message);
+  aiConversationId = conversationId;
+  aiMessages = (data || []).map(row => ({role:row.role,content:row.content,model_id:row.model_id}));
+  renderAiTranscript();
+}
+
+async function ensureAiConversation(firstMessage, chosenModels, parallel) {
+  if (aiConversationId) {
+    const {error} = await sb.from('aic_ai_conversations').update({
+      mode:parallel ? 'parallel' : 'single',
+      selected_models:chosenModels
+    }).eq('id',aiConversationId).eq('user_id',session.user.id);
+    if (error) throw error;
+    return aiConversationId;
+  }
+  const title = firstMessage.replace(/\s+/g,' ').slice(0,70) || 'Yeni sohbet';
+  const {data,error} = await sb.from('aic_ai_conversations').insert({
+    user_id:session.user.id,title,mode:parallel ? 'parallel' : 'single',selected_models:chosenModels
+  }).select('id').single();
+  if (error || !data) throw error || new Error('Sohbet kaydı oluşturulamadı.');
+  aiConversationId = data.id;
+  await loadAiHistory(aiConversationId);
+  return aiConversationId;
+}
+
+async function saveAiMessage(role, content, modelId = null) {
+  if (!aiConversationId || !content) return;
+  const {error} = await sb.from('aic_ai_messages').insert({
+    conversation_id:aiConversationId,user_id:session.user.id,role,content,model_id:modelId
+  });
+  if (error) throw error;
+}
+
 function startNewAiChat() {
+  aiConversationId = null;
   aiMessages = [];
+  $('aiConversationSelect').value = '';
   renderAiTranscript();
   toast('Yeni sohbet hazır.');
 }
@@ -1166,6 +1250,8 @@ async function loadAiModels() {
     setAiComposerEnabled(false);
     return;
   }
+  $('aiProviderStatus').textContent = 'Kayıtlı sohbetler yükleniyor...';
+  await loadAiHistory();
   $('aiProviderStatus').textContent = 'OpenRouter bağlantısı kontrol ediliyor...';
   setAiComposerEnabled(false);
   try {
@@ -1203,13 +1289,19 @@ async function sendAiMessage() {
   if (!chosenModels.length || (aiMultiMode && chosenModels.length < 2)) return toast('Çoklu AI için en az 2 model seçmelisin.');
   const pending = [...aiMessages, {role:'user',content}];
   if (pending.filter(x => x.role === 'user').length > 6) return toast('Bir sohbet içinde en fazla 6 kullanıcı mesajı gönderebilirsin.');
+  const parallel = aiMultiMode && chosenModels.length > 1;
+  try {
+    await ensureAiConversation(content,chosenModels,parallel);
+    await saveAiMessage('user',content);
+  } catch (saveError) {
+    return toast('Mesaj güvenli biçimde kaydedilemedi: ' + (saveError.message || 'Veritabanı hatası'));
+  }
   input.value = '';
   aiMessages = pending;
   renderAiTranscript();
   $('btnAiSend').disabled = true;
   $('aiProviderStatus').textContent = 'AIC yanıt hazırlıyor...';
   try {
-    const parallel = aiMultiMode && chosenModels.length > 1;
     const {data,error} = await sb.functions.invoke('ai-chat', {
       body: parallel
         ? {action:'parallel',models:chosenModels,messages:pending}
@@ -1229,7 +1321,10 @@ async function sendAiMessage() {
         return '### ' + (model ? model.name : item.model) + '\n' + item.answer;
       });
       if (failed.length) combined.push('Yanıt veremeyen modeller: ' + failed.map(x => x.model).join(', '));
-      aiMessages.push({role:'assistant',content:combined.join('\n\n')});
+      const assistantContent = combined.join('\n\n');
+      aiMessages.push({role:'assistant',content:assistantContent});
+      await saveAiMessage('assistant',assistantContent,'parallel:' + chosenModels.join(','));
+      await loadAiHistory(aiConversationId);
       renderAiTranscript();
       $('aiProviderStatus').textContent = successful.length + '/' + chosenModels.length + ' AI yanıt verdi; paralel çalışma tamamlandı.';
     } else {
@@ -1242,6 +1337,8 @@ async function sendAiMessage() {
         throw new Error(messages[data && data.error] || (data && data.message) || 'AI yanıtı alınamadı.');
       }
       aiMessages.push({role:'assistant',content:data.answer});
+      await saveAiMessage('assistant',data.answer,data.model || chosenModels[0]);
+      await loadAiHistory(aiConversationId);
       renderAiTranscript();
       $('aiProviderStatus').textContent = 'Yanıt alındı · ' + (data.model || chosenModels[0]);
     }
