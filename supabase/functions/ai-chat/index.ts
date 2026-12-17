@@ -81,13 +81,20 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "model_catalog_unavailable", message: "Ücretsiz model listesi şu anda alınamadı." }, 502);
     }
   }
-  if (body?.action !== "chat") return reply({ error: "unsupported_action" }, 400);
+  const parallel = body?.action === "parallel";
+  if (body?.action !== "chat" && !parallel) return reply({ error: "unsupported_action" }, 400);
 
   const model = typeof body.model === "string" ? body.model : "";
+  const requestedModels: string[] = parallel
+    ? (Array.isArray(body.models) ? body.models : [])
+    : [model];
   const messages = body.messages;
-  if (!/^[a-z0-9._/-]{2,160}$/i.test(model) || !Array.isArray(messages) || messages.length < 1 || messages.length > 12) {
+  if ((parallel && (requestedModels.length < 2 || requestedModels.length > 3)) ||
+      requestedModels.some((id: unknown) => typeof id !== "string" || !/^[a-z0-9._/-]{2,160}$/i.test(id)) ||
+      !Array.isArray(messages) || messages.length < 1 || messages.length > 12) {
     return reply({ error: "invalid_chat_request" }, 400);
   }
+  if (new Set(requestedModels).size !== requestedModels.length) return reply({ error: "duplicate_models" }, 400);
   const clean = [];
   for (const item of messages) {
     if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string" ||
@@ -102,60 +109,70 @@ Deno.serve(async (req: Request) => {
   let freeModels: { id: string }[];
   try { freeModels = await getFreeModels(key); }
   catch { return reply({ error: "model_catalog_unavailable" }, 502); }
-  if (!freeModels.some((m) => m.id === model)) return reply({ error: "free_model_only", message: "Beta sürümünde yalnızca fiyatı sıfır olarak listelenen modeller kullanılabilir." }, 403);
-
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count, error: countError } = await identity.admin.from("aic_ai_usage_events")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", identity.userId).gte("created_at", since);
-  if (countError) return reply({ error: "usage_check_failed" }, 500);
-  if ((count || 0) >= 20) return reply({ error: "rate_limit", message: "Saatlik deneme sınırına ulaştın. Bir süre sonra tekrar dene." }, 429);
-
-  const { error: logError } = await identity.admin.from("aic_ai_usage_events")
-    .insert({ user_id: identity.userId, provider: "openrouter" });
-  if (logError) return reply({ error: "usage_log_failed" }, 500);
-
-  try {
-    const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": ORIGIN,
-        "X-OpenRouter-Title": "AI Central",
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: "You are AIC, a helpful assistant. Reply in the user's language. Be clear, accurate, age-appropriate, and honest about uncertainty." },
-          ...clean,
-        ],
-        max_tokens: 1200,
-        temperature: 0.7,
-        stream: false,
-      }),
-    });
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      const status = upstream.status === 401 ? 502 : upstream.status;
-      return reply({ error: "provider_request_failed", message: upstream.status === 429
-        ? "Sağlayıcı şu anda istek sınırına ulaştı."
-        : upstream.status === 402 ? "Seçilen model sağlayıcı tarafında ücretsiz kullanım için uygun değil."
-        : "Sağlayıcı yanıt veremedi. Biraz sonra tekrar dene." }, status);
-    }
-    const answer = data?.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) return reply({ error: "empty_provider_response" }, 502);
-    return reply({
-      ok: true,
-      answer: answer.slice(0, 16000),
-      model: data.model || model,
-      usage: data.usage ? {
-        prompt_tokens: Number(data.usage.prompt_tokens) || 0,
-        completion_tokens: Number(data.usage.completion_tokens) || 0,
-        total_tokens: Number(data.usage.total_tokens) || 0,
-      } : null,
-    });
-  } catch {
-    return reply({ error: "provider_unreachable", message: "AI sağlayıcısına şu anda ulaşılamıyor." }, 502);
+  const availableModels = new Set(freeModels.map((m) => m.id));
+  if (requestedModels.some((id) => !availableModels.has(id))) {
+    return reply({ error: "free_model_only", message: "Seçilen modellerin tamamı ücretsiz olarak doğrulanamadı." }, 403);
   }
+
+  // Reserve quota atomically so concurrent requests cannot exceed the hourly limit.
+  const { data: reserved, error: reserveError } = await identity.admin.rpc(
+    "reserve_aic_ai_usage",
+    { p_user_id: identity.userId, p_count: requestedModels.length },
+  );
+  if (reserveError) return reply({ error: "usage_reservation_failed" }, 500);
+  if (reserved !== true) {
+    return reply({ error: "rate_limit", message: "Bu istek saatlik AI kullanım sınırını aşacak. Daha az model seç veya daha sonra tekrar dene." }, 429);
+  }
+
+  const requestModel = async (modelId: string) => {
+    try {
+      const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": ORIGIN,
+          "X-OpenRouter-Title": "AI Central",
+        },
+        signal: AbortSignal.timeout(45000),
+        body: JSON.stringify({
+          model: modelId,
+          messages: [
+            { role: "system", content: "You are an independent AI assistant inside AI Central. Reply in the user's language. Be clear, accurate, age-appropriate, and honest about uncertainty. Do not claim to be another model." },
+            ...clean,
+          ],
+          max_tokens: 1200,
+          temperature: 0.7,
+          stream: false,
+        }),
+      });
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return { ok: false, model: modelId, error: upstream.status === 429 ? "provider_rate_limit" : upstream.status === 402 ? "provider_payment_required" : "provider_request_failed" };
+      }
+      const answer = data?.choices?.[0]?.message?.content;
+      if (typeof answer !== "string" || !answer.trim()) return { ok: false, model: modelId, error: "empty_provider_response" };
+      return {
+        ok: true, model: data.model || modelId, answer: answer.slice(0, 12000),
+        usage: data.usage ? {
+          prompt_tokens: Number(data.usage.prompt_tokens) || 0,
+          completion_tokens: Number(data.usage.completion_tokens) || 0,
+          total_tokens: Number(data.usage.total_tokens) || 0,
+        } : null,
+      };
+    } catch {
+      return { ok: false, model: modelId, error: "provider_unreachable" };
+    }
+  };
+
+  if (parallel) {
+    const results = await Promise.all(requestedModels.map(requestModel));
+    const successful = results.filter((item) => item.ok).length;
+    if (!successful) return reply({ error: "all_models_failed", results }, 502);
+    return reply({ ok: true, mode: "parallel", results, successful, failed: results.length - successful });
+  }
+
+  const result = await requestModel(requestedModels[0]);
+  if (!result.ok) return reply({ error: result.error, model: result.model }, 502);
+  return reply({ ok: true, answer: result.answer, model: result.model, usage: result.usage });
 });
