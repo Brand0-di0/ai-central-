@@ -94,6 +94,8 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_server_members",
     "aic_server_channels",
     "aic_server_messages",
+    "aic_ai_conversations",
+    "aic_ai_messages",
     "aic_guardian_runs",
     "aic_guardian_findings",
     "aic_guardian_proposals",
@@ -182,7 +184,6 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const ownerUserId = Deno.env.get("AIC_OWNER_USER_ID") || "";
-  const cronSecret = Deno.env.get("AIC_GUARDIAN_CRON_SECRET") || "";
   const ownerConfigured = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerUserId);
 
   if (!supabaseUrl || !serviceRoleKey) return json({ error: "server_not_configured" }, 503);
@@ -198,7 +199,12 @@ Deno.serve(async (req: Request) => {
   });
 
   if (action === "scheduled_scan") {
-    if (!cronSecret || req.headers.get("x-aic-guardian-secret") !== cronSecret) {
+    const suppliedSecret = req.headers.get("x-aic-guardian-secret") || "";
+    const { data: validSecret, error: secretError } = await admin.rpc(
+      "aic_validate_guardian_cron_secret",
+      { p_secret: suppliedSecret },
+    );
+    if (secretError || validSecret !== true) {
       return json({ error: "scheduled_scan_unauthorized" }, 401);
     }
     return await runScan(admin, "hourly", ownerConfigured);
