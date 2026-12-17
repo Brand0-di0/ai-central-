@@ -1395,10 +1395,10 @@ async function sendAiMessage() {
       if(!successful.length)throw new Error('Seçilen AI modellerinin hiçbiri yanıt veremedi.');
       const combined=successful.map(item=>{
         const model=aiModels.find(x=>x.id===item.model);
-        return '### '+(model?model.name:item.model)+' ('+item.provider+')\\n'+item.answer;
+        return '### '+(model?model.name:item.model)+' ('+item.provider+')\n'+item.answer;
       });
       if(failed.length)combined.push('Yanıt veremeyen modeller: '+failed.map(x=>x.provider+'/'+x.model).join(', '));
-      const assistantContent=combined.join('\\n\\n');aiMessages.push({role:'assistant',content:assistantContent});
+      const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});
       await saveAiMessage('assistant',assistantContent,'parallel:'+chosenModels.join(','));await loadAiHistory(aiConversationId);renderAiTranscript();
       $('aiProviderStatus').textContent=successful.length+'/'+chosenModels.length+' AI yanıt verdi; paralel çalışma tamamlandı.';
     }else{
