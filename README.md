@@ -15,7 +15,7 @@ To activate it, the project administrator (or a parent/guardian where provider a
 
 No key is included in the repository. After saving the secret, reopen AI Workspace and refresh the model list. The function only exposes models whose published prompt and completion prices are both zero, and applies a concurrency-safe 20-model-call-per-user rolling hourly limit. Multi-AI mode can run up to three selected free models in parallel; each model call counts separately. Provider free tiers can still have changing availability or rate limits.
 
-The chat transcript is currently kept in page memory only and is not persisted to the AI-C database. Messages are sent to the selected model provider for processing. Do not send sensitive personal information. AI-C platformu yalnızca istek zamanlarını ve hesap kimliklerini hız sınırı uygulamak için saklar.
+The AI Workspace stores conversation titles and message transcripts in private, per-user Supabase tables protected by RLS. Messages are sent to the selected model provider for processing. Do not send sensitive personal information. AI-C also stores request timestamps and account identifiers for rate limiting.
 
 The AI chat runtime and model catalog are implemented and deployed, including single-model and parallel multi-model requests. Live provider use remains blocked until an authorized administrator configures `OPENROUTER_API_KEY` in Supabase Edge Function Secrets. The provider account must comply with the provider's age and guardian-consent requirements.
 
@@ -29,7 +29,9 @@ The AI chat runtime and model catalog are implemented and deployed, including si
 - Server-side username and display-name change limits.
 - Community posts and private beta feedback.
 - Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
-- AI Workspace parallel responses from up to three verified free models, with atomic rolling-hour quota reservations.
+- AI Workspace parallel responses from up to three verified free models, with atomic rolling-hour quota reservations and private persistent conversation history.
+- Private direct-message file attachments in a non-public Storage bucket, limited to 8 MB and JPEG/PNG/WebP/GIF/PDF/plain text.
+- Hourly System Guardian scheduling through pg_cron + pg_net, with the schedule token stored in Supabase Vault and validated server-side.
 - Friend search against visible public profiles.
 - Friend request send, accept, decline, cancel, and remove flows.
 - Private one-to-one conversations between accepted friends, with RLS-protected message history.
@@ -56,6 +58,11 @@ The following migrations have been applied to the linked Supabase project:
 - `system_guardian_monitoring_foundation`
 - `guardian_proposal_indexes`
 - `atomic_ai_usage_reservation`
+- `add_persistent_ai_chat_history`
+- `schedule_hourly_aic_guardian_securely`
+- `add_private_dm_file_sharing`
+- `secure_dm_attachment_message_creation`
+- `index_dm_attachment_sender_fk`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
@@ -66,21 +73,21 @@ Friendship and direct-message tables have RLS enabled. Public RPCs for friend re
 3. Find that account's Auth UUID in Supabase Dashboard → Authentication → Users.
 4. In Supabase Dashboard → Edge Functions → Secrets, set `AIC_OWNER_USER_ID` to that UUID.
 5. Sign into AIC with that founder account so the server can initialize the immutable owner identity.
-6. For hourly Guardian scans, set the same long random value as `AIC_GUARDIAN_CRON_SECRET` in Supabase Dashboard → Edge Functions → Secrets and GitHub repository → Settings → Secrets and variables → Actions. Do not share either secret in chat.
+6. Configure `OPENROUTER_API_KEY` only if live AI provider requests are to be enabled. The hourly Guardian schedule uses a separate token generated and stored inside Supabase Vault; it does not require a GitHub Actions secret. Do not share credentials in chat.
 
 Never put a password, service-role key, or provider secret in this repository or in browser storage. Do not send credentials in chat. Follow the account provider's age and guardian-consent requirements.
 
 ## Not yet implemented
 
-- The hourly Guardian workflow exists, but its latest scheduled run skipped the scan because `AIC_GUARDIAN_CRON_SECRET` is not configured in GitHub Actions. Configure the same secret in GitHub Actions and Supabase Edge Function Secrets to activate it.
+- The hourly Guardian cron job is active (`0 * * * *`). A manual scheduled-path invocation returned HTTP 200 and completed a scan with no critical findings. The remaining warning is founder setup: `AIC_OWNER_USER_ID` is not configured, so owner-only Guardian administration is not fully initialized.
 - Live AIC provider requests require `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; no provider key is stored in the repository.
 
 - Per-task context consent and independent provider adapters beyond the current OpenRouter-compatible free-model path. The provider key is handled server-side through Supabase Edge Function Secrets.
-- General file/media attachments in posts, direct messages, and server chat; profile photo storage is implemented.
+- File/media attachments in posts and server chat are not implemented. Private direct-message attachments are implemented in the backend and frontend, but still need an authenticated two-account end-to-end test.
 - Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
-- Online presence and typing indicators. Realtime INSERT subscriptions are now wired for direct and server chat; publication membership has been added, but live end-to-end behavior still needs an authenticated two-account test.
+- Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test.
 - Design Studio and data import/export.
 
 The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
