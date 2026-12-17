@@ -13,11 +13,11 @@ To activate it, the project administrator (or a parent/guardian where provider a
 - Key: `OPENROUTER_API_KEY`
 - Value: the provider API key
 
-No key is included in the repository. After saving the secret, reopen AI Workspace and refresh the model list. The function only exposes models whose published prompt and completion prices are both zero, and applies a 20-request-per-user rolling hourly limit. Provider free tiers can still have changing availability or rate limits.
+No key is included in the repository. After saving the secret, reopen AI Workspace and refresh the model list. The function only exposes models whose published prompt and completion prices are both zero, and applies a concurrency-safe 20-model-call-per-user rolling hourly limit. Multi-AI mode can run up to three selected free models in parallel; each model call counts separately. Provider free tiers can still have changing availability or rate limits.
 
 The chat transcript is currently kept in page memory only and is not persisted to the AI-C database. Messages are sent to the selected model provider for processing. Do not send sensitive personal information. AI-C platformu yalnızca istek zamanlarını ve hesap kimliklerini hız sınırı uygulamak için saklar.
 
-The AI chat runtime and model catalog are implemented and deployed. Live provider use remains blocked until an authorized administrator configures `OPENROUTER_API_KEY` in Supabase Edge Function Secrets. The provider account must comply with the provider's age and guardian-consent requirements.
+The AI chat runtime and model catalog are implemented and deployed, including single-model and parallel multi-model requests. Live provider use remains blocked until an authorized administrator configures `OPENROUTER_API_KEY` in Supabase Edge Function Secrets. The provider account must comply with the provider's age and guardian-consent requirements.
 
 ## Implemented foundation
 
@@ -29,6 +29,7 @@ The AI chat runtime and model catalog are implemented and deployed. Live provide
 - Server-side username and display-name change limits.
 - Community posts and private beta feedback.
 - Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
+- AI Workspace parallel responses from up to three verified free models, with atomic rolling-hour quota reservations.
 - Friend search against visible public profiles.
 - Friend request send, accept, decline, cancel, and remove flows.
 - Private one-to-one conversations between accepted friends, with RLS-protected message history.
@@ -54,6 +55,7 @@ The following migrations have been applied to the linked Supabase project:
 - `private_profile_avatar_storage`
 - `system_guardian_monitoring_foundation`
 - `guardian_proposal_indexes`
+- `atomic_ai_usage_reservation`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
@@ -73,8 +75,7 @@ Never put a password, service-role key, or provider secret in this repository or
 - The hourly Guardian workflow exists, but its latest scheduled run skipped the scan because `AIC_GUARDIAN_CRON_SECRET` is not configured in GitHub Actions. Configure the same secret in GitHub Actions and Supabase Edge Function Secrets to activate it.
 - Live AIC provider requests require `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; no provider key is stored in the repository.
 
-- Per-task context consent and configurable provider selection beyond the current OpenRouter-compatible free-model path.
-- Per-task context consent; the provider key is handled server-side through Supabase Edge Function Secrets.
+- Per-task context consent and independent provider adapters beyond the current OpenRouter-compatible free-model path. The provider key is handled server-side through Supabase Edge Function Secrets.
 - General file/media attachments in posts, direct messages, and server chat; profile photo storage is implemented.
 - Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
