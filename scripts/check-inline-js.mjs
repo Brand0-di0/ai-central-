@@ -187,3 +187,8 @@ assert.match(moderationMigration, /revoke all on public\.aic_moderation_audit fr
 assert.match(moderationMigration, /grant all on public\.aic_moderation_audit to service_role/i, 'Only the trusted server role may manage moderation audit records.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, community, messaging, server channels, AI providers, data backup coverage, notification RLS and event triggers, stale-request guards, and client-key safety.');
+
+assert.match(html, /id="serverMemberManager"/, 'Server owners must have a member-management panel.');
+assert.match(html, /async function loadAicServerMembers\(/, 'Server owners must be able to view member roles.');
+assert.match(html, /async function manageAicServerMember\(/, 'Server owners must be able to manage member roles.');
+assert.match(html, /aic_manage_server_member/, 'Member-management actions must use the protected database RPC.');
