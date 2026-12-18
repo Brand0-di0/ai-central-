@@ -126,6 +126,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button data-page="notifications">♢ Bildirimler <span id="notificationBadge" class="pill hide">0</span></button>
     <button data-page="servers">▦ Sunucular</button>
     <button data-page="design">✧ Design Studio</button>
+    <button data-page="files">▤ Dosyalarım</button>
+    <button data-page="manga">▧ Manga Studio</button>
     <button data-page="data">⇩ Verilerim</button>
   </nav>
 </aside>
@@ -505,6 +507,41 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
   </section>
 
+  <section class="page" id="page-files">
+    <div class="card">
+      <h3>▤ Özel Dosya Alanım</h3>
+      <p class="small muted">Dosyaların özel depoda tutulur. Yalnızca giriş yaptığın hesap kendi klasörüne erişebilir. Dosya başına en fazla 20 MB.</p>
+      <label class="field">Dosya seç<input id="vaultFilesInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,application/json,application/zip"></label>
+      <button class="primary" id="btnUploadVaultFiles">Dosyaları yükle</button>
+      <div id="vaultUploadStatus" class="small muted"></div>
+      <div class="row" style="justify-content:space-between;margin-top:16px"><b>Dosyalarım</b><button id="btnReloadVaultFiles">Yenile</button></div>
+      <div id="vaultFileList"><div class="empty">Dosyaları görmek için giriş yap.</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-manga">
+    <div class="card">
+      <h3>▧ Manga Studio</h3>
+      <p class="small muted">Hikâye projelerini, sayfaları ve panel senaryolarını kaydet. Bu sürüm metin/storyboard üretimini ve proje verisini yönetir; otomatik görsel üretim motoru henüz bağlı değildir.</p>
+      <label class="field">Manga adı<input id="mangaTitle" maxlength="120" placeholder="Yeni manga projesi"></label>
+      <label class="field">Konu / özet<textarea id="mangaSynopsis" maxlength="5000" rows="3" placeholder="Hikâyenin ana fikri..."></textarea></label>
+      <label class="field">Görsel tarz notları<textarea id="mangaStyle" maxlength="2000" rows="2" placeholder="Örn. siyah-beyaz, sinematik paneller..."></textarea></label>
+      <button class="primary" id="btnCreateManga">Manga projesi oluştur</button>
+      <div class="row" style="justify-content:space-between;margin-top:18px"><b>Projelerim</b><button id="btnReloadManga">Yenile</button></div>
+      <div id="mangaProjectList"><div class="empty">Manga projelerin burada görünecek.</div></div>
+    </div>
+    <div class="card" id="mangaEditor" style="display:none">
+      <div class="row" style="justify-content:space-between"><h3 id="mangaEditorTitle">Sayfa düzenleyici</h3><button id="btnExportManga">Projeyi JSON indir</button></div>
+      <label class="field">Sayfa numarası<input id="mangaPageNumber" type="number" min="1" max="500" value="1"></label>
+      <label class="field">Sayfa başlığı<input id="mangaPageTitle" maxlength="160" placeholder="Bölüm / sayfa başlığı"></label>
+      <label class="field">Sayfa senaryosu<textarea id="mangaPageScript" maxlength="10000" rows="5" placeholder="Sahne anlatımı, diyaloglar ve aksiyon..."></textarea></label>
+      <label class="field">Panel planı (her satıra bir panel; açıklama ve diyalog yaz)<textarea id="mangaPanels" rows="6" placeholder="Panel 1: ...&#10;Panel 2: ...&#10;Panel 3: ..."></textarea></label>
+      <button class="primary" id="btnSaveMangaPage">Sayfayı kaydet</button>
+      <div id="mangaPageStatus" class="small muted"></div>
+      <div id="mangaPageList"></div>
+    </div>
+  </section>
+
   <section class="page" id="page-messages">
     <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -606,7 +643,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {design: 'Design Studio', data: 'Verilerim', beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', notifications: 'Bildirimler', servers: 'Sunucular'};
+const TITLES = {files: 'Dosyalarım', manga: 'Manga Studio', design: 'Design Studio', data: 'Verilerim', beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', notifications: 'Bildirimler', servers: 'Sunucular'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -699,6 +736,12 @@ function bind() {
   $('btnLoadModerationReports').addEventListener('click', loadModerationReports);
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
+  $('btnUploadVaultFiles').addEventListener('click', uploadVaultFiles);
+  $('btnReloadVaultFiles').addEventListener('click', loadVaultFiles);
+  $('btnCreateManga').addEventListener('click', createMangaProject);
+  $('btnReloadManga').addEventListener('click', loadMangaProjects);
+  $('btnSaveMangaPage').addEventListener('click', saveMangaPage);
+  $('btnExportManga').addEventListener('click', exportMangaProject);
   $('btnAiSend').addEventListener('click', sendAiMessage);
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
   $('aiProviderSelect').addEventListener('change', e => { aiProvider=e.target.value; aiSelectedModels=[]; loadAiModels(); });
@@ -2294,6 +2337,130 @@ function go(id) {
   if (id === 'beta-admin') loadGuardianReports();
   if (id === 'design') renderDesignStudio();
   if (id === 'data') loadDataOverview();
+  if (id === 'files') loadVaultFiles();
+  if (id === 'manga') loadMangaProjects();
+}
+
+/* ---------- Özel dosya alanı ---------- */
+const AIC_FILE_BUCKET = 'aic-user-files';
+const AIC_FILE_MAX_BYTES = 20 * 1024 * 1024;
+let activeMangaProject = null;
+let activeMangaPages = [];
+
+function safeFileName(name) {
+  return String(name || 'dosya').normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^\.+/,'').slice(-120) || 'dosya';
+}
+
+async function loadVaultFiles() {
+  const target=$('vaultFileList');
+  if(!session||!sb){target.innerHTML='<div class="empty">Özel dosyaların için giriş yapmalısın.</div>';return;}
+  target.innerHTML='<div class="empty">Dosyalar yükleniyor...</div>';
+  const {data,error}=await sb.storage.from(AIC_FILE_BUCKET).list(session.user.id,{limit:100,sortBy:{column:'created_at',order:'desc'}});
+  if(error){target.innerHTML='<div class="empty">Dosyalar alınamadı. Dosya alanı migration kurulmuş olmalı. '+esc(error.message)+'</div>';return;}
+  const files=(data||[]).filter(x=>x.name&&!x.name.startsWith('.'));
+  target.innerHTML=files.length?files.map(x=>'<article class="post"><b>'+esc(x.name)+'</b><div class="small muted">'+esc(x.metadata?.mimetype||'Dosya')+' · '+(Number(x.metadata?.size||0)/1024).toFixed(1)+' KB</div><div class="row"><button data-vault-download="'+esc(x.name)+'">İndir</button><button class="danger" data-vault-delete="'+esc(x.name)+'">Sil</button></div></article>').join(''):'<div class="empty">Henüz dosya yüklemedin.</div>';
+  target.querySelectorAll('[data-vault-download]').forEach(b=>b.addEventListener('click',()=>downloadVaultFile(b.dataset.vaultDownload)));
+  target.querySelectorAll('[data-vault-delete]').forEach(b=>b.addEventListener('click',()=>deleteVaultFile(b.dataset.vaultDelete)));
+}
+
+async function uploadVaultFiles() {
+  if(!session||!sb)return toast('Dosya yüklemek için giriş yapmalısın.');
+  const files=Array.from($('vaultFilesInput').files||[]);
+  if(!files.length)return toast('Önce dosya seç.');
+  const allowed=new Set(['image/jpeg','image/png','image/webp','image/gif','application/pdf','text/plain','application/json','application/zip']);
+  for(const file of files){
+    if(file.size>AIC_FILE_MAX_BYTES)return toast(file.name+' 20 MB sınırını aşıyor.');
+    if(!allowed.has(file.type))return toast(file.name+' dosya türü desteklenmiyor.');
+  }
+  $('btnUploadVaultFiles').disabled=true;
+  let uploaded=0;
+  try{
+    for(const file of files){
+      const path=session.user.id+'/'+Date.now()+'_'+crypto.randomUUID()+'_'+safeFileName(file.name);
+      const {error}=await sb.storage.from(AIC_FILE_BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+      if(error)throw error;
+      uploaded++;
+    }
+    $('vaultFilesInput').value='';
+    $('vaultUploadStatus').textContent=uploaded+' dosya güvenli alana yüklendi.';
+    toast('Dosyalar yüklendi.');
+    await loadVaultFiles();
+  }catch(e){toast('Yükleme durdu: '+(e.message||'Bilinmeyen hata'));}
+  finally{$('btnUploadVaultFiles').disabled=false;}
+}
+
+async function downloadVaultFile(name) {
+  if(!session||!sb)return;
+  const path=session.user.id+'/'+name;
+  const {data,error}=await sb.storage.from(AIC_FILE_BUCKET).createSignedUrl(path,60);
+  if(error||!data?.signedUrl)return toast('İndirme bağlantısı oluşturulamadı.');
+  const a=document.createElement('a');a.href=data.signedUrl;a.download=name;a.rel='noopener';a.click();
+}
+
+async function deleteVaultFile(name) {
+  if(!session||!sb||!window.confirm(name+' dosyasını silmek istiyor musun?'))return;
+  const {error}=await sb.storage.from(AIC_FILE_BUCKET).remove([session.user.id+'/'+name]);
+  if(error)return toast('Dosya silinemedi: '+error.message);
+  toast('Dosya silindi.');await loadVaultFiles();
+}
+
+/* ---------- Manga Studio: proje ve sayfa senaryoları ---------- */
+async function createMangaProject() {
+  if(!session||!sb)return toast('Manga projesi oluşturmak için giriş yapmalısın.');
+  const title=$('mangaTitle').value.trim();
+  if(!title)return toast('Manga adına ihtiyacımız var.');
+  const {data,error}=await sb.from('aic_manga_projects').insert({
+    owner_id:session.user.id,title,synopsis:$('mangaSynopsis').value.trim(),style_notes:$('mangaStyle').value.trim()
+  }).select('id,title,synopsis,style_notes,status,created_at,updated_at').single();
+  if(error)return toast('Proje oluşturulamadı. Manga Studio migration kurulmuş mu? '+error.message);
+  $('mangaTitle').value='';$('mangaSynopsis').value='';$('mangaStyle').value='';
+  await loadMangaProjects();openMangaProject(data);
+}
+
+async function loadMangaProjects() {
+  const target=$('mangaProjectList');
+  if(!session||!sb){target.innerHTML='<div class="empty">Manga projelerin için giriş yapmalısın.</div>';return;}
+  target.innerHTML='<div class="empty">Projeler yükleniyor...</div>';
+  const {data,error}=await sb.from('aic_manga_projects').select('id,title,synopsis,style_notes,status,created_at,updated_at').order('updated_at',{ascending:false}).limit(100);
+  if(error){target.innerHTML='<div class="empty">Projeler alınamadı. Manga Studio migration kurulmalı. '+esc(error.message)+'</div>';return;}
+  target.innerHTML=(data||[]).length?data.map(p=>'<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><span class="small muted">'+esc(p.status)+'</span></div><p>'+esc(p.synopsis||'Özet eklenmemiş.')+'</p><button data-manga-open="'+esc(p.id)+'">Projeyi aç</button></article>').join(''):'<div class="empty">Henüz manga projen yok.</div>';
+  target.querySelectorAll('[data-manga-open]').forEach(b=>b.addEventListener('click',()=>openMangaProject((data||[]).find(p=>p.id===b.dataset.mangaOpen))));
+}
+
+async function openMangaProject(project) {
+  if(!project||!session||!sb)return;
+  activeMangaProject=project;
+  $('mangaEditor').style.display='block';$('mangaEditorTitle').textContent=project.title;
+  const {data,error}=await sb.from('aic_manga_pages').select('id,page_number,title,script,panels,image_path,updated_at').eq('project_id',project.id).order('page_number');
+  if(error){toast('Sayfalar yüklenemedi: '+error.message);return;}
+  activeMangaPages=data||[];renderMangaPages();
+  $('mangaPageNumber').value=String((activeMangaPages.at(-1)?.page_number||0)+1);
+  $('mangaPageTitle').value='';$('mangaPageScript').value='';$('mangaPanels').value='';
+}
+
+function renderMangaPages() {
+  $('mangaPageList').innerHTML=activeMangaPages.length?'<h4>Kaydedilen sayfalar</h4>'+activeMangaPages.map(p=>'<article class="post"><b>Sayfa '+p.page_number+': '+esc(p.title||'Başlıksız')+'</b><p class="small">'+esc(p.script.slice(0,220))+'</p><button data-manga-page="'+p.page_number+'">Düzenle</button></article>').join(''):'<div class="empty">Henüz kaydedilmiş sayfa yok.</div>';
+  $('mangaPageList').querySelectorAll('[data-manga-page]').forEach(b=>b.addEventListener('click',()=>{const p=activeMangaPages.find(x=>x.page_number===Number(b.dataset.mangaPage));if(!p)return;$('mangaPageNumber').value=p.page_number;$('mangaPageTitle').value=p.title||'';$('mangaPageScript').value=p.script||'';$('mangaPanels').value=(Array.isArray(p.panels)?p.panels:[]).map(x=>x.description||'').join('\n');}));
+}
+
+async function saveMangaPage() {
+  if(!activeMangaProject||!session||!sb)return toast('Önce bir manga projesi aç.');
+  const pageNumber=Number($('mangaPageNumber').value);
+  if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>500)return toast('Sayfa numarası 1–500 arasında olmalı.');
+  const panels=$('mangaPanels').value.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,40).map((description,index)=>({panel:index+1,description}));
+  const payload={project_id:activeMangaProject.id,owner_id:session.user.id,page_number:pageNumber,title:$('mangaPageTitle').value.trim(),script:$('mangaPageScript').value.trim(),panels,updated_at:new Date().toISOString()};
+  const {error}=await sb.from('aic_manga_pages').upsert(payload,{onConflict:'project_id,page_number'});
+  if(error)return toast('Sayfa kaydedilemedi: '+error.message);
+  await sb.from('aic_manga_projects').update({updated_at:new Date().toISOString(),status:'storyboard'}).eq('id',activeMangaProject.id);
+  $('mangaPageStatus').textContent='Sayfa '+pageNumber+' kaydedildi.';
+  await openMangaProject(activeMangaProject);toast('Manga sayfası kaydedildi.');
+}
+
+async function exportMangaProject() {
+  if(!activeMangaProject)return toast('Önce bir manga projesi aç.');
+  const payload={format:'aic-manga-project-v1',project:activeMangaProject,pages:activeMangaPages,exported_at:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=safeFileName(activeMangaProject.title)+'.aic-manga.json';a.click();URL.revokeObjectURL(url);
 }
 
 /* ---------- Proje pazarı ---------- */
