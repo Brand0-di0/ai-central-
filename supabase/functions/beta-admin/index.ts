@@ -166,30 +166,19 @@ Deno.serve(async (req: Request) => {
     if (!["reviewing", "actioned", "dismissed"].includes(String(status))) {
       return json({ error: "invalid_report_status" }, 400);
     }
-    const { data: report, error: readError } = await admin
-      .from("aic_content_reports")
-      .select("id,target_type,target_id,status")
-      .eq("id", reportId)
-      .maybeSingle();
-    if (readError) return json({ error: "moderation_report_read_failed" }, 500);
-    if (!report) return json({ error: "report_not_found" }, 404);
-    const { error: updateError } = await admin
-      .from("aic_content_reports")
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq("id", reportId);
-    if (updateError) return json({ error: "moderation_report_update_failed" }, 500);
-    const auditAction = status === "dismissed" ? "dismissed" : "reviewed";
-    const { error: auditError } = await admin.from("aic_moderation_audit").insert({
-      report_id: reportId,
-      moderator_id: ownerUserId,
-      action: auditAction,
-      target_type: report.target_type,
-      target_id: report.target_id,
-      reason,
-      metadata: { previous_status: report.status, next_status: status },
+    const { data: reviewResult, error: reviewError } = await admin.rpc("aic_review_content_report", {
+      p_report_id: reportId,
+      p_moderator_id: ownerUserId,
+      p_status: status,
+      p_reason: reason,
     });
-    if (auditError) return json({ error: "moderation_audit_write_failed" }, 500);
-    return json({ ok: true, report_id: reportId, status, audit_action: auditAction });
+    if (reviewError) {
+      const message = reviewError.message || "";
+      if (message.includes("report_not_found")) return json({ error: "report_not_found" }, 404);
+      if (message.includes("invalid_report_status")) return json({ error: "invalid_report_status" }, 400);
+      return json({ error: "moderation_report_review_failed" }, 500);
+    }
+    return json({ ok: true, ...reviewResult });
   }
 
   let targetUser = null;
