@@ -123,6 +123,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="navlabel">Topluluk</div>
     <button data-page="friends">♧ Arkadaşlar</button>
     <button data-page="messages">✉ Mesajlar</button>
+    <button data-page="notifications">♢ Bildirimler <span id="notificationBadge" class="pill hide">0</span></button>
     <button data-page="servers">▦ Sunucular</button>
     <button data-page="design">✧ Design Studio</button>
     <button data-page="data">⇩ Verilerim</button>
@@ -487,6 +488,20 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
   </section>
 
+  <section class="page" id="page-notifications">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h3>♢ Bildirimler</h3>
+        <div class="row">
+          <button id="btnMarkAllNotificationsRead" type="button">Tümünü okundu işaretle</button>
+          <button id="btnReloadNotifications" type="button">Yenile</button>
+        </div>
+      </div>
+      <p class="small muted">Arkadaşlık istekleri, özel mesajlar ve sunucu mesajları burada görünür.</p>
+      <div id="notificationList"><div class="empty">Bildirimler yükleniyor...</div></div>
+    </div>
+  </section>
+
   <section class="page" id="page-messages">
     <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -588,7 +603,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {design: 'Design Studio', data: 'Verilerim', beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular'};
+const TITLES = {design: 'Design Studio', data: 'Verilerim', beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', notifications: 'Bildirimler', servers: 'Sunucular'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -756,6 +771,12 @@ function bind() {
   $('friendSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchAicUsers(); });
   $('btnReloadFriends').addEventListener('click', loadFriends);
   $('btnReloadConversations').addEventListener('click', loadConversations);
+  $('btnReloadNotifications').addEventListener('click', loadNotifications);
+  $('btnMarkAllNotificationsRead').addEventListener('click', markAllNotificationsRead);
+  $('notificationList').addEventListener('click', event => {
+    const button = event.target.closest('[data-notification-id]');
+    if (button) openAicNotification(button.dataset.notificationId, button.dataset.notificationKind);
+  });
   $('btnSendDirectMessage').addEventListener('click', sendDirectMessage);
   $('btnSendDirectFile').addEventListener('click', sendDirectFile);
   $('btnCreateServer').addEventListener('click', createAicServer);
@@ -800,7 +821,9 @@ function onAuthChange(event, s) {
       if (currentPage === 'community') loadPosts();
       if (currentPage === 'workspace') loadAiModels();
       loadHomePosts();
+      loadNotifications();
     } else {
+      renderNotificationBadge(0);
       showBetaGate(s ? 'Hesabın henüz test kullanıcıları listesinde değil. AIC ekibinden davet beklemelisin.' : 'Erişim yalnızca davet edilen test kullanıcılarına açıktır.');
     }
   }, 0);
@@ -1866,6 +1889,71 @@ async function startDirectMessage(userId) {
   await openDirectMessage(activeDmId, activeDmUserId, activeDmUserName);
 }
 
+function renderNotificationBadge(count) {
+  const badge = $('notificationBadge');
+  if (!badge) return;
+  const safeCount = Math.max(0, Number(count) || 0);
+  badge.textContent = safeCount > 99 ? '99+' : String(safeCount);
+  badge.classList.toggle('hide', safeCount === 0);
+}
+
+async function loadNotifications() {
+  const target = $('notificationList');
+  if (!target) return;
+  if (!session || !betaAccess || !sb) {
+    target.innerHTML = '<div class="empty">Bildirimleri görmek için beta hesabınla giriş yap.</div>';
+    renderNotificationBadge(0);
+    return;
+  }
+  target.innerHTML = '<div class="empty">Bildirimler yükleniyor...</div>';
+  const uid = session.user.id;
+  const { data, error } = await sb.from('aic_notifications')
+    .select('id,kind,title,body,entity_id,metadata,created_at,read_at')
+    .eq('recipient_id', uid)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) {
+    target.innerHTML = '<div class="empty">Bildirimler yüklenemedi. Bildirim migration dosyasının Supabase projesine uygulanmış olduğundan emin ol.</div>';
+    renderNotificationBadge(0);
+    return;
+  }
+  const rows = data || [];
+  renderNotificationBadge(rows.filter(row => !row.read_at).length);
+  if (!rows.length) {
+    target.innerHTML = '<div class="empty">Şimdilik yeni bir bildirimin yok.</div>';
+    return;
+  }
+  target.innerHTML = rows.map(row => {
+    const date = new Date(row.created_at);
+    const when = Number.isNaN(date.getTime()) ? '' : date.toLocaleString('tr-TR');
+    return '<button type="button" class="post" data-notification-id="' + esc(row.id) + '" data-notification-kind="' + esc(row.kind) + '" style="display:block;width:100%;text-align:left;margin-bottom:8px;' + (row.read_at ? 'opacity:.72;' : 'border-color:var(--accent);') + '">' +
+      '<div class="row" style="justify-content:space-between;gap:8px"><b>' + esc(row.title) + '</b><span class="small muted">' + (row.read_at ? 'Okundu' : 'Yeni') + '</span></div>' +
+      '<div class="small">' + esc(row.body) + '</div><div class="small muted">' + esc(when) + '</div></button>';
+  }).join('');
+}
+
+async function openAicNotification(id, kind) {
+  if (!session || !sb || !id) return;
+  const { error } = await sb.from('aic_notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('id', id).eq('recipient_id', session.user.id);
+  if (error) { toast('Bildirim güncellenemedi.'); return; }
+  await loadNotifications();
+  if (kind === 'friend_request' || kind === 'friend_accepted') go('friends');
+  else if (kind === 'direct_message') go('messages');
+  else if (kind === 'server_message') go('servers');
+}
+
+async function markAllNotificationsRead() {
+  if (!session || !sb) return;
+  const { error } = await sb.from('aic_notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('recipient_id', session.user.id).is('read_at', null);
+  if (error) { toast('Bildirimler okundu olarak işaretlenemedi.'); return; }
+  await loadNotifications();
+  toast('Bildirimler okundu olarak işaretlendi.');
+}
+
 async function loadConversations() {
   if (!session || !betaAccess) return;
   const target = $('conversationList');
@@ -2119,6 +2207,7 @@ function go(id) {
   if (id === 'projects') loadProjects();
   if (id === 'friends') loadFriends();
   if (id === 'messages') loadConversations();
+  if (id === 'notifications') loadNotifications();
   if (id === 'servers') loadAicServers();
   if (id === 'workspace') loadAiModels();
   if (id === 'beta-admin') loadGuardianReports();
