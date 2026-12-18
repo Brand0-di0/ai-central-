@@ -123,7 +123,7 @@ The AI Workspace intentionally does not generate fake model responses. A provide
 ## Local creative and data tools
 
 - Design Studio includes a browser-local cover and three-panel layout editor with PNG export. It does not call an image-generation provider.
-- Verilerim exports the signed-in user's RLS-visible profile, posts, projects, friendships, direct conversations/messages, plus local theme and project-studio preferences to a user-triggered JSON backup. No automatic upload is performed.
+- Verilerim exports the signed-in user's RLS-visible profile, posts, projects, friendships, beta feedback/access/entitlements, direct conversations/messages and attachment metadata, AI conversations/messages, joined server memberships/channels/messages, creator archive, plus local theme and project-studio preferences to a user-triggered paginated JSON backup. Private attachment file bytes and provider secrets are never included. No automatic upload is performed; JSON restore/import is not implemented.
 
 ## Deployment and verification
 
