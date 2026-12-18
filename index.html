@@ -336,6 +336,9 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <div class="row" style="margin-top:18px"><h3 style="margin:0">Test geri bildirimleri</h3><button id="btnLoadFeedback">Geri bildirimleri getir</button></div>
       <div id="adminFeedbackList" class="card"><div class="empty">Geri bildirimleri görmek için yükle.</div></div>
+      <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="margin:0">İçerik bildirimleri</h3><button id="btnLoadModerationReports">Bildirimleri getir</button></div>
+      <p class="small muted">Bu liste yalnızca kurucu yönetiminden açılır. İncelemeye alma veya reddetme işlemleri denetim kaydına yazılır; otomatik içerik silme yapılmaz.</p>
+      <div id="moderationReportList" class="card"><div class="empty">Bildirimleri yükle.</div></div>
       <div class="card" style="margin-top:18px">
         <div class="row" style="justify-content:space-between"><h3>🛡 AI-C System Guardian</h3><button id="btnGuardianReload">Raporları yenile</button></div>
         <p class="small muted">Guardian saatlik olarak uygulama ve veritabanı sağlığını kontrol eder. Sorun bulursa rapor ve inceleme önerisi oluşturur. Hiçbir üretim ayarını veya veriyi otomatik değiştirmez.</p>
@@ -693,6 +696,7 @@ function bind() {
   $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
   $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
   $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
+  $('btnLoadModerationReports').addEventListener('click', loadModerationReports);
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
   $('btnAiSend').addEventListener('click', sendAiMessage);
@@ -1071,6 +1075,32 @@ async function addPrivateViewer() {
   $('privateViewerEmail').value='';
   toast('Arkadaşın eklendi. Artık gizli profilini görebilir.');
   await loadPrivateViewers();
+}
+
+async function loadModerationReports() {
+  if(!isAicOwner||!sb)return toast('Bu liste yalnızca AIC sahibine açıktır.');
+  const target=$('moderationReportList');
+  target.innerHTML='<div class="empty">Bildirimler yükleniyor...</div>';
+  const {data,error}=await sb.functions.invoke('beta-admin',{body:{action:'list_reports'}});
+  if(error||!data||!data.ok){target.innerHTML='<div class="empty">Bildirimler alınamadı. Moderasyon migration ve beta-admin function kurulmalı.</div>';return;}
+  const items=Array.isArray(data.items)?data.items:[];
+  target.innerHTML=items.length?items.map(item=>
+    '<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(item.target_type)+' · '+esc(item.target_id)+'</b><span class="small muted">'+esc(item.status)+'</span></div>'+
+    '<div class="small muted">'+esc(item.reason)+' · '+esc(new Date(item.created_at).toLocaleString('tr-TR'))+'</div><p>'+esc(item.details)+'</p>'+
+    (item.status==='pending'?'<div class="row"><button data-report-review="reviewing" data-report-id="'+esc(item.id)+'">İncelemeye al</button><button class="danger" data-report-review="dismissed" data-report-id="'+esc(item.id)+'">Reddet</button></div>':'')+
+    '</article>'
+  ).join(''):'<div class="empty">Bekleyen içerik bildirimi yok.</div>';
+  target.querySelectorAll('[data-report-review]').forEach(b=>b.addEventListener('click',()=>reviewModerationReport(b.dataset.reportId,b.dataset.reportReview)));
+}
+
+async function reviewModerationReport(reportId,status) {
+  if(!isAicOwner||!sb)return toast('Bu işlem yalnızca AIC sahibine açıktır.');
+  const reason=window.prompt(status==='dismissed'?'Bildirimi reddetme gerekçesi:':'İnceleme notu (isteğe bağlı):');
+  if(reason===null)return;
+  const {data,error}=await sb.functions.invoke('beta-admin',{body:{action:'review_report',report_id:reportId,status,reason:reason.slice(0,1500)}});
+  if(error||!data||!data.ok)return toast('Bildirim güncellenemedi. Moderasyon migration ve Edge Function sürümünü kontrol et.');
+  toast(status==='dismissed'?'Bildirim reddedildi.':'Bildirim incelemeye alındı.');
+  await loadModerationReports();
 }
 
 async function loadBetaFeedback() {
