@@ -108,6 +108,10 @@ assert.match(html, /AIC sohbet başlıklarını ve mesaj geçmişini hesabına b
 assert.match(html, /notifications:\s*'Bildirimler'/, 'Notification inbox must be registered as a page.');
 assert.match(html, /id="page-notifications"/, 'Notification inbox page must exist.');
 assert.match(html, /async function loadNotifications\(/, 'Users must be able to load their own notifications.');
+assert.match(html, /async function setupNotificationsRealtime\(/, 'Notification inbox must subscribe to realtime inserts.');
+assert.match(html, /table: 'aic_notifications'/, 'Notification realtime must listen only to the notification table.');
+assert.match(html, /filter: 'recipient_id=eq.' \+ userId/, 'Notification realtime must be scoped to the signed-in recipient.');
+assert.match(html, /notificationsRealtimeUserId/, 'Notification realtime subscriptions must be tracked and cleaned up.');
 assert.match(html, /async function markAllNotificationsRead\(/, 'Users must be able to mark all their own notifications read.');
 assert.match(html, /id="notificationBadge"/, 'Unread notification count must be visible in navigation.');
 
