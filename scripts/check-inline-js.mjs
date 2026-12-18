@@ -128,6 +128,9 @@ assert.match(notificationMigration, /revoke all on public\.aic_notifications fro
 assert.match(html, /async function submitContentReport\(/, 'Users must be able to report community and project content.');
 assert.match(html, /data-report-type="post"/, 'Community posts must expose report actions for other users.');
 assert.match(html, /data-report-type="project"/, 'Project listings must expose report actions for other users.');
+assert.match(html, /async function loadModerationReports\(/, 'The owner must be able to load the moderation inbox.');
+assert.match(html, /async function reviewModerationReport\(/, 'The owner must be able to review or dismiss a content report.');
+assert.match(html, /id="moderationReportList"/, 'The owner moderation inbox must have a visible target.');
 const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
 assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
 assert.match(moderationMigration, /reporter_id = \(select auth\.uid\(\)\)/, 'Report creation and reads must be bound to the signed-in reporter.');
