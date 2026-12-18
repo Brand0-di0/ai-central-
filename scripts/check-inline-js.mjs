@@ -154,6 +154,12 @@ assert.match(workflowMigration, /create table if not exists public\.aic_workflow
 assert.match(workflowMigration, /create table if not exists public\.aic_workflow_installs/i, 'Workflow installs must be persisted per user.');
 assert.match(workflowMigration, /owner_id=\(select auth\.uid\(\)\)/i, 'Only workflow owners may publish or edit their own workflows.');
 assert.match(workflowMigration, /user_id=\(select auth\.uid\(\)\)/i, 'Workflow installs must be private to the installing user.');
+assert.match(html, /manga_projects:mangaProjects,manga_pages:mangaPages/, 'Account backups must include Manga Studio records.');
+assert.match(html, /workflows,workflow_installs:workflowInstalls/, 'Account backups must include owned workflows and installs.');
+assert.match(html, /upsert\(mangaProjects,\{onConflict:'id'\}\)/, 'Manga project restore must merge same-account records.');
+assert.match(html, /upsert\(mangaPages,\{onConflict:'project_id,page_number'\}\)/, 'Manga page restore must merge same-account records.');
+assert.match(html, /mangaProjects\.some\(x=>x\.owner_id!==session\.user\.id\)/, 'Manga restore must reject records owned by another account.');
+assert.match(html, /workflowInstalls\.some\(x=>x\.user_id!==session\.user\.id\)/, 'Workflow restore must reject installs owned by another account.');
 const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
 assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
 assert.match(moderationMigration, /\(select auth\.uid\(\)\) = reporter_id/, 'Report creation and reads must be bound to the signed-in reporter.');
