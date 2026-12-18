@@ -23,7 +23,7 @@ begin
   if not private.has_beta_access() then
     raise exception 'beta_access_required' using errcode = '42501';
   end if;
-  if p_action not in ('promote','demote','remove') then
+  if p_action is null or p_action not in ('promote','demote','remove') then
     raise exception 'invalid_member_action' using errcode = '22023';
   end if;
   if p_target_user_id is null or p_target_user_id = v_actor then
