@@ -110,7 +110,7 @@ Never put a password, service-role key, or provider secret in this repository or
 - The hourly Guardian cron job is active (`0 * * * *`). A manual scheduled-path invocation returned HTTP 200 and completed a scan with no critical findings. The remaining warning is founder setup: `AIC_OWNER_USER_ID` is not configured, so owner-only Guardian administration is not fully initialized.
 - Live AIC provider requests require `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; no provider key is stored in the repository.
 
-- Per-task context consent and independent provider adapters beyond the current OpenRouter-compatible free-model path. The provider key is handled server-side through Supabase Edge Function Secrets.
+- Per-task context consent and official OAuth-based provider-account linking remain unimplemented. The current multi-provider gateway uses API credentials (user-managed keys in Supabase Vault or platform-managed Edge Function Secrets); this is not the same as connecting a consumer ChatGPT/Claude/Gemini subscription.
 - File/media attachments in posts and server chat are not implemented. Private direct-message attachments are implemented in the backend and frontend, but still need an authenticated two-account end-to-end test.
 - Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
