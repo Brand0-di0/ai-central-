@@ -67,6 +67,12 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - System Guardian read-only health scans, owner report dashboard, and approval/rejection records for review proposals.
 
+## Manga Studio and private file vault
+
+The feature branch adds a structured Manga Studio for per-user manga projects, synopsis/style notes, numbered page scripts, panel descriptions, database persistence, and JSON project export. It is a storyboarding and project-management workflow; it does not yet generate finished manga artwork automatically. The open-source TT_AutoManga/SwarmUI compute pipeline remains a separate deployment/integration task and requires its own GPU-backed service.
+
+A private `aic-user-files` Storage bucket is defined for user-owned files up to 20 MB with an allowlist of image, PDF, text, JSON, and ZIP MIME types. Upload, signed-URL download, list, and delete controls are included. The bucket and Manga Studio tables require migration `20261218000300_aic_manga_and_private_file_vault.sql` to be applied before these screens can use the remote backend.
+
 ## Production database
 
 The following migrations have been applied to the linked Supabase project:
