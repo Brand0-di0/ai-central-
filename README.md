@@ -73,6 +73,10 @@ The feature branch adds a structured Manga Studio for per-user manga projects, s
 
 A private `aic-user-files` Storage bucket is defined for user-owned files up to 20 MB with an allowlist of image, PDF, text, JSON, and ZIP MIME types. Upload, signed-URL download, list, and delete controls are included. The bucket and Manga Studio tables require migration `20261218000300_aic_manga_and_private_file_vault.sql` to be applied before these screens can use the remote backend.
 
+## Workflow marketplace
+
+The feature branch includes a declarative workflow marketplace: users can publish prompt-based recipes, browse published recipes, install/uninstall them, and send an installed prompt to AI Workspace for review before sending. Marketplace entries store validated JSON prompt manifests only; arbitrary executable plugin code is not accepted or run in the browser. The feature requires migration `20261218000400_aic_workflow_marketplace.sql`.
+
 ## Production database
 
 The following migrations have been applied to the linked Supabase project:
