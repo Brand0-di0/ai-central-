@@ -93,6 +93,11 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);
 body.beta-locked #side,body.beta-locked #scrim,body.beta-locked #menuBtn{display:none!important}
 body.beta-locked main{max-width:520px;padding-top:12px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20382f;border:1px solid #477965;color:#d9ffed;padding:10px 14px;border-radius:12px;display:none;z-index:30;max-width:92%;text-align:center}
+
+.design-preview-wrap{background:#080d14;border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;place-items:center;overflow:hidden}
+#designCanvas{display:block;width:100%;max-width:430px;height:auto;background:#101722;border-radius:8px}
+.design-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.design-controls .field{min-width:0}.design-controls .wide{grid-column:1/-1}
+.data-stat{padding:12px;background:#0b131c;border:1px solid var(--line);border-radius:12px;min-width:120px;flex:1}
 </style>
 </head>
 <body>
@@ -119,8 +124,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button data-page="friends">♧ Arkadaşlar</button>
     <button data-page="messages">✉ Mesajlar</button>
     <button data-page="servers">▦ Sunucular</button>
-    <button data-soon="Design Studio">✧ Design Studio</button>
-    <button data-soon="Verilerim">⇩ Verilerim</button>
+    <button data-page="design">✧ Design Studio</button>
+    <button data-page="data">⇩ Verilerim</button>
   </nav>
 </aside>
 
@@ -533,6 +538,35 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
   </section>
 
+
+  <section class="page" id="page-design">
+    <div class="card">
+      <h3>✧ Design Studio — Kapak Tasarımcısı</h3>
+      <p class="small muted">Tarayıcında çalışan basit bir kapak taslağı oluştur. Tasarım dış servise gönderilmez; PNG olarak cihazına kaydedebilirsin.</p>
+      <div class="design-controls">
+        <label class="field wide">Başlık<input id="designTitle" maxlength="42" value="YENİ BİR HİKÂYE"></label>
+        <label class="field wide">Alt başlık<input id="designSubtitle" maxlength="90" value="Bir dünyanın başlangıcı"></label>
+        <label class="field">Karakter / odak<input id="designCharacter" maxlength="42" value="ANA KARAKTER"></label>
+        <label class="field">Vurgu rengi<input id="designAccent" type="color" value="#8b7cff"></label>
+        <label class="field wide">Kısa açıklama<textarea id="designDescription" maxlength="180" rows="2">Her şeyin değişeceği gün yaklaşıyor.</textarea></label>
+        <label class="field wide">Düzen<select id="designLayout"><option value="cover">Dikey kapak</option><option value="triptych">Üç panelli sayfa</option></select></label>
+      </div>
+      <div class="row"><button class="primary" id="btnRenderDesign">Önizlemeyi yenile</button><button id="btnExportDesign">PNG olarak dışa aktar</button></div>
+      <div class="design-preview-wrap"><canvas id="designCanvas" width="900" height="1200" aria-label="Tasarım önizlemesi"></canvas></div>
+      <p class="small muted">Bu sürüm yerel taslak aracıdır; AI görsel üretimi veya bulut dosya kaydı yapmaz.</p>
+    </div>
+  </section>
+
+  <section class="page" id="page-data">
+    <div class="card">
+      <h3>⇩ Verilerim</h3>
+      <p class="muted">AI Central hesabındaki erişebildiğin verileri ve bu cihazdaki AIC tasarım/tema tercihlerini JSON yedeği olarak dışa aktar.</p>
+      <div class="row" id="dataOverview"><div class="empty">Veri özeti hazırlanıyor...</div></div>
+      <button class="primary" id="btnExportData">Verilerimi JSON olarak indir</button>
+      <p class="small muted" id="dataExportStatus">Yedek yalnızca bu cihazda oluşturulur. Mesaj içerikleri de kişisel yedeğine dahil olabilir; dosyanı başkalarıyla paylaşma.</p>
+    </div>
+  </section>
+
   <section class="page" id="page-soon">
     <div class="card">
       <h3 id="soonTitle"></h3>
@@ -558,7 +592,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular'};
+const TITLES = {design: 'Design Studio', data: 'Verilerim', beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -686,6 +720,13 @@ function bind() {
     if (b) removeStudioTool(b.dataset.removeTool);
   });
   $('studioCatalogSearch').addEventListener('input', renderStudioCatalog);
+  $('studioCatalogCategory').addEventListener('change', renderStudioCatalog);
+  $('studioProjectName').addEventListener('input', saveStudioProject);
+  $('studioClearTools').addEventListener('click', clearStudioTools);
+  $('btnRenderDesign').addEventListener('click', renderDesignStudio);
+  $('btnExportDesign').addEventListener('click', exportDesignPng);
+  ['designTitle','designSubtitle','designCharacter','designDescription','designAccent','designLayout'].forEach(id => $(id).addEventListener('input', renderDesignStudio));
+  $('btnExportData').addEventListener('click', exportUserData);
   $('studioCatalogCategory').addEventListener('change', renderStudioCatalog);
   $('studioClearTools').addEventListener('click', clearStudioTools);
   $('studioProjectName').addEventListener('change', saveStudioProject);
@@ -2051,6 +2092,8 @@ function go(id) {
   if (id === 'servers') loadAicServers();
   if (id === 'workspace') loadAiModels();
   if (id === 'beta-admin') loadGuardianReports();
+  if (id === 'design') renderDesignStudio();
+  if (id === 'data') loadDataOverview();
 }
 
 function showSoon(name) {
@@ -2134,6 +2177,79 @@ async function publishProject() {
   if (error) return toast('Yayınlanamadı: '+error.message);
   $('projectTitle').value=''; $('projectDescription').value=''; $('projectUrl').value=''; $('projectPrice').value='0';
   updateCommissionPreview(); toast('Projen yayınlandı!'); loadProjects();
+}
+
+
+/* ---------- Design Studio: yerel kapak tasarımcısı ---------- */
+function drawWrappedText(ctx,text,x,y,maxWidth,lineHeight,maxLines){
+  const words=String(text||'').split(/\s+/);let line='',lines=[];
+  for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;}
+  if(line)lines.push(line);lines.slice(0,maxLines).forEach((v,i)=>ctx.fillText(v,x,y+i*lineHeight));
+}
+function renderDesignStudio(){
+  const canvas=$('designCanvas');if(!canvas)return;const ctx=canvas.getContext('2d');if(!ctx)return;
+  const w=canvas.width,h=canvas.height,accent=$('designAccent').value||'#8b7cff',layout=$('designLayout').value;
+  const title=$('designTitle').value.trim()||'YENİ BİR HİKÂYE',subtitle=$('designSubtitle').value.trim(),character=$('designCharacter').value.trim(),desc=$('designDescription').value.trim();
+  const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#111a2b');bg.addColorStop(.55,'#20243b');bg.addColorStop(1,'#080d14');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.globalAlpha=.2;for(let i=0;i<9;i++){ctx.strokeStyle=accent;ctx.lineWidth=3;ctx.beginPath();ctx.arc(450,520,100+i*62,0,Math.PI*2);ctx.stroke();}ctx.restore();
+  if(layout==='triptych'){
+    const gap=22,top=150,panelH=650,pw=(w-gap*4)/3;
+    for(let i=0;i<3;i++){const x=gap+i*(pw+gap);ctx.fillStyle=['#26334a','#34304d','#172d3a'][i];ctx.fillRect(x,top,pw,panelH);ctx.strokeStyle=accent;ctx.lineWidth=7;ctx.strokeRect(x,top,pw,panelH);ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.arc(x+pw/2,top+panelH*.42,105+i*16,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 30px system-ui';ctx.textAlign='center';ctx.fillText('PANEL '+(i+1),x+pw/2,top+panelH-42);}
+  }else{
+    const glow=ctx.createRadialGradient(470,570,20,470,570,390);glow.addColorStop(0,accent+'99');glow.addColorStop(1,'#10172200');ctx.fillStyle=glow;ctx.fillRect(50,180,800,760);
+    ctx.fillStyle='rgba(5,9,15,.42)';ctx.beginPath();ctx.ellipse(470,650,220,290,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=accent;ctx.lineWidth=10;ctx.beginPath();ctx.arc(470,535,175,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#f0f4ff';ctx.font='800 28px system-ui';ctx.textAlign='center';ctx.fillText(character.toLocaleUpperCase('tr-TR').slice(0,30),450,900);
+  }
+  ctx.textAlign='left';ctx.fillStyle=accent;ctx.font='700 24px system-ui';ctx.fillText('AI CENTRAL  /  DESIGN STUDIO',64,82);
+  ctx.fillStyle='#fff';ctx.font='900 76px system-ui';drawWrappedText(ctx,title.toLocaleUpperCase('tr-TR'),64,layout==='triptych'?940:1010,770,86,2);
+  ctx.fillStyle='#d6deea';ctx.font='32px system-ui';drawWrappedText(ctx,subtitle,66,layout==='triptych'?1130:1100,760,42,1);
+  ctx.fillStyle='#aab7c6';ctx.font='24px system-ui';drawWrappedText(ctx,desc,66,layout==='triptych'?1170:1160,760,32,1);
+}
+function exportDesignPng(){
+  const canvas=$('designCanvas');if(!canvas)return renderDesignStudio();
+  const link=document.createElement('a');link.download='aic-design-studio.png';link.href=canvas.toDataURL('image/png');link.click();toast('PNG tasarımı hazırlandı.');
+}
+/* ---------- Kişisel veri yedeği ---------- */
+async function loadDataOverview(){
+  const host=$('dataOverview');if(!host)return;
+  if(!session||!sb){host.innerHTML='<div class="empty">Bulut hesabı verileri için giriş yapmalısın. Yerel tercihler yine dışa aktarılabilir.</div>';return;}
+  const uid=session.user.id;
+  const [profileQ,postsQ,projectsQ,friendsQ,conversationsQ]=await Promise.all([
+    sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
+    sb.from('posts').select('*').eq('user_id',uid),
+    sb.from('projects').select('*').eq('owner_id',uid),
+    sb.from('aic_friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid),
+    sb.from('aic_direct_conversations').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)
+  ]);
+  const counts=[['Profil',profileQ.data?1:0],['Gönderi',postsQ.data?.length||0],['Proje',projectsQ.data?.length||0],['Arkadaşlık',friendsQ.data?.length||0],['Sohbet',conversationsQ.data?.length||0]];
+  host.innerHTML=counts.map(x=>'<div class="data-stat"><b>'+esc(x[1])+'</b><div class="small muted">'+esc(x[0])+'</div></div>').join('');
+  host.dataset.ready='1';
+}
+async function exportUserData(){
+  const status=$('dataExportStatus');status.textContent='Yedek hazırlanıyor...';
+  try{
+    const backup={format:'AI-Central-backup',version:1,exported_at:new Date().toISOString(),account:session?{id:session.user.id,email:session.user.email}:null,local:{theme:readTheme(),studioProject:readStudioProject()},cloud:{}};
+    if(session&&sb){
+      const uid=session.user.id;
+      const [p,posts,projects,friends,conversations]=await Promise.all([
+        sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
+        sb.from('posts').select('*').eq('user_id',uid),
+        sb.from('projects').select('*').eq('owner_id',uid),
+        sb.from('aic_friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid),
+        sb.from('aic_direct_conversations').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)
+      ]);
+      for(const [label,q] of [['profil',p],['gönderiler',posts],['projeler',projects],['arkadaşlıklar',friends],['sohbetler',conversations]])if(q.error)throw new Error(label+' dışa aktarılamadı: '+q.error.message);
+      const convs=conversations.data||[],convIds=convs.map(x=>x.id);
+      let messages=[];
+      if(convIds.length){const m=await sb.from('aic_direct_messages').select('*').in('conversation_id',convIds).order('created_at',{ascending:true});if(m.error)throw m.error;messages=m.data||[];}
+      backup.cloud={profile:p.data,posts:posts.data||[],projects:projects.data||[],friendships:friends.data||[],direct_conversations:convs,direct_messages:messages};
+    }
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ai-central-yedek-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);
+    status.textContent='Yedek indirildi. Dosyayı güvenli bir yerde sakla; mesajların ve hesap bilgilerin bulunabilir.';
+    toast('Veri yedeği oluşturuldu.');
+  }catch(e){status.textContent='Yedek oluşturulamadı: '+(e.message||'Bilinmeyen hata');}
 }
 
 init();
