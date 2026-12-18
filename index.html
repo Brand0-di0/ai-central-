@@ -2135,8 +2135,8 @@ async function loadProjects() {
   if (!sb) { $('projectList').innerHTML = '<div class="empty">Projeleri yüklemek için Supabase bağlantısı gerekli.</div>'; return; }
   const {data,error} = await sb.from('projects').select('id,owner_id,title,description,category,price_try,project_url,created_at').order('created_at',{ascending:false}).limit(100);
   if (error) {
-    $('projectList').innerHTML = '<div class="empty">Proje Pazarı veritabanı henüz kurulmadı veya erişim izni yok. Önce veritabanı kurulumu gerekiyor.</div>';
-    $('projectPublishHint').textContent = 'Yayınlama şu an veritabanı kurulumu bekliyor.';
+    $('projectList').innerHTML = '<div class="empty">Projeler yüklenemedi: '+esc(error.message)+'</div>';
+    $('projectPublishHint').textContent = 'Veritabanı erişimini veya beta yetkini kontrol et.';
     return;
   }
   projectItems = data || [];
