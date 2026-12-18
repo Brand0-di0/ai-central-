@@ -100,7 +100,7 @@ assert.match(html, /aiModelRequestId/, 'Provider model requests must ignore stal
 assert.match(html, /button.disabled=true;\$\('btnAiNewChat'\)\.disabled=true/, 'AI send must prevent duplicate submissions and chat switching.');
 assert.match(html, /activeServerChannelId!==channelId/, 'Server chat must ignore stale channel responses.');
 assert.match(html, /activeDmId!==conversationId/, 'Direct chat must ignore stale conversation responses.');
-assert.match(html, /Sohbet mesajlarını hesabına bağlı/, 'Privacy copy must disclose persistent AI chat storage.');
+assert.match(html, /AIC sohbet başlıklarını ve mesaj geçmişini hesabına bağlı/, 'Privacy copy must disclose persistent AI chat storage.');
 
 
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, community, messaging, server channels, AI providers, data backup coverage, stale-request guards, and client-key safety.');
