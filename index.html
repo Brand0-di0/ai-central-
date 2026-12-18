@@ -563,7 +563,9 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <p class="muted">Profilini, gönderilerini, projelerini, arkadaşlıklarını, özel mesajlarını, AIC sohbet geçmişini, sunucu verilerini, geri bildirimlerini, üretici arşivini ve bu cihazdaki tema/proje tercihlerini JSON olarak yedekle.</p>
       <div class="row" id="dataOverview"><div class="empty">Veri özeti hazırlanıyor...</div></div>
       <button class="primary" id="btnExportData">Verilerimi JSON olarak indir</button>
-      <p class="small muted" id="dataExportStatus">Yedek yalnızca bu cihazda oluşturulur. Mesaj içerikleri de yedeğe dahil olabilir. Dosya eklerinin kendisi değil, yalnızca dosya bilgileri eklenir. Bu sürümde JSON'u geri yükleme özelliği bulunmaz.</p>
+      <label class="field">JSON yedeğini seç<input id="dataImportFile" type="file" accept="application/json,.json"></label>
+      <button id="btnImportData" type="button">Yerel tercihleri yedekten geri yükle</button>
+      <p class="small muted" id="dataExportStatus">Yedek yalnızca bu cihazda oluşturulur. Mesaj içerikleri de yedeğe dahil olabilir. Dosya eklerinin kendisi değil, yalnızca dosya bilgileri eklenir. İçe aktarma, yalnızca aynı hesaba ait tema ve Design Studio yerel tercihlerini geri yükler; bulut kayıtlarını değiştirmez.</p>
     </div>
   </section>
 
@@ -722,6 +724,7 @@ function bind() {
   $('btnExportDesign').addEventListener('click', exportDesignPng);
   ['designTitle','designSubtitle','designCharacter','designDescription','designAccent','designLayout'].forEach(id => $(id).addEventListener('input', renderDesignStudio));
   $('btnExportData').addEventListener('click', exportUserData);
+  $('btnImportData').addEventListener('click', importUserData);
 
   $('aiModelGrid').addEventListener('click', e => {
     const option = e.target.closest('[data-model-id]');
@@ -2272,6 +2275,49 @@ async function loadDataOverview(){
   }catch(e){
     host.innerHTML='<div class="empty">Veri özeti yüklenemedi: '+esc(e.message||'Bilinmeyen hata')+'</div>';
   }
+}
+
+async function importUserData(){
+  const status=$('dataExportStatus'),button=$('btnImportData'),file=$('dataImportFile')?.files?.[0];
+  if(!session||!sb){status.textContent='Yedek içe aktarmak için önce aynı beta hesabınla giriş yap.';return;}
+  if(!file){status.textContent='Önce bir AI Central JSON yedeği seç.';return;}
+  if(file.size>2*1024*1024){status.textContent='Dosya 2 MB sınırını aşıyor.';return;}
+  if(!confirm('Bu işlem yalnızca bu cihazdaki tema ve Design Studio tercihlerini değiştirecek. Bulut verilerin silinmeyecek veya üzerine yazılmayacak. Devam edilsin mi?'))return;
+  button.disabled=true;status.textContent='Yedek doğrulanıyor...';
+  const oldTheme=localStorage.getItem(THEME_KEY),oldStudio=localStorage.getItem(STUDIO_PROJECT_KEY);
+  try{
+    const backup=JSON.parse(await file.text());
+    if(!backup||backup.format!=='AI-Central-backup'||backup.version!==2||!backup.account||backup.account.id!==session.user.id)
+      throw new Error('Dosya bu hesaba ait geçerli AI Central v2 yedeği değil.');
+    const local=backup.local||{};
+    const theme=local.theme&&typeof local.theme==='object'?local.theme:{};
+    const allowedThemes=['forest','violet','ember'];
+    const nextTheme={
+      theme:allowedThemes.includes(theme.theme)?theme.theme:'forest',
+      accent:typeof theme.accent==='string'&&/^#[0-9a-fA-F]{6}$/.test(theme.accent)?theme.accent:null
+    };
+    const studio=local.studioProject&&typeof local.studioProject==='object'?local.studioProject:{};
+    const allowedTools=new Set(STUDIO_TOOLS.map(t=>t.id)),allowedPacks=new Set(STUDIO_PACKS.map(p=>p.id));
+    const nextStudio={
+      name:typeof studio.name==='string'?studio.name.slice(0,80):'',
+      tools:Array.isArray(studio.tools)?[...new Set(studio.tools.filter(id=>typeof id==='string'&&allowedTools.has(id)))]:[],
+      pack:typeof studio.pack==='string'&&allowedPacks.has(studio.pack)?studio.pack:null
+    };
+    localStorage.setItem(THEME_KEY,JSON.stringify(nextTheme));
+    localStorage.setItem(STUDIO_PROJECT_KEY,JSON.stringify(nextStudio));
+    studioProject=nextStudio;
+    applyTheme();
+    $('studioProjectName').value=studioProject.name;
+    renderStudioSelected();
+    status.textContent='Yerel tercihler geri yüklendi. Bulut kayıtlarına dokunulmadı; mesajlar, projeler ve dosyalar bu işlemle geri yüklenmez.';
+    toast('Yerel tercihler geri yüklendi.');
+    $('dataImportFile').value='';
+  }catch(e){
+    try{if(oldTheme===null)localStorage.removeItem(THEME_KEY);else localStorage.setItem(THEME_KEY,oldTheme);}catch(_){}
+    try{if(oldStudio===null)localStorage.removeItem(STUDIO_PROJECT_KEY);else localStorage.setItem(STUDIO_PROJECT_KEY,oldStudio);}catch(_){}
+    applyTheme();
+    status.textContent='Yedek içe aktarılamadı: '+(e.message||'Dosya okunamadı.');
+  }finally{button.disabled=false;}
 }
 
 async function exportUserData(){
