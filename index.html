@@ -622,6 +622,8 @@ let aiProvider = 'openrouter';
 let aiCredentialSource = 'auto';
 let aiSelectedModels = [];
 let aiMultiMode = false;
+let aiModelRequestId = 0;
+let aiConversationLoadRequestId = 0;
 
 function toast(msg) {
   const t = $('toast');
@@ -1285,16 +1287,16 @@ async function loadAiHistory(preferredId = null) {
 }
 
 async function loadAiConversation(conversationId) {
-  if (!sb || !session || !conversationId) return;
-  const {data,error} = await sb.from('aic_ai_messages')
+  if(!sb||!session||!conversationId)return;
+  const requestId=++aiConversationLoadRequestId,userId=session.user.id;
+  const {data,error}=await sb.from('aic_ai_messages')
     .select('id,role,content,model_id,created_at')
-    .eq('conversation_id',conversationId)
-    .eq('user_id',session.user.id)
-    .order('created_at',{ascending:true})
-    .limit(100);
-  if (error) return toast('Sohbet açılamadı: ' + error.message);
-  aiConversationId = conversationId;
-  aiMessages = (data || []).map(row => ({role:row.role,content:row.content,model_id:row.model_id}));
+    .eq('conversation_id',conversationId).eq('user_id',userId)
+    .order('created_at',{ascending:true}).limit(100);
+  if(requestId!==aiConversationLoadRequestId||!session||session.user.id!==userId)return;
+  if(error)return toast('Sohbet açılamadı: '+error.message);
+  aiConversationId=conversationId;
+  aiMessages=(data||[]).map(row=>({role:row.role,content:row.content,model_id:row.model_id}));
   renderAiTranscript();
 }
 
@@ -1326,6 +1328,7 @@ async function saveAiMessage(role, content, modelId = null) {
 }
 
 function startNewAiChat() {
+  aiConversationLoadRequestId++;
   aiConversationId = null;
   aiMessages = [];
   $('aiConversationSelect').value = '';
@@ -1334,29 +1337,36 @@ function startNewAiChat() {
 }
 
 async function loadAiModels() {
-  if (!sb || !session || !betaAccess) {
-    $('aiProviderStatus').textContent = 'AI sohbeti için beta hesabınla giriş yapmalısın.';
-    setAiComposerEnabled(false);
-    return;
+  const requestId=++aiModelRequestId,provider=aiProvider,source=aiCredentialSource;
+  if(!sb||!session||!betaAccess){
+    $('aiProviderStatus').textContent='AI sohbeti için beta hesabınla giriş yapmalısın.';
+    setAiComposerEnabled(false);return;
   }
-  $('aiProviderStatus').textContent = 'Kayıtlı sohbetler ve bağlantılar yükleniyor...';
-  await loadAiHistory();
-  await loadAiConnections();
+  $('aiProviderStatus').textContent='Kayıtlı sohbetler ve bağlantılar yükleniyor...';
+  $('btnAiRefreshModels').disabled=true;
   setAiComposerEnabled(false);
-  try {
-    const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'models',provider:aiProvider,source:aiCredentialSource}});
+  try{
+    await loadAiHistory();
+    if(requestId!==aiModelRequestId)return;
+    await loadAiConnections();
+    if(requestId!==aiModelRequestId)return;
+    const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'models',provider,source}});
+    if(requestId!==aiModelRequestId)return;
     if(error)throw error;
     if(data?.error==='provider_not_configured'||data?.error==='user_connection_not_configured'){
       $('aiProviderStatus').textContent='Bu sağlayıcı için seçilen bağlantı henüz yapılandırılmadı. AI bağlantılarım bölümünü kullan veya Otomatik kaynağı seç.';
-      aiModelsLoaded=false;aiModels=[];return;
+      aiModelsLoaded=false;aiModels=[];renderAiModelOptions();return;
     }
     if(!data||!data.ok||!Array.isArray(data.models)||!data.models.length)throw new Error(data?.message||'Kullanılabilir model bulunamadı.');
-    aiModels=data.models;renderAiModelOptions();aiModelsLoaded=true;
+    aiModels=data.models;aiSelectedModels=[];aiModelsLoaded=true;renderAiModelOptions();
     const labels={openrouter:'OpenRouter',openai:'OpenAI',anthropic:'Claude',gemini:'Gemini'};
-    $('aiProviderStatus').textContent=labels[aiProvider]+' bağlı · '+data.models.length+' model bulundu ('+(data.source==='user'?'kişisel bağlantı':'AI Central bağlantısı')+').';
-    setAiComposerEnabled(true);
+    $('aiProviderStatus').textContent=labels[provider]+' bağlı · '+data.models.length+' model bulundu ('+(data.source==='user'?'kişisel bağlantı':'AI Central bağlantısı')+').';
   }catch(e){
-    aiModelsLoaded=false;aiModels=[];$('aiProviderStatus').textContent='Sağlayıcıya bağlanılamadı: '+(e.message||'Bilinmeyen hata');setAiComposerEnabled(false);
+    if(requestId!==aiModelRequestId)return;
+    aiModelsLoaded=false;aiModels=[];renderAiModelOptions();
+    $('aiProviderStatus').textContent='Sağlayıcıya bağlanılamadı: '+(e.message||'Bilinmeyen hata');
+  }finally{
+    if(requestId===aiModelRequestId){$('btnAiRefreshModels').disabled=false;setAiComposerEnabled(aiModelsLoaded);}
   }
 }
 
@@ -1416,42 +1426,50 @@ async function sendAiMessage() {
   if(!chosenModels.length||(aiMultiMode&&chosenModels.length<2))return toast('Çoklu AI için en az 2 model seçmelisin.');
   const pending=[...aiMessages,{role:'user',content}];
   if(pending.filter(x=>x.role==='user').length>6)return toast('Bir sohbet içinde en fazla 6 kullanıcı mesajı gönderebilirsin.');
-  const parallel=aiMultiMode&&chosenModels.length>1;
-  try{await ensureAiConversation(content,chosenModels,parallel);await saveAiMessage('user',content);}
-  catch(e){return toast('Mesaj güvenli biçimde kaydedilemedi: '+(e.message||'Veritabanı hatası'));}
-  input.value='';aiMessages=pending;renderAiTranscript();$('btnAiSend').disabled=true;$('aiProviderStatus').textContent='AIC yanıt hazırlıyor...';
+  const parallel=aiMultiMode&&chosenModels.length>1,button=$('btnAiSend');
+  button.disabled=true;$('btnAiNewChat').disabled=true;$('aiConversationSelect').disabled=true;input.disabled=true;
   try{
-    const models=chosenModels.map(model=>({provider:aiProvider,model,source:aiCredentialSource}));
-    const {data,error}=await sb.functions.invoke('ai-gateway',{body:parallel
-      ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:pending}
-      :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:pending}});
-    if(error)throw error;
-    if(parallel){
-      if(!data?.ok||!Array.isArray(data.results)||!data.results.length){
-        const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için bağlantı yapılandırılmamış.'};
-        throw new Error(messages[data?.error]||data?.error||'AI modellerinden yanıt alınamadı.');
+    try{await ensureAiConversation(content,chosenModels,parallel);await saveAiMessage('user',content);}
+    catch(e){toast('Mesaj güvenli biçimde kaydedilemedi: '+(e.message||'Veritabanı hatası'));return;}
+    if(input.value.trim()===content)input.value='';
+    aiMessages=pending;renderAiTranscript();$('aiProviderStatus').textContent='AIC yanıt hazırlıyor...';
+    try{
+      const models=chosenModels.map(model=>({provider:aiProvider,model,source:aiCredentialSource}));
+      const {data,error}=await sb.functions.invoke('ai-gateway',{body:parallel
+        ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:pending}
+        :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:pending}});
+      if(error)throw error;
+      if(parallel){
+        if(!data?.ok||!Array.isArray(data.results)||!data.results.length){
+          const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için bağlantı yapılandırılmamış.'};
+          throw new Error(messages[data?.error]||data?.error||'AI modellerinden yanıt alınamadı.');
+        }
+        const successful=data.results.filter(item=>item.ok&&typeof item.answer==='string'),failed=data.results.filter(item=>!item.ok);
+        if(!successful.length)throw new Error('Seçilen AI modellerinin hiçbiri yanıt veremedi.');
+        const combined=successful.map(item=>{
+          const model=aiModels.find(x=>x.id===item.model);
+          return '### '+(model?model.name:item.model)+' ('+item.provider+')\n'+item.answer;
+        });
+        if(failed.length)combined.push('Yanıt veremeyen modeller: '+failed.map(x=>x.provider+'/'+x.model).join(', '));
+        const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});
+        await saveAiMessage('assistant',assistantContent,'parallel:'+chosenModels.join(','));
+        await loadAiHistory(aiConversationId);renderAiTranscript();
+        $('aiProviderStatus').textContent=successful.length+'/'+chosenModels.length+' AI yanıt verdi; paralel çalışma tamamlandı.';
+      }else{
+        if(!data?.ok||typeof data.answer!=='string'){
+          const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için AI Central bağlantısı yapılandırılmamış.',user_connection_not_configured:'Kişisel sağlayıcı bağlantın bulunamadı.'};
+          throw new Error(messages[data?.error]||data?.error||'AI yanıtı alınamadı.');
+        }
+        aiMessages.push({role:'assistant',content:data.answer});
+        await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
+        await loadAiHistory(aiConversationId);renderAiTranscript();
+        $('aiProviderStatus').textContent='Yanıt alındı · '+data.provider+' / '+data.model+' ('+data.source+')';
       }
-      const successful=data.results.filter(item=>item.ok&&typeof item.answer==='string'),failed=data.results.filter(item=>!item.ok);
-      if(!successful.length)throw new Error('Seçilen AI modellerinin hiçbiri yanıt veremedi.');
-      const combined=successful.map(item=>{
-        const model=aiModels.find(x=>x.id===item.model);
-        return '### '+(model?model.name:item.model)+' ('+item.provider+')\n'+item.answer;
-      });
-      if(failed.length)combined.push('Yanıt veremeyen modeller: '+failed.map(x=>x.provider+'/'+x.model).join(', '));
-      const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});
-      await saveAiMessage('assistant',assistantContent,'parallel:'+chosenModels.join(','));await loadAiHistory(aiConversationId);renderAiTranscript();
-      $('aiProviderStatus').textContent=successful.length+'/'+chosenModels.length+' AI yanıt verdi; paralel çalışma tamamlandı.';
-    }else{
-      if(!data?.ok||typeof data.answer!=='string'){
-        const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için AI Central bağlantısı yapılandırılmamış.',user_connection_not_configured:'Kişisel sağlayıcı bağlantın bulunamadı.'};
-        throw new Error(messages[data?.error]||data?.error||'AI yanıtı alınamadı.');
-      }
-      aiMessages.push({role:'assistant',content:data.answer});await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
-      await loadAiHistory(aiConversationId);renderAiTranscript();
-      $('aiProviderStatus').textContent='Yanıt alındı · '+data.provider+' / '+data.model+' ('+data.source+')';
-    }
-  }catch(e){$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
-  finally{$('btnAiSend').disabled=false;if(!aiModelsLoaded)setAiComposerEnabled(false);}
+    }catch(e){$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
+  }finally{
+    $('btnAiNewChat').disabled=false;$('aiConversationSelect').disabled=false;
+    input.disabled=!aiModelsLoaded;button.disabled=!aiModelsLoaded;
+  }
 }
 
 /* ---------- AI katalogu ve proje paketleri ---------- */
@@ -1702,16 +1720,18 @@ async function openAicServerChannel(channelId, channelName) {
 
 async function loadAicServerMessages() {
   if (!activeServerChannelId) return;
+  const channelId=activeServerChannelId,userId=session.user.id;
   const target = $('serverMessageList');
   target.innerHTML = '<div class="empty">Mesajlar yükleniyor...</div>';
   const {data,error} = await sb.from('aic_server_messages')
     .select('id,sender_id,content,created_at')
-    .eq('channel_id',activeServerChannelId)
+    .eq('channel_id',channelId)
     .order('created_at',{ascending:true})
     .limit(100);
   if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  if(activeDmId!==conversationId||!session||session.user.id!==userId)return;
   target.innerHTML = data && data.length ? data.map(m => {
-    const mine = m.sender_id === session.user.id;
+    const mine = m.sender_id === userId;
     return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (mine ? 'Sen' : 'Üye') + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
   }).join('') : '<div class="empty">Henüz mesaj yok.</div>';
 }
@@ -1888,13 +1908,15 @@ async function openDirectMessage(conversationId, userId, name) {
 
 async function loadDirectMessages() {
   if (!activeDmId || !session) return;
+  const conversationId=activeDmId,userId=session.user.id;
   const target = $('directMessageList');
   target.innerHTML = '<div class="empty">Mesajlar yükleniyor...</div>';
   const {data,error} = await sb.from('aic_direct_messages')
     .select('id,sender_id,content,created_at')
-    .eq('conversation_id',activeDmId)
+    .eq('conversation_id',conversationId)
     .order('created_at',{ascending:true})
     .limit(100);
+  if(activeDmId!==conversationId||!session||session.user.id!==userId)return;
   if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
   const messageIds = (data || []).map(m => m.id);
   const attachmentByMessage = {};
