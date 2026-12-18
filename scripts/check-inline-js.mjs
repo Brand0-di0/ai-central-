@@ -192,3 +192,10 @@ assert.match(html, /id="serverMemberManager"/, 'Server owners must have a member
 assert.match(html, /async function loadAicServerMembers\(/, 'Server owners must be able to view member roles.');
 assert.match(html, /async function manageAicServerMember\(/, 'Server owners must be able to manage member roles.');
 assert.match(html, /aic_manage_server_member/, 'Member-management actions must use the protected database RPC.');
+const serverManagementMigration = readFileSync('supabase/migrations/20261218000500_aic_server_member_management.sql', 'utf8');
+assert.match(serverManagementMigration, /v_owner <> v_actor/, 'Only the server owner may manage members.');
+assert.match(serverManagementMigration, /p_action is null or p_action not in/i, 'Unknown or null member-management actions must be rejected.');
+assert.match(serverManagementMigration, /v_current_role = 'owner'/, 'The server owner must never be removable or demotable.');
+assert.match(serverManagementMigration, /revoke all on function public\\.aic_manage_server_member/i, 'Anonymous execution of server member management must be revoked.');
+assert.match(serverManagementMigration, /grant execute on function public\\.aic_manage_server_member\\(uuid,uuid,text\\) to authenticated/i, 'Only authenticated users may invoke the guarded member-management RPC.');
+
