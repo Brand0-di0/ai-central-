@@ -236,7 +236,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <textarea id="aiMessageInput" maxlength="6000" placeholder="AIC'ye bir şey sor..." disabled></textarea>
       </label>
       <div class="row" style="justify-content:space-between">
-        <span class="small muted" id="aiUsageNote">Her beta hesabı için saatlik kullanım sınırı uygulanır.</span>
+        <span class="small muted" id="aiUsageNote">Her beta hesabı için kayan 1 saat içinde en fazla 20 model çağrısı; çoklu modda her model ayrı sayılır.</span>
         <div class="row">
           <button id="btnAiNewChat" type="button">Yeni sohbet</button>
           <button class="primary" id="btnAiSend" disabled>Gönder</button>
@@ -275,7 +275,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <li>Platform tarafından yönetilen API anahtarları yalnızca Supabase Edge Function Secrets içinde; kişisel API anahtarların ise sunucu tarafında Supabase Vault'ta saklanır. Anahtarlar tarayıcıya veya GitHub deposuna yazılmaz.</li>
         <li>AIC sohbet başlıklarını ve mesaj geçmişini hesabına bağlı, RLS ile korunan özel Supabase tablolarında saklar. Sohbet mesajların yanıt üretmek için yalnızca seçtiğin sağlayıcıya gönderilir.</li>
         <li>Başka AI sağlayıcılarına otomatik aktarım yapılmaz. Model ve sağlayıcı seçimi gönderimden önce senin kontrolündedir.</li>
-        <li>Her beta hesabı için saatlik kullanım sınırı uygulanır. Sağlayıcı API ücretleri, kota ve model uygunluğu ayrıca geçerlidir; ücretsiz veya sınırsız kullanım garantisi yoktur.</li>
+        <li>Her beta hesabı için kayan 1 saat içinde en fazla 20 model çağrısı vardır; çoklu modda her model ayrı sayılır. Sağlayıcı API ücretleri, kota ve model uygunluğu ayrıca geçerlidir; ücretsiz veya sınırsız kullanım garantisi yoktur.</li>
       </ul>
     </div>
   </section>
