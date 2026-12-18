@@ -272,10 +272,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="card">
       <h3>Gizlilik ve güvenlik</h3>
       <ul class="small muted">
-        <li>API anahtarı tarayıcıya veya GitHub deposuna konmaz; yalnızca Supabase Edge Function Secrets içinde tutulur.</li>
-        <li>AIC sohbet içeriğini kendi veritabanına kaydetmez; yalnızca kötüye kullanımı sınırlamak için hesap başına kullanım zamanı tutulur.</li>
-        <li>Başka AI sağlayıcılarına otomatik aktarım yapılmaz.</li>
-        <li>Beta sürümünde yalnızca ücretsiz fiyatlı modeller kabul edilir ve her hesap için saatlik 20 istek sınırı vardır.</li>
+        <li>Platform tarafından yönetilen API anahtarları yalnızca Supabase Edge Function Secrets içinde; kişisel API anahtarların ise sunucu tarafında Supabase Vault'ta saklanır. Anahtarlar tarayıcıya veya GitHub deposuna yazılmaz.</li>
+        <li>AIC sohbet başlıklarını ve mesaj geçmişini hesabına bağlı, RLS ile korunan özel Supabase tablolarında saklar. Sohbet mesajların yanıt üretmek için yalnızca seçtiğin sağlayıcıya gönderilir.</li>
+        <li>Başka AI sağlayıcılarına otomatik aktarım yapılmaz. Model ve sağlayıcı seçimi gönderimden önce senin kontrolündedir.</li>
+        <li>Her beta hesabı için saatlik kullanım sınırı uygulanır. Sağlayıcı API ücretleri, kota ve model uygunluğu ayrıca geçerlidir; ücretsiz veya sınırsız kullanım garantisi yoktur.</li>
       </ul>
     </div>
   </section>
@@ -560,19 +560,13 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   <section class="page" id="page-data">
     <div class="card">
       <h3>⇩ Verilerim</h3>
-      <p class="muted">AI Central hesabındaki erişebildiğin verileri ve bu cihazdaki AIC tasarım/tema tercihlerini JSON yedeği olarak dışa aktar.</p>
+      <p class="muted">Profilini, gönderilerini, projelerini, arkadaşlıklarını, özel mesajlarını, AIC sohbet geçmişini, sunucu verilerini, geri bildirimlerini, üretici arşivini ve bu cihazdaki tema/proje tercihlerini JSON olarak yedekle.</p>
       <div class="row" id="dataOverview"><div class="empty">Veri özeti hazırlanıyor...</div></div>
       <button class="primary" id="btnExportData">Verilerimi JSON olarak indir</button>
-      <p class="small muted" id="dataExportStatus">Yedek yalnızca bu cihazda oluşturulur. Mesaj içerikleri de kişisel yedeğine dahil olabilir; dosyanı başkalarıyla paylaşma.</p>
+      <p class="small muted" id="dataExportStatus">Yedek yalnızca bu cihazda oluşturulur. Mesaj içerikleri de yedeğe dahil olabilir. Dosya eklerinin kendisi değil, yalnızca dosya bilgileri eklenir. Bu sürümde JSON'u geri yükleme özelliği bulunmaz.</p>
     </div>
   </section>
 
-  <section class="page" id="page-soon">
-    <div class="card">
-      <h3 id="soonTitle"></h3>
-      <p class="muted">Bu özellik henüz hazır değil. Backend aşamasında eklenecek.</p>
-    </div>
-  </section>
 </main>
 
 <div class="toast" id="toast"></div>
@@ -668,7 +662,6 @@ function init() {
 
 function bind() {
   document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
-  document.querySelectorAll('[data-soon]').forEach(b => b.addEventListener('click', () => showSoon(b.dataset.soon)));
   document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => saveTheme(b.dataset.theme, null)));
   $('menuBtn').addEventListener('click', () => setSide(!document.body.classList.contains('open')));
   $('scrim').addEventListener('click', () => setSide(false));
@@ -727,9 +720,6 @@ function bind() {
   $('btnExportDesign').addEventListener('click', exportDesignPng);
   ['designTitle','designSubtitle','designCharacter','designDescription','designAccent','designLayout'].forEach(id => $(id).addEventListener('input', renderDesignStudio));
   $('btnExportData').addEventListener('click', exportUserData);
-  $('studioCatalogCategory').addEventListener('change', renderStudioCatalog);
-  $('studioClearTools').addEventListener('click', clearStudioTools);
-  $('studioProjectName').addEventListener('change', saveStudioProject);
 
   $('aiModelGrid').addEventListener('click', e => {
     const option = e.target.closest('[data-model-id]');
@@ -2096,17 +2086,6 @@ function go(id) {
   if (id === 'data') loadDataOverview();
 }
 
-function showSoon(name) {
-  if (!betaAccess) return showBetaGate('Bu alan yalnızca davetli test kullanıcılarına açıktır.');
-  currentPage = 'soon';
-  $('soonTitle').textContent = name;
-  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-soon'));
-  document.querySelectorAll('[data-page]').forEach(b => b.classList.remove('active'));
-  setSide(false);
-  window.scrollTo(0, 0);
-}
-
-
 /* ---------- Proje pazarı ---------- */
 function updateCommissionPreview() {
   const price = Math.max(0, Number($('projectPrice').value) || 0);
@@ -2211,45 +2190,108 @@ function exportDesignPng(){
   const link=document.createElement('a');link.download='aic-design-studio.png';link.href=canvas.toDataURL('image/png');link.click();toast('PNG tasarımı hazırlandı.');
 }
 /* ---------- Kişisel veri yedeği ---------- */
+async function fetchAllRows(queryFactory,label){
+  const pageSize=500,maxRows=50000,rows=[];
+  for(let offset=0;offset<maxRows;offset+=pageSize){
+    const {data,error}=await queryFactory().range(offset,offset+pageSize-1);
+    if(error)throw new Error((label||'Veri')+' alınamadı: '+error.message);
+    const page=data||[];rows.push(...page);
+    if(page.length<pageSize)return rows;
+  }
+  throw new Error((label||'Veri')+' 50.000 satır sınırını aştı; yedek güvenli biçimde durduruldu.');
+}
+
 async function loadDataOverview(){
   const host=$('dataOverview');if(!host)return;
-  if(!session||!sb){host.innerHTML='<div class="empty">Bulut hesabı verileri için giriş yapmalısın. Yerel tercihler yine dışa aktarılabilir.</div>';return;}
+  if(!session||!sb){host.innerHTML='<div class="empty">Bulut verilerini görmek ve yedeklemek için beta hesabınla giriş yapmalısın. Yerel tercihler cihazında kalır.</div>';return;}
+  host.innerHTML='<div class="empty">Veri özeti yükleniyor...</div>';
   const uid=session.user.id;
-  const [profileQ,postsQ,projectsQ,friendsQ,conversationsQ]=await Promise.all([
-    sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
-    sb.from('posts').select('*').eq('user_id',uid),
-    sb.from('projects').select('*').eq('owner_id',uid),
-    sb.from('aic_friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid),
-    sb.from('aic_direct_conversations').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)
-  ]);
-  const counts=[['Profil',profileQ.data?1:0],['Gönderi',postsQ.data?.length||0],['Proje',projectsQ.data?.length||0],['Arkadaşlık',friendsQ.data?.length||0],['Sohbet',conversationsQ.data?.length||0]];
-  host.innerHTML=counts.map(x=>'<div class="data-stat"><b>'+esc(x[1])+'</b><div class="small muted">'+esc(x[0])+'</div></div>').join('');
-  host.dataset.ready='1';
-}
-async function exportUserData(){
-  const status=$('dataExportStatus');status.textContent='Yedek hazırlanıyor...';
   try{
-    const backup={format:'AI-Central-backup',version:1,exported_at:new Date().toISOString(),account:session?{id:session.user.id,email:session.user.email}:null,local:{theme:readTheme(),studioProject:readStudioProject()},cloud:{}};
-    if(session&&sb){
-      const uid=session.user.id;
-      const [p,posts,projects,friends,conversations]=await Promise.all([
-        sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
-        sb.from('posts').select('*').eq('user_id',uid),
-        sb.from('projects').select('*').eq('owner_id',uid),
-        sb.from('aic_friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid),
-        sb.from('aic_direct_conversations').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)
-      ]);
-      for(const [label,q] of [['profil',p],['gönderiler',posts],['projeler',projects],['arkadaşlıklar',friends],['sohbetler',conversations]])if(q.error)throw new Error(label+' dışa aktarılamadı: '+q.error.message);
-      const convs=conversations.data||[],convIds=convs.map(x=>x.id);
-      let messages=[];
-      if(convIds.length){const m=await sb.from('aic_direct_messages').select('*').in('conversation_id',convIds).order('created_at',{ascending:true});if(m.error)throw m.error;messages=m.data||[];}
-      backup.cloud={profile:p.data,posts:posts.data||[],projects:projects.data||[],friendships:friends.data||[],direct_conversations:convs,direct_messages:messages};
-    }
-    const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ai-central-yedek-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);
-    status.textContent='Yedek indirildi. Dosyayı güvenli bir yerde sakla; mesajların ve hesap bilgilerin bulunabilir.';
-    toast('Veri yedeği oluşturuldu.');
-  }catch(e){status.textContent='Yedek oluşturulamadı: '+(e.message||'Bilinmeyen hata');}
+    const [profileQ,posts,projects,friends,conversations,aiConversations,feedback,memberships,archive]=await Promise.all([
+      sb.from('profiles').select('id').eq('id',uid).maybeSingle(),
+      fetchAllRows(()=>sb.from('posts').select('id').eq('user_id',uid),'Gönderiler'),
+      fetchAllRows(()=>sb.from('projects').select('id').eq('owner_id',uid),'Projeler'),
+      fetchAllRows(()=>sb.from('aic_friendships').select('id').or('user_low.eq.'+uid+',user_high.eq.'+uid),'Arkadaşlıklar'),
+      fetchAllRows(()=>sb.from('aic_direct_conversations').select('id').or('user_low.eq.'+uid+',user_high.eq.'+uid),'Özel sohbetler'),
+      fetchAllRows(()=>sb.from('aic_ai_conversations').select('id').eq('user_id',uid),'AIC sohbetleri'),
+      fetchAllRows(()=>sb.from('beta_feedback').select('id').eq('user_id',uid),'Geri bildirimler'),
+      fetchAllRows(()=>sb.from('aic_server_members').select('server_id').eq('user_id',uid),'Sunucu üyelikleri'),
+      fetchAllRows(()=>sb.from('aic_creator_archive').select('id').eq('owner_id',uid),'Üretici arşivi')
+    ]);
+    if(profileQ.error)throw new Error('Profil alınamadı: '+profileQ.error.message);
+    const counts=[['Profil',profileQ.data?1:0],['Gönderi',posts.length],['Proje',projects.length],['Arkadaşlık',friends.length],['Özel sohbet',conversations.length],['AIC sohbeti',aiConversations.length],['Sunucu',memberships.length],['Geri bildirim',feedback.length],['Arşiv öğesi',archive.length]];
+    host.innerHTML=counts.map(x=>'<div class="data-stat"><b>'+esc(x[1])+'</b><div class="small muted">'+esc(x[0])+'</div></div>').join('');
+    host.dataset.ready='1';
+  }catch(e){
+    host.innerHTML='<div class="empty">Veri özeti yüklenemedi: '+esc(e.message||'Bilinmeyen hata')+'</div>';
+  }
+}
+
+async function exportUserData(){
+  const status=$('dataExportStatus');
+  if(!session||!sb){status.textContent='Yedek oluşturmak için önce beta hesabınla giriş yap.';return;}
+  const button=$('btnExportData');button.disabled=true;status.textContent='Hesabındaki erişilebilir veriler toplanıyor...';
+  try{
+    const uid=session.user.id;
+    const [p,posts,projects,friends,conversations,feedback,beta,entitlements,aiConversations,archive,memberships]=await Promise.all([
+      sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
+      fetchAllRows(()=>sb.from('posts').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'Gönderiler'),
+      fetchAllRows(()=>sb.from('projects').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Projeler'),
+      fetchAllRows(()=>sb.from('aic_friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid).order('created_at',{ascending:true}),'Arkadaşlıklar'),
+      fetchAllRows(()=>sb.from('aic_direct_conversations').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid).order('created_at',{ascending:true}),'Özel sohbetler'),
+      fetchAllRows(()=>sb.from('beta_feedback').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'Geri bildirimler'),
+      sb.from('beta_access').select('*').eq('user_id',uid).maybeSingle(),
+      fetchAllRows(()=>sb.from('beta_entitlements').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'Plan kayıtları'),
+      fetchAllRows(()=>sb.from('aic_ai_conversations').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'AIC sohbetleri'),
+      fetchAllRows(()=>sb.from('aic_creator_archive').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Üretici arşivi'),
+      fetchAllRows(()=>sb.from('aic_server_members').select('server_id,role,joined_at').eq('user_id',uid),'Sunucu üyelikleri')
+    ]);
+    for(const [label,q] of [['profil',p],['beta erişimi',beta]])if(q.error)throw new Error(label+' dışa aktarılamadı: '+q.error.message);
+    const convs=conversations,convIds=convs.map(x=>x.id);
+    const aiConvs=aiConversations,aiIds=aiConvs.map(x=>x.id);
+    const serverIds=[...new Set(memberships.map(x=>x.server_id))];
+    const [dmMessages,dmAttachments,aiMessages,servers,channels]=await Promise.all([
+      convIds.length?fetchAllRows(()=>sb.from('aic_direct_messages').select('*').in('conversation_id',convIds).order('created_at',{ascending:true}),'Özel mesajlar'):[],
+      convIds.length?fetchAllRows(()=>sb.from('aic_direct_message_attachments').select('id,message_id,conversation_id,sender_id,file_name,mime_type,size_bytes,created_at').in('conversation_id',convIds).order('created_at',{ascending:true}),'Dosya ekleri'):[],
+      aiIds.length?fetchAllRows(()=>sb.from('aic_ai_messages').select('*').in('conversation_id',aiIds).order('created_at',{ascending:true}),'AIC mesajları'):[],
+      serverIds.length?fetchAllRows(()=>sb.from('aic_servers').select('id,owner_id,name,description,created_at').in('id',serverIds),'Sunucular'):[],
+      serverIds.length?fetchAllRows(()=>sb.from('aic_server_channels').select('id,server_id,name,topic,position,created_at').in('server_id',serverIds).order('position',{ascending:true}),'Sunucu kanalları'):[]
+    ]);
+    const channelIds=channels.map(x=>x.id);
+    const serverMessages=channelIds.length?await fetchAllRows(()=>sb.from('aic_server_messages').select('*').in('channel_id',channelIds).order('created_at',{ascending:true}),'Sunucu mesajları'):[];
+    const backupData={
+      format:'AI-Central-backup',
+      version:2,
+      exported_at:new Date().toISOString(),
+      account:{id:uid,email:session.user.email||null},
+      local:{theme:readTheme(),studioProject:readStudioProject()},
+      cloud:{
+        profile:p.data||null,posts,projects,friendships:friends,beta_feedback:feedback,
+        beta_access:beta.data||null,beta_entitlements:entitlements,
+        direct_conversations:convs,direct_messages:dmMessages,direct_message_attachments:dmAttachments,
+        ai_conversations:aiConvs,ai_messages:aiMessages,
+        server_memberships:memberships,servers,server_channels:channels,server_messages:serverMessages,
+        creator_archive:archive
+      },
+      notes:[
+        'Bu dosya, hesabınla erişebildiğin kayıtları içerir; erişim izni olmayan veya silinmiş kayıtlar dahil değildir.',
+        'Özel mesajlar ve AIC sohbetleri başka kişilere ait mesajları da içerebilir. Dosyayı gizli tut.',
+        'Dosya eki kayıtları yalnızca metadata içerir; özel depolamadaki dosya içerikleri bu JSON dosyasına kopyalanmaz.',
+        'Bu yedek şu an geri yükleme/import dosyası değildir.'
+      ]
+    };
+    const blob=new Blob([JSON.stringify(backupData,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='ai-central-yedek-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    const total=posts.length+projects.length+friends.length+convs.length+dmMessages.length+aiConvs.length+aiMessages.length+memberships.length+channels.length+serverMessages.length+archive.length+feedback.length;
+    status.textContent='Yedek indirildi. '+total.toLocaleString('tr-TR')+' kayıt ve yerel tercihler JSON dosyasına eklendi. Dosya eklerinin kendisi dahil değildir.';
+    toast('Kişisel veri yedeği indirildi.');
+  }catch(e){
+    status.textContent='Yedek oluşturulamadı: '+(e.message||'Bilinmeyen hata');
+    toast('Yedek oluşturulamadı; hata ayrıntısı aşağıda.');
+  }finally{button.disabled=false;}
 }
 
 init();
