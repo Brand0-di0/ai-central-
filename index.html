@@ -639,8 +639,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <div class="row" id="dataOverview"><div class="empty">Veri özeti hazırlanıyor...</div></div>
       <button class="primary" id="btnExportData">Verilerimi JSON olarak indir</button>
       <label class="field">JSON yedeğini seç<input id="dataImportFile" type="file" accept="application/json,.json"></label>
-      <button id="btnImportData" type="button">Yerel tercihleri yedekten geri yükle</button>
-      <p class="small muted" id="dataExportStatus">Yedek yalnızca bu cihazda oluşturulur. Mesaj içerikleri de yedeğe dahil olabilir. Dosya eklerinin kendisi değil, yalnızca dosya bilgileri eklenir. İçe aktarma, yalnızca aynı hesaba ait tema ve Design Studio yerel tercihlerini geri yükler; bulut kayıtlarını değiştirmez.</p>
+      <button id="btnImportData" type="button">Yerel + Manga/iş akışı verilerini geri yükle</button>
+      <p class="small muted" id="dataExportStatus">Yedek yalnızca bu cihazda oluşturulur. Mesaj içerikleri de yedeğe dahil olabilir. Dosya eklerinin kendisi değil, yalnızca dosya bilgileri eklenir. İçe aktarma aynı hesaba ait yerel tercihleri, Manga Studio projelerini/sayfalarını ve yayınladığın/kurduğun iş akışlarını birleştirir. Dosya içerikleri geri yüklenmez.</p>
     </div>
   </section>
 
@@ -2698,13 +2698,27 @@ async function importUserData(){
   if(!session||!sb){status.textContent='Yedek içe aktarmak için önce aynı beta hesabınla giriş yap.';return;}
   if(!file){status.textContent='Önce bir AI Central JSON yedeği seç.';return;}
   if(file.size>2*1024*1024){status.textContent='Dosya 2 MB sınırını aşıyor.';return;}
-  if(!confirm('Bu işlem yalnızca bu cihazdaki tema ve Design Studio tercihlerini değiştirecek. Bulut verilerin silinmeyecek veya üzerine yazılmayacak. Devam edilsin mi?'))return;
+  if(!confirm('Bu işlem tema ve Design Studio tercihlerini geri yükler; Manga Studio ve iş akışı kayıtlarını aynı hesapta birleştirir (mevcut eşleşen kayıtları güncelleyebilir). Hiçbir bulut kaydı silinmez. Dosya içerikleri geri yüklenmez. Devam edilsin mi?'))return;
   button.disabled=true;status.textContent='Yedek doğrulanıyor...';
   const oldTheme=localStorage.getItem(THEME_KEY),oldStudio=localStorage.getItem(STUDIO_PROJECT_KEY);
   try{
     const backup=JSON.parse(await file.text());
     if(!backup||backup.format!=='AI-Central-backup'||backup.version!==2||!backup.account||backup.account.id!==session.user.id)
       throw new Error('Dosya bu hesaba ait geçerli AI Central v2 yedeği değil.');
+    const cloud=backup.cloud&&typeof backup.cloud==='object'?backup.cloud:{};
+    const mangaProjects=Array.isArray(cloud.manga_projects)?cloud.manga_projects:[];
+    const mangaPages=Array.isArray(cloud.manga_pages)?cloud.manga_pages:[];
+    const workflows=Array.isArray(cloud.workflows)?cloud.workflows:[];
+    const workflowInstalls=Array.isArray(cloud.workflow_installs)?cloud.workflow_installs:[];
+    if(mangaProjects.length>5000||mangaPages.length>20000||workflows.length>5000||workflowInstalls.length>5000)
+      throw new Error('Yedekteki kayıt sayısı güvenli içe aktarma sınırını aşıyor.');
+    if(mangaProjects.some(x=>x.owner_id!==session.user.id)||mangaPages.some(x=>x.owner_id!==session.user.id))
+      throw new Error('Yedekte başka hesaba ait Manga Studio kaydı var.');
+    if(workflows.some(x=>x.owner_id!==session.user.id)||workflowInstalls.some(x=>x.user_id!==session.user.id))
+      throw new Error('Yedekte başka hesaba ait iş akışı kaydı var.');
+    const projectIds=new Set(mangaProjects.map(x=>x.id));
+    if(mangaPages.some(x=>!projectIds.has(x.project_id)))
+      throw new Error('Manga sayfaları yedekteki kendi projelerine bağlı değil.');
     const local=backup.local||{};
     const theme=local.theme&&typeof local.theme==='object'?local.theme:{};
     const allowedThemes=['forest','violet','ember'];
@@ -2719,14 +2733,31 @@ async function importUserData(){
       tools:Array.isArray(studio.tools)?[...new Set(studio.tools.filter(id=>typeof id==='string'&&allowedTools.has(id)))]:[],
       pack:typeof studio.pack==='string'&&allowedPacks.has(studio.pack)?studio.pack:null
     };
+    // Merge only the user's own Manga Studio and workflow records. No deletes are issued.
+    if(mangaProjects.length){
+      const {error}=await sb.from('aic_manga_projects').upsert(mangaProjects,{onConflict:'id'});
+      if(error)throw new Error('Manga projeleri geri yüklenemedi: '+error.message);
+    }
+    if(mangaPages.length){
+      const {error}=await sb.from('aic_manga_pages').upsert(mangaPages,{onConflict:'project_id,page_number'});
+      if(error)throw new Error('Manga sayfaları geri yüklenemedi: '+error.message);
+    }
+    if(workflows.length){
+      const {error}=await sb.from('aic_workflows').upsert(workflows,{onConflict:'id'});
+      if(error)throw new Error('İş akışları geri yüklenemedi: '+error.message);
+    }
+    if(workflowInstalls.length){
+      const {error}=await sb.from('aic_workflow_installs').upsert(workflowInstalls,{onConflict:'workflow_id,user_id'});
+      if(error)throw new Error('İş akışı kurulumları geri yüklenemedi: '+error.message);
+    }
     localStorage.setItem(THEME_KEY,JSON.stringify(nextTheme));
     localStorage.setItem(STUDIO_PROJECT_KEY,JSON.stringify(nextStudio));
     studioProject=nextStudio;
     applyTheme();
     $('studioProjectName').value=studioProject.name;
     renderStudioSelected();
-    status.textContent='Yerel tercihler geri yüklendi. Bulut kayıtlarına dokunulmadı; mesajlar, projeler ve dosyalar bu işlemle geri yüklenmez.';
-    toast('Yerel tercihler geri yüklendi.');
+    status.textContent='Geri yükleme tamamlandı: yerel tercihler, '+mangaProjects.length+' manga projesi, '+mangaPages.length+' manga sayfası, '+workflows.length+' iş akışı ve '+workflowInstalls.length+' kurulum. Diğer sosyal kayıtlar ve dosya içerikleri bu işlemde geri yüklenmez.';
+    toast('Seçili yedek kayıtları geri yüklendi.');
     $('dataImportFile').value='';
   }catch(e){
     try{if(oldTheme===null)localStorage.removeItem(THEME_KEY);else localStorage.setItem(THEME_KEY,oldTheme);}catch(_){}
