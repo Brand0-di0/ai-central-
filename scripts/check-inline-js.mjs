@@ -105,6 +105,20 @@ assert.match(html, /button.disabled=true;\$\('btnAiNewChat'\)\.disabled=true/, '
 assert.match(html, /activeServerChannelId!==channelId/, 'Server chat must ignore stale channel responses.');
 assert.match(html, /activeDmId!==conversationId/, 'Direct chat must ignore stale conversation responses.');
 assert.match(html, /AIC sohbet başlıklarını ve mesaj geçmişini hesabına bağlı/, 'Privacy copy must disclose persistent AI chat storage.');
+assert.match(html, /notifications:\s*'Bildirimler'/, 'Notification inbox must be registered as a page.');
+assert.match(html, /id="page-notifications"/, 'Notification inbox page must exist.');
+assert.match(html, /async function loadNotifications\(/, 'Users must be able to load their own notifications.');
+assert.match(html, /async function markAllNotificationsRead\(/, 'Users must be able to mark all their own notifications read.');
+assert.match(html, /id="notificationBadge"/, 'Unread notification count must be visible in navigation.');
+
+const notificationMigration = readFileSync('supabase/migrations/20261218000100_aic_in_app_notifications.sql', 'utf8');
+assert.match(notificationMigration, /alter table public\.aic_notifications enable row level security/i, 'Notification storage must enforce RLS.');
+assert.match(notificationMigration, /recipient_id = \(select auth\.uid\(\)\)/, 'Notification reads and updates must be scoped to the signed-in recipient.');
+assert.match(notificationMigration, /grant update\(read_at\)/i, 'Clients may only update the read timestamp.');
+assert.match(notificationMigration, /notify_aic_friendship_event/, 'Friendship events must create notifications.');
+assert.match(notificationMigration, /notify_aic_direct_message/, 'Direct messages must create notifications.');
+assert.match(notificationMigration, /notify_aic_server_message/, 'Server messages must create notifications.');
+assert.match(notificationMigration, /revoke all on public\.aic_notifications from anon/i, 'Anonymous users must not access notification records.');
 
 
-console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, community, messaging, server channels, AI providers, data backup coverage, stale-request guards, and client-key safety.');
+console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, community, messaging, server channels, AI providers, data backup coverage, notification RLS and event triggers, stale-request guards, and client-key safety.');
