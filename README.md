@@ -116,14 +116,14 @@ Never put a password, service-role key, or provider secret in this repository or
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
 - Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test.
-- Full project-wide data import/restore workflow; current Verilerim page supports one-way JSON export only.
+- Cloud-wide data import/restore remains unimplemented. Verilerim supports paginated JSON export and safe restore of local theme/Design Studio preferences from a v2 backup belonging to the same signed-in account; cloud records and attachment bytes are not imported.
 
 The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
 
 ## Local creative and data tools
 
 - Design Studio includes a browser-local cover and three-panel layout editor with PNG export. It does not call an image-generation provider.
-- Verilerim exports the signed-in user's RLS-visible profile, posts, projects, friendships, beta feedback/access/entitlements, direct conversations/messages and attachment metadata, AI conversations/messages, joined server memberships/channels/messages, creator archive, plus local theme and project-studio preferences to a user-triggered paginated JSON backup. Private attachment file bytes and provider secrets are never included. No automatic upload is performed; JSON restore/import is not implemented.
+- Verilerim exports the signed-in user's RLS-visible profile, posts, projects, friendships, beta feedback/access/entitlements, direct conversations/messages and attachment metadata, AI conversations/messages, joined server memberships/channels/messages, creator archive, plus local theme and project-studio preferences to a user-triggered paginated JSON backup. Private attachment file bytes and provider secrets are never included. No automatic upload is performed. A v2 JSON import can restore only local theme and Design Studio preferences after checking the signed-in account; it does not restore cloud records or private attachment bytes.
 
 ## Deployment and verification
 
