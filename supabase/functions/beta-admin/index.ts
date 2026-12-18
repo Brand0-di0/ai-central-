@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
+  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro", "list_reports", "review_report"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -146,6 +146,39 @@ Deno.serve(async (req: Request) => {
       .limit(100);
     if (error) return json({ error: "feedback_read_failed" }, 500);
     return json({ ok: true, items: data ?? [] });
+  }
+
+  if (action === "list_reports") {
+    const { data, error } = await admin
+      .from("aic_content_reports")
+      .select("id,reporter_id,target_type,target_id,reason,details,status,created_at,updated_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) return json({ error: "moderation_reports_read_failed" }, 500);
+    return json({ ok: true, items: data ?? [] });
+  }
+
+  if (action === "review_report") {
+    const reportId = typeof body.report_id === "string" ? body.report_id : "";
+    const status = body.status;
+    const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 1500) : "";
+    if (!uuidPattern.test(reportId)) return json({ error: "valid_report_id_required" }, 400);
+    if (!["reviewing", "actioned", "dismissed"].includes(String(status))) {
+      return json({ error: "invalid_report_status" }, 400);
+    }
+    const { data: reviewResult, error: reviewError } = await admin.rpc("aic_review_content_report", {
+      p_report_id: reportId,
+      p_moderator_id: ownerUserId,
+      p_status: status,
+      p_reason: reason,
+    });
+    if (reviewError) {
+      const message = reviewError.message || "";
+      if (message.includes("report_not_found")) return json({ error: "report_not_found" }, 404);
+      if (message.includes("invalid_report_status")) return json({ error: "invalid_report_status" }, 400);
+      return json({ error: "moderation_report_review_failed" }, 500);
+    }
+    return json({ ok: true, ...reviewResult });
   }
 
   let targetUser = null;

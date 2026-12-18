@@ -67,6 +67,20 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - System Guardian read-only health scans, owner report dashboard, and approval/rejection records for review proposals.
 
+## Manga Studio and private file vault
+
+The feature branch adds a structured Manga Studio for per-user manga projects, synopsis/style notes, numbered page scripts, panel descriptions, database persistence, and JSON project export. It is a storyboarding and project-management workflow; it does not yet generate finished manga artwork automatically. The open-source TT_AutoManga/SwarmUI compute pipeline remains a separate deployment/integration task and requires its own GPU-backed service.
+
+A private `aic-user-files` Storage bucket is defined for user-owned files up to 20 MB with an allowlist of image, PDF, text, JSON, and ZIP MIME types. Upload, signed-URL download, list, and delete controls are included. The bucket and Manga Studio tables require migration `20261218000300_aic_manga_and_private_file_vault.sql` to be applied before these screens can use the remote backend.
+
+## Workflow marketplace
+
+The feature branch includes a declarative workflow marketplace: users can publish prompt-based recipes, browse published recipes, install/uninstall them, and send an installed prompt to AI Workspace for review before sending. Marketplace entries store validated JSON prompt manifests only; arbitrary executable plugin code is not accepted or run in the browser. The feature requires migration `20261218000400_aic_workflow_marketplace.sql`. Server owners can also inspect member roles, promote members to admins, demote admins, and remove members through the owner-verified `aic_manage_server_member` database RPC. This feature requires migration `20261218000500_aic_server_member_management.sql`.
+
+### Backup coverage update
+
+The v2 backup now also exports Manga Studio projects/pages, workflows published by the account, workflow installs, and private file metadata. Same-account restore merges Manga Studio and workflow records using ownership checks and never deletes cloud records. Other social/chat records are still export-only; private file bytes are not included. Restore is therefore a safe partial restore, not a complete clone of every platform record.
+
 ## Production database
 
 The following migrations have been applied to the linked Supabase project:
@@ -110,15 +124,21 @@ Never put a password, service-role key, or provider secret in this repository or
 - The hourly Guardian cron job is active (`0 * * * *`). A manual scheduled-path invocation returned HTTP 200 and completed a scan with no critical findings. The remaining warning is founder setup: `AIC_OWNER_USER_ID` is not configured, so owner-only Guardian administration is not fully initialized.
 - Live AIC provider requests require `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; no provider key is stored in the repository.
 
-- Per-task context consent and independent provider adapters beyond the current OpenRouter-compatible free-model path. The provider key is handled server-side through Supabase Edge Function Secrets.
+- Per-task context consent and official OAuth-based provider-account linking remain unimplemented. The current multi-provider gateway uses API credentials (user-managed keys in Supabase Vault or platform-managed Edge Function Secrets); this is not the same as connecting a consumer ChatGPT/Claude/Gemini subscription.
 - File/media attachments in posts and server chat are not implemented. Private direct-message attachments are implemented in the backend and frontend, but still need an authenticated two-account end-to-end test.
-- Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes.
+- Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes. In-app notifications for friendship requests/acceptances, direct messages, and server messages are implemented in the feature branch and require the new `20261218000100_aic_in_app_notifications.sql` migration to be applied before use.
+- User reporting actions for community posts and project listings are wired in the feature branch. The private `aic_content_reports` queue and `aic_moderation_audit` foundation are defined in `20261218000200_aic_reporting_moderation.sql`; this migration is not applied to the live database. The server member-management migration `20261218000500_aic_server_member_management.sql` is also pending deployment. Founder moderation review/actions still need a server-side admin workflow before moderation is complete.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
-- Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test.
-- Design Studio and data import/export.
+- Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test. The notification inbox now subscribes to recipient-filtered Supabase Realtime inserts; the migration adds its table to `supabase_realtime`. Browser push notifications are not implemented.
+- Cloud-wide data import/restore remains unimplemented. Verilerim supports paginated JSON export and safe restore of local theme/Design Studio preferences from a v2 backup belonging to the same signed-in account; cloud records and attachment bytes are not imported.
 
 The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
+
+## Local creative and data tools
+
+- Design Studio includes a browser-local cover and three-panel layout editor with PNG export. It does not call an image-generation provider.
+- Verilerim exports the signed-in user's RLS-visible profile, posts, projects, friendships, beta feedback/access/entitlements, direct conversations/messages and attachment metadata, AI conversations/messages, joined server memberships/channels/messages, creator archive, plus local theme and project-studio preferences to a user-triggered paginated JSON backup. Private attachment file bytes and provider secrets are never included. No automatic upload is performed. A v2 JSON import can restore only local theme and Design Studio preferences after checking the signed-in account; it does not restore cloud records or private attachment bytes.
 
 ## Deployment and verification
 

@@ -93,6 +93,11 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);
 body.beta-locked #side,body.beta-locked #scrim,body.beta-locked #menuBtn{display:none!important}
 body.beta-locked main{max-width:520px;padding-top:12px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20382f;border:1px solid #477965;color:#d9ffed;padding:10px 14px;border-radius:12px;display:none;z-index:30;max-width:92%;text-align:center}
+
+.design-preview-wrap{background:#080d14;border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;place-items:center;overflow:hidden}
+#designCanvas{display:block;width:100%;max-width:430px;height:auto;background:#101722;border-radius:8px}
+.design-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.design-controls .field{min-width:0}.design-controls .wide{grid-column:1/-1}
+.data-stat{padding:12px;background:#0b131c;border:1px solid var(--line);border-radius:12px;min-width:120px;flex:1}
 </style>
 </head>
 <body>
@@ -118,9 +123,13 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="navlabel">Topluluk</div>
     <button data-page="friends">♧ Arkadaşlar</button>
     <button data-page="messages">✉ Mesajlar</button>
+    <button data-page="notifications">♢ Bildirimler <span id="notificationBadge" class="pill hide">0</span></button>
     <button data-page="servers">▦ Sunucular</button>
-    <button data-soon="Design Studio">✧ Design Studio</button>
-    <button data-soon="Verilerim">⇩ Verilerim</button>
+    <button data-page="design">✧ Design Studio</button>
+    <button data-page="files">▤ Dosyalarım</button>
+    <button data-page="manga">▧ Manga Studio</button>
+    <button data-page="workflows">⚙ İş Akışı Pazarı</button>
+    <button data-page="data">⇩ Verilerim</button>
   </nav>
 </aside>
 
@@ -231,7 +240,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <textarea id="aiMessageInput" maxlength="6000" placeholder="AIC'ye bir şey sor..." disabled></textarea>
       </label>
       <div class="row" style="justify-content:space-between">
-        <span class="small muted" id="aiUsageNote">Her beta hesabı için saatlik kullanım sınırı uygulanır.</span>
+        <span class="small muted" id="aiUsageNote">Her beta hesabı için kayan 1 saat içinde en fazla 20 model çağrısı; çoklu modda her model ayrı sayılır.</span>
         <div class="row">
           <button id="btnAiNewChat" type="button">Yeni sohbet</button>
           <button class="primary" id="btnAiSend" disabled>Gönder</button>
@@ -267,10 +276,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="card">
       <h3>Gizlilik ve güvenlik</h3>
       <ul class="small muted">
-        <li>API anahtarı tarayıcıya veya GitHub deposuna konmaz; yalnızca Supabase Edge Function Secrets içinde tutulur.</li>
-        <li>AIC sohbet içeriğini kendi veritabanına kaydetmez; yalnızca kötüye kullanımı sınırlamak için hesap başına kullanım zamanı tutulur.</li>
-        <li>Başka AI sağlayıcılarına otomatik aktarım yapılmaz.</li>
-        <li>Beta sürümünde yalnızca ücretsiz fiyatlı modeller kabul edilir ve her hesap için saatlik 20 istek sınırı vardır.</li>
+        <li>Platform tarafından yönetilen API anahtarları yalnızca Supabase Edge Function Secrets içinde; kişisel API anahtarların ise sunucu tarafında Supabase Vault'ta saklanır. Anahtarlar tarayıcıya veya GitHub deposuna yazılmaz.</li>
+        <li>AIC sohbet başlıklarını ve mesaj geçmişini hesabına bağlı, RLS ile korunan özel Supabase tablolarında saklar. Sohbet mesajların yanıt üretmek için yalnızca seçtiğin sağlayıcıya gönderilir.</li>
+        <li>Başka AI sağlayıcılarına otomatik aktarım yapılmaz. Model ve sağlayıcı seçimi gönderimden önce senin kontrolündedir.</li>
+        <li>Her beta hesabı için kayan 1 saat içinde en fazla 20 model çağrısı vardır; çoklu modda her model ayrı sayılır. Sağlayıcı API ücretleri, kota ve model uygunluğu ayrıca geçerlidir; ücretsiz veya sınırsız kullanım garantisi yoktur.</li>
       </ul>
     </div>
   </section>
@@ -330,6 +339,9 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <div class="row" style="margin-top:18px"><h3 style="margin:0">Test geri bildirimleri</h3><button id="btnLoadFeedback">Geri bildirimleri getir</button></div>
       <div id="adminFeedbackList" class="card"><div class="empty">Geri bildirimleri görmek için yükle.</div></div>
+      <div class="row" style="justify-content:space-between;margin-top:18px"><h3 style="margin:0">İçerik bildirimleri</h3><button id="btnLoadModerationReports">Bildirimleri getir</button></div>
+      <p class="small muted">Bu liste yalnızca kurucu yönetiminden açılır. İncelemeye alma veya reddetme işlemleri denetim kaydına yazılır; otomatik içerik silme yapılmaz.</p>
+      <div id="moderationReportList" class="card"><div class="empty">Bildirimleri yükle.</div></div>
       <div class="card" style="margin-top:18px">
         <div class="row" style="justify-content:space-between"><h3>🛡 AI-C System Guardian</h3><button id="btnGuardianReload">Raporları yenile</button></div>
         <p class="small muted">Guardian saatlik olarak uygulama ve veritabanı sağlığını kontrol eder. Sorun bulursa rapor ve inceleme önerisi oluşturur. Hiçbir üretim ayarını veya veriyi otomatik değiştirmez.</p>
@@ -482,6 +494,74 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
   </section>
 
+  <section class="page" id="page-notifications">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h3>♢ Bildirimler</h3>
+        <div class="row">
+          <button id="btnMarkAllNotificationsRead" type="button">Tümünü okundu işaretle</button>
+          <button id="btnReloadNotifications" type="button">Yenile</button>
+        </div>
+      </div>
+      <p class="small muted">Arkadaşlık istekleri, özel mesajlar ve sunucu mesajları burada görünür.</p>
+      <div id="notificationList"><div class="empty">Bildirimler yükleniyor...</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-files">
+    <div class="card">
+      <h3>▤ Özel Dosya Alanım</h3>
+      <p class="small muted">Dosyaların özel depoda tutulur. Yalnızca giriş yaptığın hesap kendi klasörüne erişebilir. Dosya başına en fazla 20 MB.</p>
+      <label class="field">Dosya seç<input id="vaultFilesInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,application/json,application/zip"></label>
+      <button class="primary" id="btnUploadVaultFiles">Dosyaları yükle</button>
+      <div id="vaultUploadStatus" class="small muted"></div>
+      <div class="row" style="justify-content:space-between;margin-top:16px"><b>Dosyalarım</b><button id="btnReloadVaultFiles">Yenile</button></div>
+      <div id="vaultFileList"><div class="empty">Dosyaları görmek için giriş yap.</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-manga">
+    <div class="card">
+      <h3>▧ Manga Studio</h3>
+      <p class="small muted">Hikâye projelerini, sayfaları ve panel senaryolarını kaydet. Bu sürüm metin/storyboard üretimini ve proje verisini yönetir; otomatik görsel üretim motoru henüz bağlı değildir.</p>
+      <label class="field">Manga adı<input id="mangaTitle" maxlength="120" placeholder="Yeni manga projesi"></label>
+      <label class="field">Konu / özet<textarea id="mangaSynopsis" maxlength="5000" rows="3" placeholder="Hikâyenin ana fikri..."></textarea></label>
+      <label class="field">Görsel tarz notları<textarea id="mangaStyle" maxlength="2000" rows="2" placeholder="Örn. siyah-beyaz, sinematik paneller..."></textarea></label>
+      <button class="primary" id="btnCreateManga">Manga projesi oluştur</button>
+      <div class="row" style="justify-content:space-between;margin-top:18px"><b>Projelerim</b><button id="btnReloadManga">Yenile</button></div>
+      <div id="mangaProjectList"><div class="empty">Manga projelerin burada görünecek.</div></div>
+    </div>
+    <div class="card" id="mangaEditor" style="display:none">
+      <div class="row" style="justify-content:space-between"><h3 id="mangaEditorTitle">Sayfa düzenleyici</h3><button id="btnExportManga">Projeyi JSON indir</button></div>
+      <label class="field">Sayfa numarası<input id="mangaPageNumber" type="number" min="1" max="500" value="1"></label>
+      <label class="field">Sayfa başlığı<input id="mangaPageTitle" maxlength="160" placeholder="Bölüm / sayfa başlığı"></label>
+      <label class="field">Sayfa senaryosu<textarea id="mangaPageScript" maxlength="10000" rows="5" placeholder="Sahne anlatımı, diyaloglar ve aksiyon..."></textarea></label>
+      <label class="field">Panel planı (her satıra bir panel; açıklama ve diyalog yaz)<textarea id="mangaPanels" rows="6" placeholder="Panel 1: ...&#10;Panel 2: ...&#10;Panel 3: ..."></textarea></label>
+      <button class="primary" id="btnSaveMangaPage">Sayfayı kaydet</button>
+      <div id="mangaPageStatus" class="small muted"></div>
+      <div id="mangaPageList"></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-workflows">
+    <div class="card">
+      <h3>⚙ İş Akışı Pazarı</h3>
+      <p class="small muted">AIC için hazır komut şablonları ve adım adım tarifler keşfet, hesabına kur veya kendi tarifini yayınla. Güvenlik için bu pazar çalıştırılabilir kod ya da eklenti dosyası kabul etmez; yalnızca denetlenebilir JSON tarifleri saklar.</p>
+      <div class="row" style="justify-content:space-between"><b>Yayınlanan iş akışları</b><button id="btnReloadWorkflows">Yenile</button></div>
+      <div id="workflowMarketplace"><div class="empty">İş akışları yükleniyor...</div></div>
+    </div>
+    <div class="card">
+      <h3>Kendi iş akışını yayınla</h3>
+      <label class="field">Başlık<input id="workflowTitle" maxlength="100" placeholder="Örn. Manga bölüm taslağı"></label>
+      <label class="field">Kategori<select id="workflowCategory"><option value="general">Genel</option><option value="writing">Yazarlık</option><option value="coding">Kodlama</option><option value="study">Ders</option><option value="design">Tasarım</option><option value="manga">Manga</option><option value="productivity">Verimlilik</option></select></label>
+      <label class="field">Açıklama<textarea id="workflowDescription" maxlength="2000" rows="2"></textarea></label>
+      <label class="field">AIC komut şablonu<textarea id="workflowPrompt" maxlength="4000" rows="5" placeholder="AIC'ye bu iş akışında ne yapacağını açıkla..."></textarea></label>
+      <button class="primary" id="btnPublishWorkflow">İş akışını yayınla</button>
+      <div id="workflowStatus" class="small muted"></div>
+    </div>
+    <div class="card"><h3>Kurulu iş akışlarım</h3><div id="myWorkflowInstalls"><div class="empty">Kurulumların burada görünür.</div></div></div>
+  </section>
+
   <section class="page" id="page-messages">
     <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -518,8 +598,13 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="card hide" id="serverWorkspace">
       <div class="row" style="justify-content:space-between">
         <div><h3 id="activeServerTitle">Sunucu</h3><p id="activeServerDescription" class="small muted"></p></div>
-        <button id="btnLeaveServer" class="danger">Sunucudan ayrıl</button>
+        <div class="row"><button id="btnEditServer" type="button" class="hide">Sunucuyu düzenle</button><button id="btnLeaveServer" class="danger">Sunucudan ayrıl</button></div>
       </div>
+      <section class="card hide" id="serverMemberManager">
+        <div class="row" style="justify-content:space-between"><h3>Üye yönetimi</h3><button id="btnReloadServerMembers" type="button">Yenile</button></div>
+        <p class="small muted">Yalnızca sunucu sahibi üyeleri yönetebilir. Yönetici rolü kanal oluşturma yetkisi verir.</p>
+        <div id="serverMemberList"><div class="empty">Üyeler yükleniyor...</div></div>
+      </section>
       <div class="server-channel-list" id="serverChannelList"></div>
       <div class="row" style="margin-top:12px">
         <input id="serverChannelName" maxlength="32" placeholder="kanal-adi" style="flex:1;min-width:130px">
@@ -533,12 +618,37 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
   </section>
 
-  <section class="page" id="page-soon">
+
+  <section class="page" id="page-design">
     <div class="card">
-      <h3 id="soonTitle"></h3>
-      <p class="muted">Bu özellik henüz hazır değil. Backend aşamasında eklenecek.</p>
+      <h3>✧ Design Studio — Kapak Tasarımcısı</h3>
+      <p class="small muted">Tarayıcında çalışan basit bir kapak taslağı oluştur. Tasarım dış servise gönderilmez; PNG olarak cihazına kaydedebilirsin.</p>
+      <div class="design-controls">
+        <label class="field wide">Başlık<input id="designTitle" maxlength="42" value="YENİ BİR HİKÂYE"></label>
+        <label class="field wide">Alt başlık<input id="designSubtitle" maxlength="90" value="Bir dünyanın başlangıcı"></label>
+        <label class="field">Karakter / odak<input id="designCharacter" maxlength="42" value="ANA KARAKTER"></label>
+        <label class="field">Vurgu rengi<input id="designAccent" type="color" value="#8b7cff"></label>
+        <label class="field wide">Kısa açıklama<textarea id="designDescription" maxlength="180" rows="2">Her şeyin değişeceği gün yaklaşıyor.</textarea></label>
+        <label class="field wide">Düzen<select id="designLayout"><option value="cover">Dikey kapak</option><option value="triptych">Üç panelli sayfa</option></select></label>
+      </div>
+      <div class="row"><button class="primary" id="btnRenderDesign">Önizlemeyi yenile</button><button id="btnExportDesign">PNG olarak dışa aktar</button></div>
+      <div class="design-preview-wrap"><canvas id="designCanvas" width="900" height="1200" aria-label="Tasarım önizlemesi"></canvas></div>
+      <p class="small muted">Bu sürüm yerel taslak aracıdır; AI görsel üretimi veya bulut dosya kaydı yapmaz.</p>
     </div>
   </section>
+
+  <section class="page" id="page-data">
+    <div class="card">
+      <h3>⇩ Verilerim</h3>
+      <p class="muted">Profilini, gönderilerini, projelerini, arkadaşlıklarını, özel mesajlarını, AIC sohbet geçmişini, sunucu verilerini, geri bildirimlerini, üretici arşivini ve bu cihazdaki tema/proje tercihlerini JSON olarak yedekle.</p>
+      <div class="row" id="dataOverview"><div class="empty">Veri özeti hazırlanıyor...</div></div>
+      <button class="primary" id="btnExportData">Verilerimi JSON olarak indir</button>
+      <label class="field">JSON yedeğini seç<input id="dataImportFile" type="file" accept="application/json,.json"></label>
+      <button id="btnImportData" type="button">Yerel + Manga/iş akışı verilerini geri yükle</button>
+      <p class="small muted" id="dataExportStatus">Yedek yalnızca bu cihazda oluşturulur. Mesaj içerikleri de yedeğe dahil olabilir. Dosya eklerinin kendisi değil, yalnızca dosya bilgileri eklenir. İçe aktarma aynı hesaba ait yerel tercihleri, Manga Studio projelerini/sayfalarını ve yayınladığın/kurduğun iş akışlarını birleştirir. Dosya içerikleri geri yüklenmez.</p>
+    </div>
+  </section>
+
 </main>
 
 <div class="toast" id="toast"></div>
@@ -558,7 +668,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular'};
+const TITLES = {workflows: 'İş Akışı Pazarı', files: 'Dosyalarım', manga: 'Manga Studio', design: 'Design Studio', data: 'Verilerim', beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', notifications: 'Bildirimler', servers: 'Sunucular'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -578,6 +688,8 @@ let activeDmUserId = null;
 let activeDmUserName = '';
 let directMessageRealtime = null;
 let serverMessageRealtime = null;
+let notificationsRealtime = null;
+let notificationsRealtimeUserId = null;
 let activeServerId = null;
 let activeServerName = '';
 let activeServerDescription = '';
@@ -594,6 +706,8 @@ let aiProvider = 'openrouter';
 let aiCredentialSource = 'auto';
 let aiSelectedModels = [];
 let aiMultiMode = false;
+let aiModelRequestId = 0;
+let aiConversationLoadRequestId = 0;
 
 function toast(msg) {
   const t = $('toast');
@@ -634,7 +748,6 @@ function init() {
 
 function bind() {
   document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
-  document.querySelectorAll('[data-soon]').forEach(b => b.addEventListener('click', () => showSoon(b.dataset.soon)));
   document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => saveTheme(b.dataset.theme, null)));
   $('menuBtn').addEventListener('click', () => setSide(!document.body.classList.contains('open')));
   $('scrim').addEventListener('click', () => setSide(false));
@@ -645,8 +758,17 @@ function bind() {
   $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
   $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
   $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
+  $('btnLoadModerationReports').addEventListener('click', loadModerationReports);
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
+  $('btnReloadWorkflows').addEventListener('click', loadWorkflowMarketplace);
+  $('btnPublishWorkflow').addEventListener('click', publishWorkflow);
+  $('btnUploadVaultFiles').addEventListener('click', uploadVaultFiles);
+  $('btnReloadVaultFiles').addEventListener('click', loadVaultFiles);
+  $('btnCreateManga').addEventListener('click', createMangaProject);
+  $('btnReloadManga').addEventListener('click', loadMangaProjects);
+  $('btnSaveMangaPage').addEventListener('click', saveMangaPage);
+  $('btnExportManga').addEventListener('click', exportMangaProject);
   $('btnAiSend').addEventListener('click', sendAiMessage);
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
   $('aiProviderSelect').addEventListener('change', e => { aiProvider=e.target.value; aiSelectedModels=[]; loadAiModels(); });
@@ -687,8 +809,13 @@ function bind() {
   });
   $('studioCatalogSearch').addEventListener('input', renderStudioCatalog);
   $('studioCatalogCategory').addEventListener('change', renderStudioCatalog);
+  $('studioProjectName').addEventListener('input', saveStudioProject);
   $('studioClearTools').addEventListener('click', clearStudioTools);
-  $('studioProjectName').addEventListener('change', saveStudioProject);
+  $('btnRenderDesign').addEventListener('click', renderDesignStudio);
+  $('btnExportDesign').addEventListener('click', exportDesignPng);
+  ['designTitle','designSubtitle','designCharacter','designDescription','designAccent','designLayout'].forEach(id => $(id).addEventListener('input', renderDesignStudio));
+  $('btnExportData').addEventListener('click', exportUserData);
+  $('btnImportData').addEventListener('click', importUserData);
 
   $('aiModelGrid').addEventListener('click', e => {
     const option = e.target.closest('[data-model-id]');
@@ -720,12 +847,20 @@ function bind() {
   $('friendSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchAicUsers(); });
   $('btnReloadFriends').addEventListener('click', loadFriends);
   $('btnReloadConversations').addEventListener('click', loadConversations);
+  $('btnReloadNotifications').addEventListener('click', loadNotifications);
+  $('btnMarkAllNotificationsRead').addEventListener('click', markAllNotificationsRead);
+  $('notificationList').addEventListener('click', event => {
+    const button = event.target.closest('[data-notification-id]');
+    if (button) openAicNotification(button.dataset.notificationId, button.dataset.notificationKind);
+  });
   $('btnSendDirectMessage').addEventListener('click', sendDirectMessage);
   $('btnSendDirectFile').addEventListener('click', sendDirectFile);
   $('btnCreateServer').addEventListener('click', createAicServer);
   $('btnReloadServers').addEventListener('click', loadAicServers);
   $('btnCreateServerChannel').addEventListener('click', createAicServerChannel);
+  $('btnReloadServerMembers').addEventListener('click', loadAicServerMembers);
   $('btnLeaveServer').addEventListener('click', leaveAicServer);
+  $('btnEditServer').addEventListener('click', editAicServerDetails);
   $('btnSendServerMessage').addEventListener('click', sendAicServerMessage);
   $('directMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDirectMessage(); } });
   $('btnAccent').addEventListener('click', () => saveTheme(null, $('accentInput').value));
@@ -753,6 +888,7 @@ function onAuthChange(event, s) {
       isAicOwner = false;
       if (directMessageRealtime && sb) { await sb.removeChannel(directMessageRealtime); directMessageRealtime = null; }
       if (serverMessageRealtime && sb) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
+      if (notificationsRealtime && sb) { await sb.removeChannel(notificationsRealtime); notificationsRealtime = null; notificationsRealtimeUserId = null; }
       activeDmId = null;
       activeServerChannelId = null;
     }
@@ -764,7 +900,11 @@ function onAuthChange(event, s) {
       if (currentPage === 'community') loadPosts();
       if (currentPage === 'workspace') loadAiModels();
       loadHomePosts();
+      setupNotificationsRealtime(session.user.id);
+      loadNotifications();
     } else {
+      if (notificationsRealtime && sb) { await sb.removeChannel(notificationsRealtime); notificationsRealtime = null; notificationsRealtimeUserId = null; }
+      renderNotificationBadge(0);
       showBetaGate(s ? 'Hesabın henüz test kullanıcıları listesinde değil. AIC ekibinden davet beklemelisin.' : 'Erişim yalnızca davet edilen test kullanıcılarına açıktır.');
     }
   }, 0);
@@ -955,23 +1095,21 @@ async function sendBetaFeedback() {
   const message = $('feedbackMessage').value.trim();
   if (title.length < 4 || title.length > 100) return toast('Başlık 4-100 karakter olmalı.');
   if (message.length < 10 || message.length > 3000) return toast('Açıklama 10-3000 karakter olmalı.');
-  $('btnSendFeedback').disabled = true;
-  $('feedbackStatus').textContent = 'Gönderiliyor...';
-  const {error} = await sb.from('beta_feedback').insert({
-    user_id: session.user.id,
-    category: $('feedbackCategory').value,
-    severity: $('feedbackSeverity').value,
-    title, message
-  });
-  $('btnSendFeedback').disabled = false;
-  if (error) {
-    $('feedbackStatus').textContent = 'Gönderilemedi. Beta geri bildirim veritabanı kurulmamış olabilir.';
-    return toast('Geri bildirim gönderilemedi.');
-  }
-  $('feedbackTitle').value = '';
-  $('feedbackMessage').value = '';
-  $('feedbackStatus').textContent = 'Teşekkürler! Geri bildirimin AIC ekibine ulaştı.';
-  toast('Geri bildirimin gönderildi.');
+  const button=$('btnSendFeedback');button.disabled=true;
+  $('feedbackStatus').textContent='Gönderiliyor...';
+  try{
+    const {error}=await sb.from('beta_feedback').insert({
+      user_id:session.user.id,category:$('feedbackCategory').value,
+      severity:$('feedbackSeverity').value,title,message
+    });
+    if(error)throw error;
+    $('feedbackTitle').value='';$('feedbackMessage').value='';
+    $('feedbackStatus').textContent='Teşekkürler! Geri bildirimin AIC ekibine ulaştı.';
+    toast('Geri bildirimin gönderildi.');
+  }catch(e){
+    $('feedbackStatus').textContent='Gönderilemedi: '+(e.message||'Bağlantı hatası');
+    toast('Geri bildirim gönderilemedi.');
+  }finally{button.disabled=false;}
 }
 
 async function loadPrivateViewers() {
@@ -1009,6 +1147,32 @@ async function addPrivateViewer() {
   $('privateViewerEmail').value='';
   toast('Arkadaşın eklendi. Artık gizli profilini görebilir.');
   await loadPrivateViewers();
+}
+
+async function loadModerationReports() {
+  if(!isAicOwner||!sb)return toast('Bu liste yalnızca AIC sahibine açıktır.');
+  const target=$('moderationReportList');
+  target.innerHTML='<div class="empty">Bildirimler yükleniyor...</div>';
+  const {data,error}=await sb.functions.invoke('beta-admin',{body:{action:'list_reports'}});
+  if(error||!data||!data.ok){target.innerHTML='<div class="empty">Bildirimler alınamadı. Moderasyon migration ve beta-admin function kurulmalı.</div>';return;}
+  const items=Array.isArray(data.items)?data.items:[];
+  target.innerHTML=items.length?items.map(item=>
+    '<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(item.target_type)+' · '+esc(item.target_id)+'</b><span class="small muted">'+esc(item.status)+'</span></div>'+
+    '<div class="small muted">'+esc(item.reason)+' · '+esc(new Date(item.created_at).toLocaleString('tr-TR'))+'</div><p>'+esc(item.details)+'</p>'+
+    (item.status==='pending'?'<div class="row"><button data-report-review="reviewing" data-report-id="'+esc(item.id)+'">İncelemeye al</button><button class="danger" data-report-review="dismissed" data-report-id="'+esc(item.id)+'">Reddet</button></div>':'')+
+    '</article>'
+  ).join(''):'<div class="empty">Bekleyen içerik bildirimi yok.</div>';
+  target.querySelectorAll('[data-report-review]').forEach(b=>b.addEventListener('click',()=>reviewModerationReport(b.dataset.reportId,b.dataset.reportReview)));
+}
+
+async function reviewModerationReport(reportId,status) {
+  if(!isAicOwner||!sb)return toast('Bu işlem yalnızca AIC sahibine açıktır.');
+  const reason=window.prompt(status==='dismissed'?'Bildirimi reddetme gerekçesi:':'İnceleme notu (isteğe bağlı):');
+  if(reason===null)return;
+  const {data,error}=await sb.functions.invoke('beta-admin',{body:{action:'review_report',report_id:reportId,status,reason:reason.slice(0,1500)}});
+  if(error||!data||!data.ok)return toast('Bildirim güncellenemedi. Moderasyon migration ve Edge Function sürümünü kontrol et.');
+  toast(status==='dismissed'?'Bildirim reddedildi.':'Bildirim incelemeye alındı.');
+  await loadModerationReports();
 }
 
 async function loadBetaFeedback() {
@@ -1085,55 +1249,55 @@ function renderProfile() {
 
 async function uploadProfileAvatar() {
   if (!session || !betaAccess || !profile) return toast('Fotoğraf yüklemek için aktif beta erişimi gerekli.');
-  const file = $('pAvatarFile').files && $('pAvatarFile').files[0];
-  if (!file) return toast('Önce bir fotoğraf seç.');
-  const allowed = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
-  if (!allowed[file.type]) return toast('Yalnızca JPG, PNG veya WEBP fotoğraf yükleyebilirsin.');
-  if (file.size > 3 * 1024 * 1024) return toast('Fotoğraf en fazla 3 MB olabilir.');
-  $('btnUploadAvatar').disabled = true;
-  $('avatarStatus').textContent = 'Fotoğraf yükleniyor...';
-  const path = session.user.id + '/avatar/avatar-' + Date.now() + '.' + allowed[file.type];
-  const {error:uploadError} = await sb.storage.from('aic-avatars').upload(path,file,{
-    cacheControl:'3600',upsert:false,contentType:file.type
-  });
-  if (uploadError) {
-    $('btnUploadAvatar').disabled = false;
-    $('avatarStatus').textContent = 'Yükleme başarısız.';
-    return toast('Fotoğraf yüklenemedi: ' + uploadError.message);
-  }
-  const {error:profileError} = await sb.from('profiles').update({avatar_path:path}).eq('id',session.user.id);
-  $('btnUploadAvatar').disabled = false;
-  if (profileError) {
-    $('avatarStatus').textContent = 'Fotoğraf yüklendi ancak profile bağlanamadı.';
-    return toast('Profil güncellenemedi: ' + profileError.message);
-  }
-  profile.avatar_path = path;
-  $('pAvatarFile').value = '';
-  $('avatarStatus').textContent = 'Profil fotoğrafın güncellendi.';
-  renderProfile();
-  toast('Profil fotoğrafı güncellendi.');
+  const file=$('pAvatarFile').files&&$('pAvatarFile').files[0];
+  if(!file)return toast('Önce bir fotoğraf seç.');
+  const allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+  if(!allowed[file.type])return toast('Yalnızca JPG, PNG veya WEBP fotoğraf yükleyebilirsin.');
+  if(file.size<1||file.size>3*1024*1024)return toast('Fotoğraf 1 bayt-3 MB arasında olmalı.');
+  const button=$('btnUploadAvatar'),uid=session.user.id;
+  button.disabled=true;$('avatarStatus').textContent='Fotoğraf yükleniyor...';
+  const path=uid+'/avatar/avatar-'+Date.now()+'.'+allowed[file.type];
+  let uploaded=false;
+  try{
+    const {error:uploadError}=await sb.storage.from('aic-avatars').upload(path,file,{
+      cacheControl:'3600',upsert:false,contentType:file.type
+    });
+    if(uploadError)throw uploadError;
+    uploaded=true;
+    const {error:profileError}=await sb.from('profiles').update({avatar_path:path}).eq('id',uid);
+    if(profileError)throw profileError;
+    profile.avatar_path=path;$('pAvatarFile').value='';
+    $('avatarStatus').textContent='Profil fotoğrafın güncellendi.';
+    renderProfile();toast('Profil fotoğrafı güncellendi.');
+  }catch(e){
+    if(uploaded)await sb.storage.from('aic-avatars').remove([path]).catch(()=>{});
+    $('avatarStatus').textContent='Fotoğraf güncellenemedi: '+(e.message||'Bağlantı hatası');
+    toast('Fotoğraf yüklenemedi veya profile bağlanamadı.');
+  }finally{button.disabled=false;}
 }
 
 async function saveProfile() {
-  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
-  const un = $('pUser').value.trim().replace(/^@/, '');
-  const dn = $('pName').value.trim().slice(0, 32) || un;
-  if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
-  if (rejectReservedDioName()) return;
-  const visibility = $('pVisibility').value;
-  if (!['public','friends','private'].includes(visibility)) return toast('Geçersiz görünürlük seçimi.');
-  const {error} = await sb.from('profiles').update({display_name: dn, username: un, visibility}).eq('id', session.user.id);
-  if (error) {
-    const message = String(error.message || '');
-    if (error.code === '23505') return toast('Bu kullanıcı adı alınmış.');
-    if (message.includes('AIC_USERNAME_COOLDOWN')) return toast('Kullanıcı adını yalnızca 7 günde bir değiştirebilirsin.');
-    if (message.includes('AIC_DISPLAY_NAME_LIMIT')) return toast('Görünen adını 3 gün içinde en fazla 2 kez değiştirebilirsin.');
-    return toast('Kaydedilemedi: ' + message);
-  }
-  profile = Object.assign({}, profile, {display_name: dn, username: un, visibility});
-  renderAuth();
-  renderProfile();
-  toast('Profil kaydedildi.');
+  if(!session||!betaAccess)return toast('Bu işlem için aktif beta erişimi gerekli.');
+  const un=$('pUser').value.trim().replace(/^@/,'');
+  const dn=$('pName').value.trim().slice(0,32)||un;
+  if(!USERNAME_RE.test(un))return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
+  if(rejectReservedDioName())return;
+  const visibility=$('pVisibility').value;
+  if(!['public','friends','private'].includes(visibility))return toast('Geçersiz görünürlük seçimi.');
+  const button=$('btnSaveProfile');button.disabled=true;
+  try{
+    const {error}=await sb.from('profiles').update({display_name:dn,username:un,visibility}).eq('id',session.user.id);
+    if(error){
+      const message=String(error.message||'');
+      if(error.code==='23505')throw new Error('Bu kullanıcı adı alınmış.');
+      if(message.includes('AIC_USERNAME_COOLDOWN'))throw new Error('Kullanıcı adını yalnızca 7 günde bir değiştirebilirsin.');
+      if(message.includes('AIC_DISPLAY_NAME_LIMIT'))throw new Error('Görünen adını 3 gün içinde en fazla 2 kez değiştirebilirsin.');
+      throw error;
+    }
+    profile=Object.assign({},profile,{display_name:dn,username:un,visibility});
+    renderAuth();renderProfile();toast('Profil kaydedildi.');
+  }catch(e){toast('Kaydedilemedi: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=false;}
 }
 
 /* ---------- AI Workspace / OpenRouter ---------- */
@@ -1256,16 +1420,16 @@ async function loadAiHistory(preferredId = null) {
 }
 
 async function loadAiConversation(conversationId) {
-  if (!sb || !session || !conversationId) return;
-  const {data,error} = await sb.from('aic_ai_messages')
+  if(!sb||!session||!conversationId)return;
+  const requestId=++aiConversationLoadRequestId,userId=session.user.id;
+  const {data,error}=await sb.from('aic_ai_messages')
     .select('id,role,content,model_id,created_at')
-    .eq('conversation_id',conversationId)
-    .eq('user_id',session.user.id)
-    .order('created_at',{ascending:true})
-    .limit(100);
-  if (error) return toast('Sohbet açılamadı: ' + error.message);
-  aiConversationId = conversationId;
-  aiMessages = (data || []).map(row => ({role:row.role,content:row.content,model_id:row.model_id}));
+    .eq('conversation_id',conversationId).eq('user_id',userId)
+    .order('created_at',{ascending:true}).limit(100);
+  if(requestId!==aiConversationLoadRequestId||!session||session.user.id!==userId)return;
+  if(error)return toast('Sohbet açılamadı: '+error.message);
+  aiConversationId=conversationId;
+  aiMessages=(data||[]).map(row=>({role:row.role,content:row.content,model_id:row.model_id}));
   renderAiTranscript();
 }
 
@@ -1297,6 +1461,7 @@ async function saveAiMessage(role, content, modelId = null) {
 }
 
 function startNewAiChat() {
+  aiConversationLoadRequestId++;
   aiConversationId = null;
   aiMessages = [];
   $('aiConversationSelect').value = '';
@@ -1305,29 +1470,36 @@ function startNewAiChat() {
 }
 
 async function loadAiModels() {
-  if (!sb || !session || !betaAccess) {
-    $('aiProviderStatus').textContent = 'AI sohbeti için beta hesabınla giriş yapmalısın.';
-    setAiComposerEnabled(false);
-    return;
+  const requestId=++aiModelRequestId,provider=aiProvider,source=aiCredentialSource;
+  if(!sb||!session||!betaAccess){
+    $('aiProviderStatus').textContent='AI sohbeti için beta hesabınla giriş yapmalısın.';
+    setAiComposerEnabled(false);return;
   }
-  $('aiProviderStatus').textContent = 'Kayıtlı sohbetler ve bağlantılar yükleniyor...';
-  await loadAiHistory();
-  await loadAiConnections();
+  $('aiProviderStatus').textContent='Kayıtlı sohbetler ve bağlantılar yükleniyor...';
+  $('btnAiRefreshModels').disabled=true;
   setAiComposerEnabled(false);
-  try {
-    const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'models',provider:aiProvider,source:aiCredentialSource}});
+  try{
+    await loadAiHistory();
+    if(requestId!==aiModelRequestId)return;
+    await loadAiConnections();
+    if(requestId!==aiModelRequestId)return;
+    const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'models',provider,source}});
+    if(requestId!==aiModelRequestId)return;
     if(error)throw error;
     if(data?.error==='provider_not_configured'||data?.error==='user_connection_not_configured'){
       $('aiProviderStatus').textContent='Bu sağlayıcı için seçilen bağlantı henüz yapılandırılmadı. AI bağlantılarım bölümünü kullan veya Otomatik kaynağı seç.';
-      aiModelsLoaded=false;aiModels=[];return;
+      aiModelsLoaded=false;aiModels=[];renderAiModelOptions();return;
     }
     if(!data||!data.ok||!Array.isArray(data.models)||!data.models.length)throw new Error(data?.message||'Kullanılabilir model bulunamadı.');
-    aiModels=data.models;renderAiModelOptions();aiModelsLoaded=true;
+    aiModels=data.models;aiSelectedModels=[];aiModelsLoaded=true;renderAiModelOptions();
     const labels={openrouter:'OpenRouter',openai:'OpenAI',anthropic:'Claude',gemini:'Gemini'};
-    $('aiProviderStatus').textContent=labels[aiProvider]+' bağlı · '+data.models.length+' model bulundu ('+(data.source==='user'?'kişisel bağlantı':'AI Central bağlantısı')+').';
-    setAiComposerEnabled(true);
+    $('aiProviderStatus').textContent=labels[provider]+' bağlı · '+data.models.length+' model bulundu ('+(data.source==='user'?'kişisel bağlantı':'AI Central bağlantısı')+').';
   }catch(e){
-    aiModelsLoaded=false;aiModels=[];$('aiProviderStatus').textContent='Sağlayıcıya bağlanılamadı: '+(e.message||'Bilinmeyen hata');setAiComposerEnabled(false);
+    if(requestId!==aiModelRequestId)return;
+    aiModelsLoaded=false;aiModels=[];renderAiModelOptions();
+    $('aiProviderStatus').textContent='Sağlayıcıya bağlanılamadı: '+(e.message||'Bilinmeyen hata');
+  }finally{
+    if(requestId===aiModelRequestId){$('btnAiRefreshModels').disabled=false;setAiComposerEnabled(aiModelsLoaded);}
   }
 }
 
@@ -1387,42 +1559,50 @@ async function sendAiMessage() {
   if(!chosenModels.length||(aiMultiMode&&chosenModels.length<2))return toast('Çoklu AI için en az 2 model seçmelisin.');
   const pending=[...aiMessages,{role:'user',content}];
   if(pending.filter(x=>x.role==='user').length>6)return toast('Bir sohbet içinde en fazla 6 kullanıcı mesajı gönderebilirsin.');
-  const parallel=aiMultiMode&&chosenModels.length>1;
-  try{await ensureAiConversation(content,chosenModels,parallel);await saveAiMessage('user',content);}
-  catch(e){return toast('Mesaj güvenli biçimde kaydedilemedi: '+(e.message||'Veritabanı hatası'));}
-  input.value='';aiMessages=pending;renderAiTranscript();$('btnAiSend').disabled=true;$('aiProviderStatus').textContent='AIC yanıt hazırlıyor...';
+  const parallel=aiMultiMode&&chosenModels.length>1,button=$('btnAiSend');
+  button.disabled=true;$('btnAiNewChat').disabled=true;$('aiConversationSelect').disabled=true;input.disabled=true;
   try{
-    const models=chosenModels.map(model=>({provider:aiProvider,model,source:aiCredentialSource}));
-    const {data,error}=await sb.functions.invoke('ai-gateway',{body:parallel
-      ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:pending}
-      :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:pending}});
-    if(error)throw error;
-    if(parallel){
-      if(!data?.ok||!Array.isArray(data.results)||!data.results.length){
-        const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için bağlantı yapılandırılmamış.'};
-        throw new Error(messages[data?.error]||data?.error||'AI modellerinden yanıt alınamadı.');
+    try{await ensureAiConversation(content,chosenModels,parallel);await saveAiMessage('user',content);}
+    catch(e){toast('Mesaj güvenli biçimde kaydedilemedi: '+(e.message||'Veritabanı hatası'));return;}
+    if(input.value.trim()===content)input.value='';
+    aiMessages=pending;renderAiTranscript();$('aiProviderStatus').textContent='AIC yanıt hazırlıyor...';
+    try{
+      const models=chosenModels.map(model=>({provider:aiProvider,model,source:aiCredentialSource}));
+      const {data,error}=await sb.functions.invoke('ai-gateway',{body:parallel
+        ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:pending}
+        :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:pending}});
+      if(error)throw error;
+      if(parallel){
+        if(!data?.ok||!Array.isArray(data.results)||!data.results.length){
+          const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için bağlantı yapılandırılmamış.'};
+          throw new Error(messages[data?.error]||data?.error||'AI modellerinden yanıt alınamadı.');
+        }
+        const successful=data.results.filter(item=>item.ok&&typeof item.answer==='string'),failed=data.results.filter(item=>!item.ok);
+        if(!successful.length)throw new Error('Seçilen AI modellerinin hiçbiri yanıt veremedi.');
+        const combined=successful.map(item=>{
+          const model=aiModels.find(x=>x.id===item.model);
+          return '### '+(model?model.name:item.model)+' ('+item.provider+')\n'+item.answer;
+        });
+        if(failed.length)combined.push('Yanıt veremeyen modeller: '+failed.map(x=>x.provider+'/'+x.model).join(', '));
+        const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});
+        await saveAiMessage('assistant',assistantContent,'parallel:'+chosenModels.join(','));
+        await loadAiHistory(aiConversationId);renderAiTranscript();
+        $('aiProviderStatus').textContent=successful.length+'/'+chosenModels.length+' AI yanıt verdi; paralel çalışma tamamlandı.';
+      }else{
+        if(!data?.ok||typeof data.answer!=='string'){
+          const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için AI Central bağlantısı yapılandırılmamış.',user_connection_not_configured:'Kişisel sağlayıcı bağlantın bulunamadı.'};
+          throw new Error(messages[data?.error]||data?.error||'AI yanıtı alınamadı.');
+        }
+        aiMessages.push({role:'assistant',content:data.answer});
+        await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
+        await loadAiHistory(aiConversationId);renderAiTranscript();
+        $('aiProviderStatus').textContent='Yanıt alındı · '+data.provider+' / '+data.model+' ('+data.source+')';
       }
-      const successful=data.results.filter(item=>item.ok&&typeof item.answer==='string'),failed=data.results.filter(item=>!item.ok);
-      if(!successful.length)throw new Error('Seçilen AI modellerinin hiçbiri yanıt veremedi.');
-      const combined=successful.map(item=>{
-        const model=aiModels.find(x=>x.id===item.model);
-        return '### '+(model?model.name:item.model)+' ('+item.provider+')\n'+item.answer;
-      });
-      if(failed.length)combined.push('Yanıt veremeyen modeller: '+failed.map(x=>x.provider+'/'+x.model).join(', '));
-      const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});
-      await saveAiMessage('assistant',assistantContent,'parallel:'+chosenModels.join(','));await loadAiHistory(aiConversationId);renderAiTranscript();
-      $('aiProviderStatus').textContent=successful.length+'/'+chosenModels.length+' AI yanıt verdi; paralel çalışma tamamlandı.';
-    }else{
-      if(!data?.ok||typeof data.answer!=='string'){
-        const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için AI Central bağlantısı yapılandırılmamış.',user_connection_not_configured:'Kişisel sağlayıcı bağlantın bulunamadı.'};
-        throw new Error(messages[data?.error]||data?.error||'AI yanıtı alınamadı.');
-      }
-      aiMessages.push({role:'assistant',content:data.answer});await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
-      await loadAiHistory(aiConversationId);renderAiTranscript();
-      $('aiProviderStatus').textContent='Yanıt alındı · '+data.provider+' / '+data.model+' ('+data.source+')';
-    }
-  }catch(e){$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
-  finally{$('btnAiSend').disabled=false;if(!aiModelsLoaded)setAiComposerEnabled(false);}
+    }catch(e){$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
+  }finally{
+    $('btnAiNewChat').disabled=false;$('aiConversationSelect').disabled=false;
+    input.disabled=!aiModelsLoaded;button.disabled=!aiModelsLoaded;
+  }
 }
 
 /* ---------- AI katalogu ve proje paketleri ---------- */
@@ -1566,7 +1746,8 @@ async function loadAicServers() {
     .order('created_at',{ascending:false})
     .limit(100);
   if (error) { target.innerHTML = '<div class="empty">Sunucular yüklenemedi: ' + esc(error.message) + '</div>'; return; }
-  const {data:members} = await sb.from('aic_server_members').select('server_id,role').eq('user_id',session.user.id);
+  const {data:members,error:memberError} = await sb.from('aic_server_members').select('server_id,role').eq('user_id',session.user.id);
+  if(memberError){target.innerHTML='<div class="empty">Sunucu üyeliklerin yüklenemedi: '+esc(memberError.message)+'</div>';return;}
   const membership = {};
   (members || []).forEach(m => membership[m.server_id] = m.role);
   const rows = data || [];
@@ -1608,6 +1789,7 @@ async function joinAicServer(serverId) {
 }
 
 async function openAicServer(serverId) {
+  if(serverMessageRealtime){await sb.removeChannel(serverMessageRealtime);serverMessageRealtime=null;}
   const {data:server,error} = await sb.from('aic_servers')
     .select('id,name,description,owner_id').eq('id',serverId).maybeSingle();
   if (error || !server) return toast('Sunucu bulunamadı veya erişimin yok.');
@@ -1623,12 +1805,51 @@ async function openAicServer(serverId) {
   $('activeServerTitle').textContent = server.name;
   $('activeServerDescription').textContent = activeServerDescription;
   $('btnLeaveServer').classList.toggle('hide', membership.role === 'owner');
+  $('btnEditServer').classList.toggle('hide', membership.role !== 'owner');
+  $('serverMemberManager').classList.toggle('hide', membership.role !== 'owner');
+  if (membership.role === 'owner') await loadAicServerMembers();
   $('serverChannelName').disabled = !['owner','admin'].includes(membership.role);
   $('btnCreateServerChannel').disabled = !['owner','admin'].includes(membership.role);
   $('serverChannelHint').textContent = ['owner','admin'].includes(membership.role)
     ? 'Kanal adında küçük harf, rakam, tire ve alt çizgi kullan.'
     : 'Kanal oluşturma yalnızca sunucu sahibi ve yöneticilerine açıktır.';
   await loadAicServerChannels();
+}
+
+async function loadAicServerMembers() {
+  if (!activeServerId || !session || activeServerRole !== 'owner') return;
+  const target = $('serverMemberList');
+  target.innerHTML = '<div class="empty">Üyeler yükleniyor...</div>';
+  const serverId = activeServerId;
+  const {data,error} = await sb.from('aic_server_members')
+    .select('user_id,role,joined_at')
+    .eq('server_id',serverId)
+    .order('joined_at',{ascending:true});
+  if (error) { target.innerHTML = '<div class="empty">Üyeler yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  if (activeServerId !== serverId) return;
+  const members = data || [];
+  target.innerHTML = members.length ? members.map(member => {
+    const self = member.user_id === session.user.id;
+    const roleLabel = member.role === 'owner' ? 'Sunucu sahibi' : member.role === 'admin' ? 'Yönetici' : 'Üye';
+    const actions = member.role === 'owner' ? '' :
+      '<div class="row"><button data-member-action="' + (member.role === 'admin' ? 'demote' : 'promote') + '" data-member-id="' + esc(member.user_id) + '">' + (member.role === 'admin' ? 'Yetkiyi al' : 'Yönetici yap') + '</button><button class="danger" data-member-action="remove" data-member-id="' + esc(member.user_id) + '">Üyeyi çıkar</button></div>';
+    return '<article class="post"><div class="row" style="justify-content:space-between"><div><b>' + (self ? 'Sen' : 'Üye') + '</b><div class="small muted">' + esc(member.user_id.slice(0,8)) + '… · ' + roleLabel + '</div></div>' + actions + '</div></article>';
+  }).join('') : '<div class="empty">Bu sunucuda üye bulunamadı.</div>';
+  target.querySelectorAll('[data-member-action]').forEach(button => button.addEventListener('click', () => manageAicServerMember(button.dataset.memberId,button.dataset.memberAction)));
+}
+
+async function manageAicServerMember(userId, action) {
+  if (!activeServerId || activeServerRole !== 'owner') return toast('Üye yönetimi yalnızca sunucu sahibine açıktır.');
+  const labels = {promote:'Bu üyeyi yönetici yapmak istiyor musun?',demote:'Bu üyenin yöneticilik yetkisini kaldırmak istiyor musun?',remove:'Bu üyeyi sunucudan çıkarmak istiyor musun?'};
+  if (!labels[action] || !confirm(labels[action])) return;
+  try {
+    const {data,error} = await sb.rpc('aic_manage_server_member',{p_server_id:activeServerId,p_target_user_id:userId,p_action:action});
+    if (error) throw error;
+    toast(action === 'promote' ? 'Üye yönetici yapıldı.' : action === 'demote' ? 'Yöneticilik yetkisi kaldırıldı.' : 'Üye sunucudan çıkarıldı.');
+    await loadAicServerMembers();
+  } catch (error) {
+    toast('Üye işlemi tamamlanamadı: ' + (error.message || 'Bilinmeyen hata'));
+  }
 }
 
 async function loadAicServerChannels() {
@@ -1640,10 +1861,66 @@ async function loadAicServerChannels() {
   if (error) { target.innerHTML = '<div class="empty">Kanallar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
   const rows = data || [];
   target.innerHTML = rows.length ? rows.map(c =>
-    '<button class="channel-button" data-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '"># ' + esc(c.name) + '</button>'
+    '<div class="row" style="gap:6px;align-items:center"><button class="channel-button" style="flex:1" data-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '"># ' + esc(c.name) + (c.topic ? ' · ' + esc(c.topic) : '') + '</button>' +
+    (['owner','admin'].includes(activeServerRole) ? '<button type="button" data-edit-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '" data-channel-topic="' + esc(c.topic || '') + '">Düzenle</button><button type="button" class="danger" data-delete-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '">Sil</button>' : '') + '</div>'
   ).join('') : '<div class="empty">Bu sunucuda kanal yok.</div>';
   target.querySelectorAll('[data-server-channel]').forEach(b => b.addEventListener('click', () => openAicServerChannel(b.dataset.serverChannel,b.dataset.channelName)));
+  target.querySelectorAll('[data-edit-server-channel]').forEach(b => b.addEventListener('click', () => editAicServerChannel(b.dataset.editServerChannel,b.dataset.channelName,b.dataset.channelTopic)));
+  target.querySelectorAll('[data-delete-server-channel]').forEach(b => b.addEventListener('click', () => deleteAicServerChannel(b.dataset.deleteServerChannel,b.dataset.channelName)));
   if (rows.length && !activeServerChannelId) await openAicServerChannel(rows[0].id,rows[0].name);
+}
+
+async function editAicServerChannel(channelId, currentName, currentTopic) {
+  if (!activeServerId || !['owner','admin'].includes(activeServerRole)) return toast('Kanal düzenleme yetkin yok.');
+  const nameInput = prompt('Yeni kanal adı (2-32 karakter):', currentName);
+  if (nameInput === null) return;
+  const name = nameInput.trim().toLowerCase().replace(/\\s+/g,'-');
+  if (!/^[a-z0-9][a-z0-9_-]{1,31}$/.test(name)) return toast('Kanal adı 2-32 karakter olmalı.');
+  const topicInput = prompt('Kanal açıklaması (en fazla 180 karakter):', currentTopic || '');
+  if (topicInput === null) return;
+  const topic = topicInput.trim().slice(0,180);
+  const {error} = await sb.from('aic_server_channels').update({name,topic}).eq('id',channelId).eq('server_id',activeServerId);
+  if (error) return toast('Kanal güncellenemedi: ' + error.message);
+  if (activeServerChannelId === channelId) $('activeServerChannelTitle').textContent = '# ' + name;
+  toast('Kanal güncellendi.');
+  await loadAicServerChannels();
+}
+
+async function deleteAicServerChannel(channelId, channelName) {
+  if (!activeServerId || !['owner','admin'].includes(activeServerRole)) return toast('Kanal silme yetkin yok.');
+  if (!confirm('“' + channelName + '” kanalı ve içindeki mesajlar silinecek. Bu işlem geri alınamaz. Devam edilsin mi?')) return;
+  const serverId = activeServerId;
+  const {error} = await sb.from('aic_server_channels').delete().eq('id',channelId).eq('server_id',serverId);
+  if (error) return toast('Kanal silinemedi: ' + error.message);
+  if (activeServerChannelId === channelId) {
+    if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
+    activeServerChannelId = null;
+    $('activeServerChannelTitle').textContent = 'Bir kanal seç';
+    $('serverMessageList').innerHTML = '<div class="empty">Mesajları görmek için kanal seç.</div>';
+    $('serverMessageInput').disabled = true;
+    $('btnSendServerMessage').disabled = true;
+  }
+  toast('Kanal ve mesajları silindi.');
+  await loadAicServerChannels();
+}
+
+async function editAicServerDetails() {
+  if (!activeServerId || activeServerRole !== 'owner') return toast('Yalnızca sunucu sahibi düzenleyebilir.');
+  const nameInput = prompt('Sunucu adı (2-48 karakter):', activeServerName);
+  if (nameInput === null) return;
+  const name = nameInput.trim();
+  if (name.length < 2 || name.length > 48) return toast('Sunucu adı 2-48 karakter olmalı.');
+  const descriptionInput = prompt('Sunucu açıklaması (en fazla 500 karakter):', activeServerDescription);
+  if (descriptionInput === null) return;
+  const description = descriptionInput.trim().slice(0,500);
+  const {error} = await sb.from('aic_servers').update({name,description}).eq('id',activeServerId).eq('owner_id',session.user.id);
+  if (error) return toast('Sunucu güncellenemedi: ' + error.message);
+  activeServerName = name;
+  activeServerDescription = description;
+  $('activeServerTitle').textContent = name;
+  $('activeServerDescription').textContent = description;
+  toast('Sunucu bilgileri güncellendi.');
+  await loadAicServers();
 }
 
 async function createAicServerChannel() {
@@ -1664,6 +1941,7 @@ async function openAicServerChannel(channelId, channelName) {
   $('btnSendServerMessage').disabled = false;
   if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
   await loadAicServerMessages();
+  if(activeServerChannelId!==channelId||!session)return;
   serverMessageRealtime = sb.channel('server-channel:' + channelId)
     .on('postgres_changes', {event:'INSERT',schema:'public',table:'aic_server_messages',filter:'channel_id=eq.' + channelId}, payload => {
       if (activeServerChannelId === channelId && payload.new && payload.new.sender_id !== session.user.id) loadAicServerMessages();
@@ -1672,40 +1950,47 @@ async function openAicServerChannel(channelId, channelName) {
 }
 
 async function loadAicServerMessages() {
-  if (!activeServerChannelId) return;
+  if(!activeServerChannelId||!session)return;
+  const channelId=activeServerChannelId,userId=session.user.id;
   const target = $('serverMessageList');
   target.innerHTML = '<div class="empty">Mesajlar yükleniyor...</div>';
   const {data,error} = await sb.from('aic_server_messages')
     .select('id,sender_id,content,created_at')
-    .eq('channel_id',activeServerChannelId)
+    .eq('channel_id',channelId)
     .order('created_at',{ascending:true})
     .limit(100);
+  if(activeServerChannelId!==channelId||!session||session.user.id!==userId)return;
   if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
   target.innerHTML = data && data.length ? data.map(m => {
-    const mine = m.sender_id === session.user.id;
+    const mine = m.sender_id === userId;
     return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (mine ? 'Sen' : 'Üye') + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
   }).join('') : '<div class="empty">Henüz mesaj yok.</div>';
 }
 
 async function sendAicServerMessage() {
-  if (!activeServerChannelId || !session || !betaAccess) return toast('Önce bir sunucu kanalı seç.');
-  const content = $('serverMessageInput').value.trim();
-  if (!content) return;
-  if (content.length > 2000) return toast('Mesaj en fazla 2000 karakter olabilir.');
-  const {error} = await sb.from('aic_server_messages').insert({channel_id:activeServerChannelId,sender_id:session.user.id,content});
-  if (error) return toast('Mesaj gönderilemedi: ' + error.message);
-  $('serverMessageInput').value = '';
-  await loadAicServerMessages();
+  if(!activeServerChannelId||!session||!betaAccess)return toast('Önce bir sunucu kanalı seç.');
+  const input=$('serverMessageInput'),content=input.value.trim();
+  if(!content)return;
+  if(content.length>2000)return toast('Mesaj en fazla 2000 karakter olabilir.');
+  const channelId=activeServerChannelId,senderId=session.user.id,button=$('btnSendServerMessage');
+  button.disabled=true;
+  try{
+    const {error}=await sb.from('aic_server_messages').insert({channel_id:channelId,sender_id:senderId,content});
+    if(error)throw error;
+    if(input.value.trim()===content)input.value='';
+    if(activeServerChannelId===channelId)await loadAicServerMessages();
+  }catch(e){toast('Mesaj gönderilemedi: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=!activeServerChannelId||!session||!betaAccess;}
 }
 
 async function leaveAicServer() {
-  if (!activeServerId || activeServerRole === 'owner') return toast('Sunucu sahibi sunucudan ayrılamaz.');
-  if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
-  const {error} = await sb.from('aic_server_members').delete()
-    .eq('server_id',activeServerId).eq('user_id',session.user.id);
-  if (error) return toast('Sunucudan ayrılamadın: ' + error.message);
-  activeServerId = null;
-  activeServerChannelId = null;
+  if(!activeServerId||activeServerRole==='owner')return toast('Sunucu sahibi sunucudan ayrılamaz.');
+  const serverId=activeServerId;
+  const {error}=await sb.from('aic_server_members').delete()
+    .eq('server_id',serverId).eq('user_id',session.user.id);
+  if(error)return toast('Sunucudan ayrılamadın: '+error.message);
+  if(serverMessageRealtime){await sb.removeChannel(serverMessageRealtime);serverMessageRealtime=null;}
+  activeServerId=null;activeServerChannelId=null;
   $('serverWorkspace').classList.add('hide');
   toast('Sunucudan ayrıldın.');
   await loadAicServers();
@@ -1713,21 +1998,21 @@ async function leaveAicServer() {
 
 /* ---------- Arkadaşlıklar ---------- */
 async function searchAicUsers() {
-  if (!session || !betaAccess) return toast('Bu alan için aktif beta erişimi gerekli.');
-  const q = $('friendSearchInput').value.trim().replace(/^@/, '');
-  if (q.length < 3) return toast('En az 3 karakterlik kullanıcı adı yaz.');
-  const target = $('friendSearchResults');
-  target.innerHTML = '<div class="empty">Aranıyor...</div>';
-  const {data,error} = await sb.from('profiles')
+  if(!session||!betaAccess)return toast('Bu alan için aktif beta erişimi gerekli.');
+  const q=$('friendSearchInput').value.trim().replace(/^@/,'').replace(/[%_]/g,'');
+  if(q.length<3)return toast('En az 3 karakterlik kullanıcı adı yaz.');
+  const target=$('friendSearchResults');target.innerHTML='<div class="empty">Aranıyor...</div>';
+  const {data,error}=await sb.from('profiles')
     .select('id,username,display_name')
-    .ilike('username', '%' + q + '%')
-    .limit(12);
-  if (error) { target.innerHTML = '<div class="empty">Arama yapılamadı: ' + esc(error.message) + '</div>'; return; }
-  const rows = (data || []).filter(p => p.id !== session.user.id);
-  target.innerHTML = rows.length ? rows.map(p =>
-    '<div class="post row" style="justify-content:space-between"><div><b>' + esc(p.display_name || p.username) + '</b><div class="small muted">@' + esc(p.username) + '</div></div><button data-friend-add="' + esc(p.id) + '">İstek gönder</button></div>'
-  ).join('') : '<div class="empty">Eşleşen herkese açık profil bulunamadı.</div>';
-  target.querySelectorAll('[data-friend-add]').forEach(b => b.addEventListener('click', () => friendAction('request', b.dataset.friendAdd)));
+    .eq('visibility','public')
+    .ilike('username','%'+q+'%')
+    .order('username',{ascending:true}).limit(12);
+  if(error){target.innerHTML='<div class="empty">Arama yapılamadı: '+esc(error.message)+'</div>';return;}
+  const rows=(data||[]).filter(p=>p.id!==session.user.id);
+  target.innerHTML=rows.length?rows.map(p=>
+    '<div class="post row" style="justify-content:space-between"><div><b>'+esc(p.display_name||p.username)+'</b><div class="small muted">@'+esc(p.username)+'</div></div><button data-friend-add="'+esc(p.id)+'">İstek gönder</button></div>'
+  ).join(''):'<div class="empty">Eşleşen herkese açık profil bulunamadı.</div>';
+  target.querySelectorAll('[data-friend-add]').forEach(b=>b.addEventListener('click',()=>friendAction('request',b.dataset.friendAdd)));
 }
 
 async function loadFriends() {
@@ -1806,6 +2091,98 @@ async function startDirectMessage(userId) {
   await openDirectMessage(activeDmId, activeDmUserId, activeDmUserName);
 }
 
+function renderNotificationBadge(count) {
+  const badge = $('notificationBadge');
+  if (!badge) return;
+  const safeCount = Math.max(0, Number(count) || 0);
+  badge.textContent = safeCount > 99 ? '99+' : String(safeCount);
+  badge.classList.toggle('hide', safeCount === 0);
+}
+
+async function setupNotificationsRealtime(userId) {
+  if (!sb || !userId || !betaAccess) return;
+  if (notificationsRealtime && notificationsRealtimeUserId === userId) return;
+  if (notificationsRealtime) {
+    await sb.removeChannel(notificationsRealtime);
+    notificationsRealtime = null;
+    notificationsRealtimeUserId = null;
+  }
+  notificationsRealtimeUserId = userId;
+  notificationsRealtime = sb.channel('aic-notifications:' + userId)
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'aic_notifications',
+      filter: 'recipient_id=eq.' + userId
+    }, payload => {
+      if (!session || !betaAccess || session.user.id !== userId || !payload.new) return;
+      loadNotifications();
+      if (currentPage !== 'notifications') toast('Yeni bir bildirimin var.');
+    })
+    .subscribe(status => {
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        toast('Canlı bildirim bağlantısı kurulamadı. Bildirimleri elle yenileyebilirsin.');
+      }
+    });
+}
+
+async function loadNotifications() {
+  const target = $('notificationList');
+  if (!target) return;
+  if (!session || !betaAccess || !sb) {
+    target.innerHTML = '<div class="empty">Bildirimleri görmek için beta hesabınla giriş yap.</div>';
+    renderNotificationBadge(0);
+    return;
+  }
+  target.innerHTML = '<div class="empty">Bildirimler yükleniyor...</div>';
+  const uid = session.user.id;
+  const { data, error } = await sb.from('aic_notifications')
+    .select('id,kind,title,body,entity_id,metadata,created_at,read_at')
+    .eq('recipient_id', uid)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) {
+    target.innerHTML = '<div class="empty">Bildirimler yüklenemedi. Bildirim migration dosyasının Supabase projesine uygulanmış olduğundan emin ol.</div>';
+    renderNotificationBadge(0);
+    return;
+  }
+  const rows = data || [];
+  renderNotificationBadge(rows.filter(row => !row.read_at).length);
+  if (!rows.length) {
+    target.innerHTML = '<div class="empty">Şimdilik yeni bir bildirimin yok.</div>';
+    return;
+  }
+  target.innerHTML = rows.map(row => {
+    const date = new Date(row.created_at);
+    const when = Number.isNaN(date.getTime()) ? '' : date.toLocaleString('tr-TR');
+    return '<button type="button" class="post" data-notification-id="' + esc(row.id) + '" data-notification-kind="' + esc(row.kind) + '" style="display:block;width:100%;text-align:left;margin-bottom:8px;' + (row.read_at ? 'opacity:.72;' : 'border-color:var(--accent);') + '">' +
+      '<div class="row" style="justify-content:space-between;gap:8px"><b>' + esc(row.title) + '</b><span class="small muted">' + (row.read_at ? 'Okundu' : 'Yeni') + '</span></div>' +
+      '<div class="small">' + esc(row.body) + '</div><div class="small muted">' + esc(when) + '</div></button>';
+  }).join('');
+}
+
+async function openAicNotification(id, kind) {
+  if (!session || !sb || !id) return;
+  const { error } = await sb.from('aic_notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('id', id).eq('recipient_id', session.user.id);
+  if (error) { toast('Bildirim güncellenemedi.'); return; }
+  await loadNotifications();
+  if (kind === 'friend_request' || kind === 'friend_accepted') go('friends');
+  else if (kind === 'direct_message') go('messages');
+  else if (kind === 'server_message') go('servers');
+}
+
+async function markAllNotificationsRead() {
+  if (!session || !sb) return;
+  const { error } = await sb.from('aic_notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('recipient_id', session.user.id).is('read_at', null);
+  if (error) { toast('Bildirimler okundu olarak işaretlenemedi.'); return; }
+  await loadNotifications();
+  toast('Bildirimler okundu olarak işaretlendi.');
+}
+
 async function loadConversations() {
   if (!session || !betaAccess) return;
   const target = $('conversationList');
@@ -1842,6 +2219,7 @@ async function openDirectMessage(conversationId, userId, name) {
   $('btnSendDirectFile').disabled = false;
   if (directMessageRealtime) { await sb.removeChannel(directMessageRealtime); directMessageRealtime = null; }
   await loadDirectMessages();
+  if(activeDmId!==conversationId||!session)return;
   directMessageRealtime = sb.channel('dm:' + conversationId)
     .on('postgres_changes', {event:'INSERT',schema:'public',table:'aic_direct_messages',filter:'conversation_id=eq.' + conversationId}, payload => {
       if (activeDmId === conversationId && payload.new && payload.new.sender_id !== session.user.id) loadDirectMessages();
@@ -1854,13 +2232,15 @@ async function openDirectMessage(conversationId, userId, name) {
 
 async function loadDirectMessages() {
   if (!activeDmId || !session) return;
+  const conversationId=activeDmId,userId=session.user.id;
   const target = $('directMessageList');
   target.innerHTML = '<div class="empty">Mesajlar yükleniyor...</div>';
   const {data,error} = await sb.from('aic_direct_messages')
     .select('id,sender_id,content,created_at')
-    .eq('conversation_id',activeDmId)
+    .eq('conversation_id',conversationId)
     .order('created_at',{ascending:true})
     .limit(100);
+  if(activeDmId!==conversationId||!session||session.user.id!==userId)return;
   if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
   const messageIds = (data || []).map(m => m.id);
   const attachmentByMessage = {};
@@ -1876,8 +2256,9 @@ async function loadDirectMessages() {
       };
     }
   }
+  if(activeDmId!==conversationId||!session||session.user.id!==userId)return;
   target.innerHTML = data && data.length ? data.map(m => {
-    const mine = m.sender_id === session.user.id;
+    const mine = m.sender_id === userId;
     const attachment = attachmentByMessage[m.id];
     const fileLink = attachment
       ? '<div class="small"><a href="' + esc(attachment.url) + '" target="_blank" rel="noopener noreferrer">📎 ' + esc(attachment.file_name) + ' · ' + (attachment.size_bytes/1024/1024).toFixed(2) + ' MB</a></div>'
@@ -1887,15 +2268,19 @@ async function loadDirectMessages() {
 }
 
 async function sendDirectMessage() {
-  if (!session || !betaAccess || !activeDmId) return toast('Önce bir arkadaş sohbeti aç.');
-  const content = $('directMessageInput').value.trim();
-  if (!content) return;
-  if (content.length > 2000) return toast('Mesaj en fazla 2000 karakter olabilir.');
-  const {error} = await sb.from('aic_direct_messages').insert({conversation_id:activeDmId,sender_id:session.user.id,content});
-  if (error) return toast('Mesaj gönderilemedi: ' + error.message);
-  $('directMessageInput').value = '';
-  await loadDirectMessages();
-  await loadConversations();
+  if(!session||!betaAccess||!activeDmId)return toast('Önce bir arkadaş sohbeti aç.');
+  const input=$('directMessageInput'),content=input.value.trim();
+  if(!content)return;
+  if(content.length>2000)return toast('Mesaj en fazla 2000 karakter olabilir.');
+  const conversationId=activeDmId,senderId=session.user.id,button=$('btnSendDirectMessage');
+  button.disabled=true;
+  try{
+    const {error}=await sb.from('aic_direct_messages').insert({conversation_id:conversationId,sender_id:senderId,content});
+    if(error)throw error;
+    if(input.value.trim()===content)input.value='';
+    if(activeDmId===conversationId){await loadDirectMessages();await loadConversations();}
+  }catch(e){toast('Mesaj gönderilemedi: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=!activeDmId||!session||!betaAccess;}
 }
 
 async function sendDirectFile() {
@@ -1909,15 +2294,16 @@ async function sendDirectFile() {
   };
   if (!allowed[file.type]) return toast('Bu dosya türüne izin verilmiyor.');
   if (file.size < 1 || file.size > 8388608) return toast('Dosya 8 MB sınırını aşmamalı.');
+  const conversationId=activeDmId,senderId=session.user.id;
   $('btnSendDirectFile').disabled = true;
-  const path = activeDmId + '/' + session.user.id + '/' + crypto.randomUUID() + '.' + allowed[file.type];
+  const path = conversationId + '/' + senderId + '/' + crypto.randomUUID() + '.' + allowed[file.type];
   try {
     const {error:uploadError} = await sb.storage.from('aic-dm-files').upload(path,file,{
       cacheControl:'3600',upsert:false,contentType:file.type
     });
     if (uploadError) throw uploadError;
     const {data,error} = await sb.rpc('create_aic_dm_attachment_message',{
-      p_conversation_id:activeDmId,
+      p_conversation_id:conversationId,
       p_content:'📎 ' + file.name.slice(0,170),
       p_object_path:path,
       p_file_name:file.name.slice(0,180),
@@ -1930,8 +2316,7 @@ async function sendDirectFile() {
     }
     input.value = '';
     toast('Dosya güvenli biçimde gönderildi.');
-    await loadDirectMessages();
-    await loadConversations();
+    if(activeDmId===conversationId){await loadDirectMessages();await loadConversations();}
   } catch (e) {
     toast('Dosya gönderilemedi: ' + (e.message || 'Bilinmeyen hata'));
   } finally {
@@ -1962,9 +2347,10 @@ function postHtml(p, names, withDelete) {
   const who = n ? (n.display_name || ('@' + n.username)) : 'Kullanıcı';
   const mine = session && session.user.id === p.user_id;
   const del = (withDelete && mine) ? '<button class="danger" data-del="' + esc(p.id) + '">Sil</button>' : '';
+  const report = (!mine && session) ? '<button data-report-type="post" data-report-id="' + esc(p.id) + '">Bildir</button>' : '';
   return '<article class="post"><b>' + esc(who) + '</b>' +
     '<div class="small muted">' + esc(new Date(p.created_at).toLocaleString('tr-TR')) + '</div>' +
-    '<p>' + esc(p.content) + '</p>' + del + '</article>';
+    '<p>' + esc(p.content) + '</p><div class="row">' + del + report + '</div></article>';
 }
 
 async function loadPosts() {
@@ -1975,6 +2361,7 @@ async function loadPosts() {
     ? list.map(p => postHtml(p, names, true)).join('')
     : '<div class="empty">Henüz gönderi yok.</div>';
   $('postList').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => deletePost(b.dataset.del)));
+  $('postList').querySelectorAll('[data-report-type]').forEach(b => b.addEventListener('click', () => submitContentReport(b.dataset.reportType,b.dataset.reportId)));
 }
 
 async function loadHomePosts() {
@@ -1984,16 +2371,36 @@ async function loadHomePosts() {
     : (list.length ? list.map(p => postHtml(p, names, false)).join('') : '<div class="empty">Henüz gönderi yok.</div>');
 }
 
+async function submitContentReport(targetType,targetId) {
+  if(!session||!sb)return toast('Bildirim göndermek için giriş yapmalısın.');
+  if(!['post','project'].includes(targetType)||!targetId)return toast('Geçersiz içerik bildirimi.');
+  const details=window.prompt('Bu içeriği neden bildiriyorsun? Kısaca açıkla (en fazla 1500 karakter):');
+  if(details===null)return;
+  const clean=details.trim().slice(0,1500);
+  if(clean.length<5)return toast('Lütfen en az 5 karakterlik bir açıklama yaz.');
+  try{
+    const {error}=await sb.from('aic_content_reports').insert({
+      reporter_id:session.user.id,target_type:targetType,target_id:String(targetId),reason:'other',details:clean
+    });
+    if(error&&error.code==='23505')return toast('Bu içerik için daha önce bildirim göndermişsin.');
+    if(error)throw error;
+    toast('Bildirimin ekibe iletildi. Teşekkürler.');
+  }catch(e){toast('Bildirim gönderilemedi: '+(e.message||'Bağlantı hatası'));}
+}
+
 async function addPost() {
-  if (!session || !betaAccess) return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
-  const text = $('postInput').value.trim().slice(0, 800);
-  if (!text) return toast('Önce bir şey yaz.');
-  const {error} = await sb.from('posts').insert({user_id: session.user.id, content: text});
-  if (error) return toast('Paylaşılamadı: ' + error.message);
-  $('postInput').value = '';
-  toast('Gönderi paylaşıldı.');
-  loadPosts();
-  loadHomePosts();
+  if(!session||!betaAccess)return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
+  const input=$('postInput'),content=input.value.trim().slice(0,800);
+  if(!content)return toast('Önce bir şey yaz.');
+  const button=$('btnPost');button.disabled=true;
+  try{
+    const {error}=await sb.from('posts').insert({user_id:session.user.id,content});
+    if(error)throw error;
+    if(input.value.trim()===content)input.value='';
+    toast('Gönderi paylaşıldı.');
+    await Promise.all([loadPosts(),loadHomePosts()]);
+  }catch(e){toast('Paylaşılamadı: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=!session||!betaAccess;}
 }
 
 async function deletePost(id) {
@@ -2048,21 +2455,234 @@ function go(id) {
   if (id === 'projects') loadProjects();
   if (id === 'friends') loadFriends();
   if (id === 'messages') loadConversations();
+  if (id === 'notifications') loadNotifications();
   if (id === 'servers') loadAicServers();
   if (id === 'workspace') loadAiModels();
   if (id === 'beta-admin') loadGuardianReports();
+  if (id === 'design') renderDesignStudio();
+  if (id === 'data') loadDataOverview();
+  if (id === 'files') loadVaultFiles();
+  if (id === 'manga') loadMangaProjects();
+  if (id === 'workflows') loadWorkflowMarketplace();
 }
 
-function showSoon(name) {
-  if (!betaAccess) return showBetaGate('Bu alan yalnızca davetli test kullanıcılarına açıktır.');
-  currentPage = 'soon';
-  $('soonTitle').textContent = name;
-  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-soon'));
-  document.querySelectorAll('[data-page]').forEach(b => b.classList.remove('active'));
-  setSide(false);
-  window.scrollTo(0, 0);
+/* ---------- İş akışı pazarı: güvenli, bildirime dayalı tarifler ---------- */
+async function loadWorkflowMarketplace() {
+  if(!session||!sb){$('workflowMarketplace').innerHTML='<div class="empty">İş akışlarını görmek için giriş yapmalısın.</div>';return;}
+  const [catalog,installs]=await Promise.all([
+    sb.from('aic_workflows').select('id,owner_id,title,description,category,manifest,created_at').eq('status','published').order('created_at',{ascending:false}).limit(100),
+    sb.from('aic_workflow_installs').select('id,workflow_id,enabled,installed_at').eq('user_id',session.user.id).order('installed_at',{ascending:false})
+  ]);
+  if(catalog.error){$('workflowMarketplace').innerHTML='<div class="empty">Pazar yüklenemedi. İş akışı migration kurulmalı. '+esc(catalog.error.message)+'</div>';return;}
+  if(installs.error){$('myWorkflowInstalls').innerHTML='<div class="empty">Kurulumlar yüklenemedi: '+esc(installs.error.message)+'</div>';return;}
+  const installed=new Set((installs.data||[]).map(x=>x.workflow_id));
+  const rows=catalog.data||[];
+  $('workflowMarketplace').innerHTML=rows.length?rows.map(w=>'<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(w.title)+'</b><span class="small muted">'+esc(w.category)+'</span></div><p>'+esc(w.description)+'</p><p class="small muted">'+esc(String(w.manifest?.prompt_template||'').slice(0,240))+'</p>'+(installed.has(w.id)?'<span class="small muted">Kurulu</span><button data-workflow-uninstall="'+esc(w.id)+'">Kaldır</button>':'<button data-workflow-install="'+esc(w.id)+'">Kur</button>')+'</article>').join(''):'<div class="empty">Henüz yayınlanmış iş akışı yok. İlkini sen yayınlayabilirsin.</div>';
+  $('workflowMarketplace').querySelectorAll('[data-workflow-install]').forEach(b=>b.addEventListener('click',()=>installWorkflow(b.dataset.workflowInstall)));
+  $('workflowMarketplace').querySelectorAll('[data-workflow-uninstall]').forEach(b=>b.addEventListener('click',()=>uninstallWorkflow(b.dataset.workflowUninstall)));
+  const mine=(installs.data||[]).map(x=>({...x,workflow:rows.find(w=>w.id===x.workflow_id)})).filter(x=>x.workflow);
+  $('myWorkflowInstalls').innerHTML=mine.length?mine.map(x=>'<article class="post"><b>'+esc(x.workflow.title)+'</b><p class="small muted">'+esc(x.workflow.category)+'</p><button data-workflow-run="'+esc(x.workflow.id)+'">AIC ile kullan</button></article>').join(''):'<div class="empty">Henüz iş akışı kurmadın.</div>';
+  $('myWorkflowInstalls').querySelectorAll('[data-workflow-run]').forEach(b=>b.addEventListener('click',()=>useWorkflow(b.dataset.workflowRun,rows)));
 }
 
+async function publishWorkflow() {
+  if(!session||!sb)return toast('İş akışı yayınlamak için giriş yapmalısın.');
+  const title=$('workflowTitle').value.trim(),prompt=$('workflowPrompt').value.trim();
+  if(title.length<2||prompt.length<10)return toast('Başlık ve en az 10 karakterlik komut şablonu gerekli.');
+  const category=$('workflowCategory').value;
+  const description=$('workflowDescription').value.trim();
+  const manifest={version:1,prompt_template:prompt,steps:[{type:'prompt',order:1}]};
+  const {error}=await sb.from('aic_workflows').insert({owner_id:session.user.id,title,description,category,manifest,status:'published'});
+  if(error)return toast('Yayınlanamadı. Pazar migration kurulmalı. '+error.message);
+  $('workflowTitle').value='';$('workflowDescription').value='';$('workflowPrompt').value='';
+  toast('İş akışı pazarda yayınlandı.');await loadWorkflowMarketplace();
+}
+
+async function installWorkflow(id) {
+  if(!session||!sb)return;
+  const {error}=await sb.from('aic_workflow_installs').upsert({workflow_id:id,user_id:session.user.id,enabled:true},{onConflict:'workflow_id,user_id'});
+  if(error)return toast('Kurulum başarısız: '+error.message);
+  toast('İş akışı kuruldu.');await loadWorkflowMarketplace();
+}
+
+async function uninstallWorkflow(id) {
+  if(!session||!sb)return;
+  const {error}=await sb.from('aic_workflow_installs').delete().eq('workflow_id',id).eq('user_id',session.user.id);
+  if(error)return toast('İş akışı kaldırılamadı: '+error.message);
+  toast('İş akışı kaldırıldı.');await loadWorkflowMarketplace();
+}
+
+function useWorkflow(id,rows) {
+  const item=(rows||[]).find(w=>w.id===id);
+  if(!item||!item.manifest?.prompt_template)return toast('İş akışı içeriği bulunamadı.');
+  go('workspace');
+  $('aiMessageInput').value=String(item.manifest.prompt_template).slice(0,4000);
+  $('aiMessageInput').focus();
+  toast('İş akışı AIC mesajına aktarıldı. Göndermeden önce düzenleyebilirsin.');
+}
+
+/* ---------- Özel dosya alanı ---------- */
+const AIC_FILE_BUCKET = 'aic-user-files';
+const AIC_FILE_MAX_BYTES = 20 * 1024 * 1024;
+let activeMangaProject = null;
+let activeMangaPages = [];
+
+function safeFileName(name) {
+  return String(name || 'dosya').normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^\.+/,'').slice(-120) || 'dosya';
+}
+
+async function loadVaultFiles() {
+  const target=$('vaultFileList');
+  if(!session||!sb){target.innerHTML='<div class="empty">Özel dosyaların için giriş yapmalısın.</div>';return;}
+  target.innerHTML='<div class="empty">Dosyalar yükleniyor...</div>';
+  const {data,error}=await sb.storage.from(AIC_FILE_BUCKET).list(session.user.id,{limit:100,sortBy:{column:'created_at',order:'desc'}});
+  if(error){target.innerHTML='<div class="empty">Dosyalar alınamadı. Dosya alanı migration kurulmuş olmalı. '+esc(error.message)+'</div>';return;}
+  const files=(data||[]).filter(x=>x.name&&!x.name.startsWith('.'));
+  target.innerHTML=files.length?files.map(x=>'<article class="post"><b>'+esc(x.name)+'</b><div class="small muted">'+esc(x.metadata?.mimetype||'Dosya')+' · '+(Number(x.metadata?.size||0)/1024).toFixed(1)+' KB</div><div class="row"><button data-vault-download="'+esc(x.name)+'">İndir</button><button class="danger" data-vault-delete="'+esc(x.name)+'">Sil</button></div></article>').join(''):'<div class="empty">Henüz dosya yüklemedin.</div>';
+  target.querySelectorAll('[data-vault-download]').forEach(b=>b.addEventListener('click',()=>downloadVaultFile(b.dataset.vaultDownload)));
+  target.querySelectorAll('[data-vault-delete]').forEach(b=>b.addEventListener('click',()=>deleteVaultFile(b.dataset.vaultDelete)));
+}
+
+async function uploadVaultFiles() {
+  if(!session||!sb)return toast('Dosya yüklemek için giriş yapmalısın.');
+  const files=Array.from($('vaultFilesInput').files||[]);
+  if(!files.length)return toast('Önce dosya seç.');
+  const allowed=new Set(['image/jpeg','image/png','image/webp','image/gif','application/pdf','text/plain','application/json','application/zip']);
+  for(const file of files){
+    if(file.size>AIC_FILE_MAX_BYTES)return toast(file.name+' 20 MB sınırını aşıyor.');
+    if(!allowed.has(file.type))return toast(file.name+' dosya türü desteklenmiyor.');
+  }
+  $('btnUploadVaultFiles').disabled=true;
+  let uploaded=0;
+  try{
+    for(const file of files){
+      const path=session.user.id+'/'+Date.now()+'_'+crypto.randomUUID()+'_'+safeFileName(file.name);
+      const {error}=await sb.storage.from(AIC_FILE_BUCKET).upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+      if(error)throw error;
+      uploaded++;
+    }
+    $('vaultFilesInput').value='';
+    $('vaultUploadStatus').textContent=uploaded+' dosya güvenli alana yüklendi.';
+    toast('Dosyalar yüklendi.');
+    await loadVaultFiles();
+  }catch(e){toast('Yükleme durdu: '+(e.message||'Bilinmeyen hata'));}
+  finally{$('btnUploadVaultFiles').disabled=false;}
+}
+
+async function downloadVaultFile(name) {
+  if(!session||!sb)return;
+  const path=session.user.id+'/'+name;
+  const {data,error}=await sb.storage.from(AIC_FILE_BUCKET).createSignedUrl(path,60);
+  if(error||!data?.signedUrl)return toast('İndirme bağlantısı oluşturulamadı.');
+  const a=document.createElement('a');a.href=data.signedUrl;a.download=name;a.rel='noopener';a.click();
+}
+
+async function deleteVaultFile(name) {
+  if(!session||!sb||!window.confirm(name+' dosyasını silmek istiyor musun?'))return;
+  const {error}=await sb.storage.from(AIC_FILE_BUCKET).remove([session.user.id+'/'+name]);
+  if(error)return toast('Dosya silinemedi: '+error.message);
+  toast('Dosya silindi.');await loadVaultFiles();
+}
+
+/* ---------- Manga Studio: proje ve sayfa senaryoları ---------- */
+async function createMangaProject() {
+  if(!session||!sb)return toast('Manga projesi oluşturmak için giriş yapmalısın.');
+  const title=$('mangaTitle').value.trim();
+  if(!title)return toast('Manga adına ihtiyacımız var.');
+  const {data,error}=await sb.from('aic_manga_projects').insert({
+    owner_id:session.user.id,title,synopsis:$('mangaSynopsis').value.trim(),style_notes:$('mangaStyle').value.trim()
+  }).select('id,title,synopsis,style_notes,status,created_at,updated_at').single();
+  if(error)return toast('Proje oluşturulamadı. Manga Studio migration kurulmuş mu? '+error.message);
+  $('mangaTitle').value='';$('mangaSynopsis').value='';$('mangaStyle').value='';
+  await loadMangaProjects();openMangaProject(data);
+}
+
+async function loadMangaProjects() {
+  const target=$('mangaProjectList');
+  if(!session||!sb){target.innerHTML='<div class="empty">Manga projelerin için giriş yapmalısın.</div>';return;}
+  target.innerHTML='<div class="empty">Projeler yükleniyor...</div>';
+  const {data,error}=await sb.from('aic_manga_projects').select('id,owner_id,title,synopsis,style_notes,status,created_at,updated_at').order('updated_at',{ascending:false}).limit(100);
+  if(error){target.innerHTML='<div class="empty">Projeler alınamadı. Manga Studio migration kurulmalı. '+esc(error.message)+'</div>';return;}
+  target.innerHTML=(data||[]).length?data.map(p=>'<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><span class="small muted">'+esc(p.status)+'</span></div><p>'+esc(p.synopsis||'Özet eklenmemiş.')+'</p><div class="row"><button data-manga-open="'+esc(p.id)+'">Projeyi aç</button><button data-manga-edit="'+esc(p.id)+'">Düzenle</button><button class="danger" data-manga-delete="'+esc(p.id)+'">Sil</button></div></article>').join(''):'<div class="empty">Henüz manga projen yok.</div>';
+  target.querySelectorAll('[data-manga-open]').forEach(b=>b.addEventListener('click',()=>openMangaProject((data||[]).find(p=>p.id===b.dataset.mangaOpen))));
+  target.querySelectorAll('[data-manga-edit]').forEach(b=>b.addEventListener('click',()=>editMangaProject((data||[]).find(p=>p.id===b.dataset.mangaEdit))));
+  target.querySelectorAll('[data-manga-delete]').forEach(b=>b.addEventListener('click',()=>deleteMangaProject(b.dataset.mangaDelete)));
+}
+
+async function editMangaProject(project) {
+  if (!project || !session || !sb) return toast('Projeyi düzenlemek için giriş yapmalısın.');
+  const titleInput = prompt('Manga proje adı:', project.title);
+  if (titleInput === null) return;
+  const title = titleInput.trim();
+  if (!title || title.length > 120) return toast('Proje adı 1-120 karakter olmalı.');
+  const synopsisInput = prompt('Konu / özet:', project.synopsis || '');
+  if (synopsisInput === null) return;
+  const styleInput = prompt('Görsel tarz notları:', project.style_notes || '');
+  if (styleInput === null) return;
+  const {data,error} = await sb.from('aic_manga_projects').update({title,synopsis:synopsisInput.slice(0,5000),style_notes:styleInput.slice(0,2000),updated_at:new Date().toISOString()}).eq('id',project.id).eq('owner_id',session.user.id).select('id,owner_id,title,synopsis,style_notes,status,created_at,updated_at').maybeSingle();
+  if (error || !data) return toast('Manga projesi güncellenemedi: ' + (error?.message || 'Kayıt bulunamadı.'));
+  if (activeMangaProject?.id === project.id) { activeMangaProject=data; $('mangaEditorTitle').textContent=title; }
+  toast('Manga projesi güncellendi.');
+  await loadMangaProjects();
+}
+
+async function deleteMangaProject(projectId) {
+  if (!session || !sb) return;
+  if (!confirm('Bu manga projesi ve ona bağlı tüm sayfalar kalıcı olarak silinecek. Devam edilsin mi?')) return;
+  const {data,error} = await sb.from('aic_manga_projects').delete().eq('id',projectId).eq('owner_id',session.user.id).select('id');
+  if (error) return toast('Manga projesi silinemedi: ' + error.message);
+  if (!data?.length) return toast('Proje bulunamadı veya silme yetkin yok.');
+  if (activeMangaProject?.id === projectId) { activeMangaProject=null; activeMangaPages=[]; $('mangaEditor').style.display='none'; }
+  toast('Manga projesi ve sayfaları silindi.');
+  await loadMangaProjects();
+}
+
+async function deleteMangaPage(pageNumber) {
+  if (!activeMangaProject || !session || !sb) return;
+  if (!confirm('Sayfa ' + pageNumber + ' silinsin mi? Bu işlem geri alınamaz.')) return;
+  const {data,error} = await sb.from('aic_manga_pages').delete().eq('project_id',activeMangaProject.id).eq('owner_id',session.user.id).eq('page_number',pageNumber).select('id');
+  if (error) return toast('Sayfa silinemedi: ' + error.message);
+  if (!data?.length) return toast('Sayfa bulunamadı veya silme yetkin yok.');
+  toast('Sayfa silindi.');
+  await openMangaProject(activeMangaProject);
+}
+
+async function openMangaProject(project) {
+  if(!project||!session||!sb)return;
+  activeMangaProject=project;
+  $('mangaEditor').style.display='block';$('mangaEditorTitle').textContent=project.title;
+  const {data,error}=await sb.from('aic_manga_pages').select('id,page_number,title,script,panels,image_path,updated_at').eq('project_id',project.id).order('page_number');
+  if(error){toast('Sayfalar yüklenemedi: '+error.message);return;}
+  activeMangaPages=data||[];renderMangaPages();
+  $('mangaPageNumber').value=String((activeMangaPages.at(-1)?.page_number||0)+1);
+  $('mangaPageTitle').value='';$('mangaPageScript').value='';$('mangaPanels').value='';
+}
+
+function renderMangaPages() {
+  $('mangaPageList').innerHTML=activeMangaPages.length?'<h4>Kaydedilen sayfalar</h4>'+activeMangaPages.map(p=>'<article class="post"><b>Sayfa '+p.page_number+': '+esc(p.title||'Başlıksız')+'</b><p class="small">'+esc(p.script.slice(0,220))+'</p><div class="row"><button data-manga-page="'+p.page_number+'">Düzenle</button><button class="danger" data-manga-page-delete="'+p.page_number+'">Sil</button></div></article>').join(''):'<div class="empty">Henüz kaydedilmiş sayfa yok.</div>';
+  $('mangaPageList').querySelectorAll('[data-manga-page]').forEach(b=>b.addEventListener('click',()=>{const p=activeMangaPages.find(x=>x.page_number===Number(b.dataset.mangaPage));if(!p)return;$('mangaPageNumber').value=p.page_number;$('mangaPageTitle').value=p.title||'';$('mangaPageScript').value=p.script||'';$('mangaPanels').value=(Array.isArray(p.panels)?p.panels:[]).map(x=>x.description||'').join('\\n');}));
+  $('mangaPageList').querySelectorAll('[data-manga-page-delete]').forEach(b=>b.addEventListener('click',()=>deleteMangaPage(Number(b.dataset.mangaPageDelete))));
+}
+
+async function saveMangaPage() {
+  if(!activeMangaProject||!session||!sb)return toast('Önce bir manga projesi aç.');
+  const pageNumber=Number($('mangaPageNumber').value);
+  if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>500)return toast('Sayfa numarası 1–500 arasında olmalı.');
+  const panels=$('mangaPanels').value.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,40).map((description,index)=>({panel:index+1,description}));
+  const payload={project_id:activeMangaProject.id,owner_id:session.user.id,page_number:pageNumber,title:$('mangaPageTitle').value.trim(),script:$('mangaPageScript').value.trim(),panels,updated_at:new Date().toISOString()};
+  const {error}=await sb.from('aic_manga_pages').upsert(payload,{onConflict:'project_id,page_number'});
+  if(error)return toast('Sayfa kaydedilemedi: '+error.message);
+  await sb.from('aic_manga_projects').update({updated_at:new Date().toISOString(),status:'storyboard'}).eq('id',activeMangaProject.id);
+  $('mangaPageStatus').textContent='Sayfa '+pageNumber+' kaydedildi.';
+  await openMangaProject(activeMangaProject);toast('Manga sayfası kaydedildi.');
+}
+
+async function exportMangaProject() {
+  if(!activeMangaProject)return toast('Önce bir manga projesi aç.');
+  const payload={format:'aic-manga-project-v1',project:activeMangaProject,pages:activeMangaPages,exported_at:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=safeFileName(activeMangaProject.title)+'.aic-manga.json';a.click();URL.revokeObjectURL(url);
+}
 
 /* ---------- Proje pazarı ---------- */
 function updateCommissionPreview() {
@@ -2078,8 +2698,8 @@ async function loadProjects() {
   if (!sb) { $('projectList').innerHTML = '<div class="empty">Projeleri yüklemek için Supabase bağlantısı gerekli.</div>'; return; }
   const {data,error} = await sb.from('projects').select('id,owner_id,title,description,category,price_try,project_url,created_at').order('created_at',{ascending:false}).limit(100);
   if (error) {
-    $('projectList').innerHTML = '<div class="empty">Proje Pazarı veritabanı henüz kurulmadı veya erişim izni yok. Önce veritabanı kurulumu gerekiyor.</div>';
-    $('projectPublishHint').textContent = 'Yayınlama şu an veritabanı kurulumu bekliyor.';
+    $('projectList').innerHTML = '<div class="empty">Projeler yüklenemedi: '+esc(error.message)+'</div>';
+    $('projectPublishHint').textContent = 'Veritabanı erişimini veya beta yetkini kontrol et.';
     return;
   }
   projectItems = data || [];
@@ -2103,11 +2723,12 @@ function renderProjectList() {
     return '<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><b>'+esc(price)+'</b></div>'+
       '<div class="small muted">'+esc(p.category)+' · '+esc(new Date(p.created_at).toLocaleDateString('tr-TR'))+'</div>'+
       '<p>'+esc(p.description)+'</p><div class="row">'+projectLink+
-      (own ? '<span class="small muted">Senin projen</span><button class="danger" data-project-del="'+esc(p.id)+'">Projeyi kaldır</button>' : '')+
+      (own ? '<span class="small muted">Senin projen</span><button class="danger" data-project-del="'+esc(p.id)+'">Projeyi kaldır</button>' : (session ? '<button data-report-type="project" data-report-id="'+esc(p.id)+'">Bildir</button>' : ''))+
       (Number(p.price_try)>0 ? '<span class="small muted">Satın alma: ödeme altyapısı bekleniyor</span>' : '')+
       '</div></article>';
   }).join('') : '<div class="empty">Bu filtrede henüz proje yok.</div>';
   $('projectList').querySelectorAll('[data-project-del]').forEach(b => b.addEventListener('click', () => deleteProject(b.dataset.projectDel)));
+  $('projectList').querySelectorAll('[data-report-type]').forEach(b => b.addEventListener('click', () => submitContentReport(b.dataset.reportType,b.dataset.reportId)));
 }
 
 async function deleteProject(id) {
@@ -2121,19 +2742,247 @@ async function deleteProject(id) {
 }
 
 async function publishProject() {
-  if (!session || !betaAccess) return toast('Proje yayınlamak için aktif beta erişimi gerekli.');
-  if (!sb) return toast('Veritabanı bağlantısı yok.');
-  const title=$('projectTitle').value.trim(), description=$('projectDescription').value.trim();
-  const project_url=$('projectUrl').value.trim(), category=$('projectNewCategory').value;
-  const price_try=Number($('projectPrice').value);
-  if (!title || !description || !project_url) return toast('Ad, açıklama ve proje bağlantısı gerekli.');
-  try { const u=new URL(project_url); if (!['https:','http:'].includes(u.protocol)) throw new Error(); }
-  catch(e) { return toast('Geçerli bir http/https proje bağlantısı gir.'); }
-  if (!Number.isFinite(price_try) || price_try<0 || price_try>100000) return toast('Fiyat 0-100.000 TL arasında olmalı.');
-  const {error}=await sb.from('projects').insert({owner_id:session.user.id,title,description,category,price_try,project_url});
-  if (error) return toast('Yayınlanamadı: '+error.message);
-  $('projectTitle').value=''; $('projectDescription').value=''; $('projectUrl').value=''; $('projectPrice').value='0';
-  updateCommissionPreview(); toast('Projen yayınlandı!'); loadProjects();
+  if(!session||!betaAccess)return toast('Proje yayınlamak için aktif beta erişimi gerekli.');
+  if(!sb)return toast('Veritabanı bağlantısı yok.');
+  const title=$('projectTitle').value.trim(),description=$('projectDescription').value.trim();
+  const project_url=$('projectUrl').value.trim(),category=$('projectNewCategory').value;
+  const priceRaw=$('projectPrice').value,price_try=Number(priceRaw);
+  if(!title||!description||!project_url)return toast('Ad, açıklama ve proje bağlantısı gerekli.');
+  try{const u=new URL(project_url);if(!['https:','http:'].includes(u.protocol))throw new Error();}
+  catch(_){return toast('Geçerli bir http/https proje bağlantısı gir.');}
+  if(priceRaw.trim()===''||!Number.isFinite(price_try)||price_try<0||price_try>100000)return toast('Fiyat 0-100.000 TL arasında olmalı.');
+  const button=$('btnPublishProject');button.disabled=true;
+  try{
+    const {error}=await sb.from('projects').insert({owner_id:session.user.id,title,description,category,price_try,project_url});
+    if(error)throw error;
+    $('projectTitle').value='';$('projectDescription').value='';$('projectUrl').value='';$('projectPrice').value='0';
+    updateCommissionPreview();toast('Projen yayınlandı!');await loadProjects();
+  }catch(e){toast('Yayınlanamadı: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=!session||!betaAccess;}
+}
+
+
+/* ---------- Design Studio: yerel kapak tasarımcısı ---------- */
+function drawWrappedText(ctx,text,x,y,maxWidth,lineHeight,maxLines){
+  const words=String(text||'').split(/\s+/);let line='',lines=[];
+  for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;}
+  if(line)lines.push(line);lines.slice(0,maxLines).forEach((v,i)=>ctx.fillText(v,x,y+i*lineHeight));
+}
+function renderDesignStudio(){
+  const canvas=$('designCanvas');if(!canvas)return;const ctx=canvas.getContext('2d');if(!ctx)return;
+  const w=canvas.width,h=canvas.height,accent=$('designAccent').value||'#8b7cff',layout=$('designLayout').value;
+  const title=$('designTitle').value.trim()||'YENİ BİR HİKÂYE',subtitle=$('designSubtitle').value.trim(),character=$('designCharacter').value.trim(),desc=$('designDescription').value.trim();
+  const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#111a2b');bg.addColorStop(.55,'#20243b');bg.addColorStop(1,'#080d14');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.globalAlpha=.2;for(let i=0;i<9;i++){ctx.strokeStyle=accent;ctx.lineWidth=3;ctx.beginPath();ctx.arc(450,520,100+i*62,0,Math.PI*2);ctx.stroke();}ctx.restore();
+  if(layout==='triptych'){
+    const gap=22,top=150,panelH=650,pw=(w-gap*4)/3;
+    for(let i=0;i<3;i++){const x=gap+i*(pw+gap);ctx.fillStyle=['#26334a','#34304d','#172d3a'][i];ctx.fillRect(x,top,pw,panelH);ctx.strokeStyle=accent;ctx.lineWidth=7;ctx.strokeRect(x,top,pw,panelH);ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.arc(x+pw/2,top+panelH*.42,105+i*16,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 30px system-ui';ctx.textAlign='center';ctx.fillText('PANEL '+(i+1),x+pw/2,top+panelH-42);}
+  }else{
+    const glow=ctx.createRadialGradient(470,570,20,470,570,390);glow.addColorStop(0,accent+'99');glow.addColorStop(1,'#10172200');ctx.fillStyle=glow;ctx.fillRect(50,180,800,760);
+    ctx.fillStyle='rgba(5,9,15,.42)';ctx.beginPath();ctx.ellipse(470,650,220,290,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=accent;ctx.lineWidth=10;ctx.beginPath();ctx.arc(470,535,175,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#f0f4ff';ctx.font='800 28px system-ui';ctx.textAlign='center';ctx.fillText(character.toLocaleUpperCase('tr-TR').slice(0,30),450,900);
+  }
+  ctx.textAlign='left';ctx.fillStyle=accent;ctx.font='700 24px system-ui';ctx.fillText('AI CENTRAL  /  DESIGN STUDIO',64,82);
+  ctx.fillStyle='#fff';ctx.font='900 76px system-ui';drawWrappedText(ctx,title.toLocaleUpperCase('tr-TR'),64,layout==='triptych'?940:1010,770,86,2);
+  ctx.fillStyle='#d6deea';ctx.font='32px system-ui';drawWrappedText(ctx,subtitle,66,layout==='triptych'?1130:1100,760,42,1);
+  ctx.fillStyle='#aab7c6';ctx.font='24px system-ui';drawWrappedText(ctx,desc,66,layout==='triptych'?1170:1160,760,32,1);
+}
+function exportDesignPng(){
+  const canvas=$('designCanvas');if(!canvas)return renderDesignStudio();
+  try{
+    renderDesignStudio();
+    const url=canvas.toDataURL('image/png'),link=document.createElement('a');
+    link.download='aic-design-studio.png';link.href=url;
+    document.body.appendChild(link);link.click();link.remove();
+    toast('PNG tasarımı cihazına kaydedildi.');
+  }catch(e){toast('PNG dışa aktarılamadı: '+(e.message||'Tarayıcı hatası'));}
+}
+/* ---------- Kişisel veri yedeği ---------- */
+async function fetchAllRows(queryFactory,label){
+  const pageSize=500,maxRows=50000,rows=[];
+  for(let offset=0;offset<maxRows;offset+=pageSize){
+    const {data,error}=await queryFactory().range(offset,offset+pageSize-1);
+    if(error)throw new Error((label||'Veri')+' alınamadı: '+error.message);
+    const page=data||[];rows.push(...page);
+    if(page.length<pageSize)return rows;
+  }
+  throw new Error((label||'Veri')+' 50.000 satır sınırını aştı; yedek güvenli biçimde durduruldu.');
+}
+
+async function loadDataOverview(){
+  const host=$('dataOverview');if(!host)return;
+  if(!session||!sb){host.innerHTML='<div class="empty">Bulut verilerini görmek ve yedeklemek için beta hesabınla giriş yapmalısın. Yerel tercihler cihazında kalır.</div>';return;}
+  host.innerHTML='<div class="empty">Veri özeti yükleniyor...</div>';
+  const uid=session.user.id;
+  try{
+    const [profileQ,posts,projects,friends,conversations,aiConversations,feedback,memberships,archive]=await Promise.all([
+      sb.from('profiles').select('id').eq('id',uid).maybeSingle(),
+      fetchAllRows(()=>sb.from('posts').select('id').eq('user_id',uid),'Gönderiler'),
+      fetchAllRows(()=>sb.from('projects').select('id').eq('owner_id',uid),'Projeler'),
+      fetchAllRows(()=>sb.from('aic_friendships').select('id').or('user_low.eq.'+uid+',user_high.eq.'+uid),'Arkadaşlıklar'),
+      fetchAllRows(()=>sb.from('aic_direct_conversations').select('id').or('user_low.eq.'+uid+',user_high.eq.'+uid),'Özel sohbetler'),
+      fetchAllRows(()=>sb.from('aic_ai_conversations').select('id').eq('user_id',uid),'AIC sohbetleri'),
+      fetchAllRows(()=>sb.from('beta_feedback').select('id').eq('user_id',uid),'Geri bildirimler'),
+      fetchAllRows(()=>sb.from('aic_server_members').select('server_id').eq('user_id',uid),'Sunucu üyelikleri'),
+      fetchAllRows(()=>sb.from('aic_creator_archive').select('id').eq('owner_id',uid),'Üretici arşivi')
+    ]);
+    if(profileQ.error)throw new Error('Profil alınamadı: '+profileQ.error.message);
+    const counts=[['Profil',profileQ.data?1:0],['Gönderi',posts.length],['Proje',projects.length],['Arkadaşlık',friends.length],['Özel sohbet',conversations.length],['AIC sohbeti',aiConversations.length],['Sunucu',memberships.length],['Geri bildirim',feedback.length],['Arşiv öğesi',archive.length]];
+    host.innerHTML=counts.map(x=>'<div class="data-stat"><b>'+esc(x[1])+'</b><div class="small muted">'+esc(x[0])+'</div></div>').join('');
+    host.dataset.ready='1';
+  }catch(e){
+    host.innerHTML='<div class="empty">Veri özeti yüklenemedi: '+esc(e.message||'Bilinmeyen hata')+'</div>';
+  }
+}
+
+async function importUserData(){
+  const status=$('dataExportStatus'),button=$('btnImportData'),file=$('dataImportFile')?.files?.[0];
+  if(!session||!sb){status.textContent='Yedek içe aktarmak için önce aynı beta hesabınla giriş yap.';return;}
+  if(!file){status.textContent='Önce bir AI Central JSON yedeği seç.';return;}
+  if(file.size>2*1024*1024){status.textContent='Dosya 2 MB sınırını aşıyor.';return;}
+  if(!confirm('Bu işlem tema ve Design Studio tercihlerini geri yükler; Manga Studio ve iş akışı kayıtlarını aynı hesapta birleştirir (mevcut eşleşen kayıtları güncelleyebilir). Hiçbir bulut kaydı silinmez. Dosya içerikleri geri yüklenmez. Devam edilsin mi?'))return;
+  button.disabled=true;status.textContent='Yedek doğrulanıyor...';
+  const oldTheme=localStorage.getItem(THEME_KEY),oldStudio=localStorage.getItem(STUDIO_PROJECT_KEY);
+  try{
+    const backup=JSON.parse(await file.text());
+    if(!backup||backup.format!=='AI-Central-backup'||backup.version!==2||!backup.account||backup.account.id!==session.user.id)
+      throw new Error('Dosya bu hesaba ait geçerli AI Central v2 yedeği değil.');
+    const cloud=backup.cloud&&typeof backup.cloud==='object'?backup.cloud:{};
+    const mangaProjects=Array.isArray(cloud.manga_projects)?cloud.manga_projects:[];
+    const mangaPages=Array.isArray(cloud.manga_pages)?cloud.manga_pages:[];
+    const workflows=Array.isArray(cloud.workflows)?cloud.workflows:[];
+    const workflowInstalls=Array.isArray(cloud.workflow_installs)?cloud.workflow_installs:[];
+    if(mangaProjects.length>5000||mangaPages.length>20000||workflows.length>5000||workflowInstalls.length>5000)
+      throw new Error('Yedekteki kayıt sayısı güvenli içe aktarma sınırını aşıyor.');
+    if(mangaProjects.some(x=>x.owner_id!==session.user.id)||mangaPages.some(x=>x.owner_id!==session.user.id))
+      throw new Error('Yedekte başka hesaba ait Manga Studio kaydı var.');
+    if(workflows.some(x=>x.owner_id!==session.user.id)||workflowInstalls.some(x=>x.user_id!==session.user.id))
+      throw new Error('Yedekte başka hesaba ait iş akışı kaydı var.');
+    const projectIds=new Set(mangaProjects.map(x=>x.id));
+    if(mangaPages.some(x=>!projectIds.has(x.project_id)))
+      throw new Error('Manga sayfaları yedekteki kendi projelerine bağlı değil.');
+    const local=backup.local||{};
+    const theme=local.theme&&typeof local.theme==='object'?local.theme:{};
+    const allowedThemes=['forest','violet','ember'];
+    const nextTheme={
+      theme:allowedThemes.includes(theme.theme)?theme.theme:'forest',
+      accent:typeof theme.accent==='string'&&/^#[0-9a-fA-F]{6}$/.test(theme.accent)?theme.accent:null
+    };
+    const studio=local.studioProject&&typeof local.studioProject==='object'?local.studioProject:{};
+    const allowedTools=new Set(STUDIO_TOOLS.map(t=>t.id)),allowedPacks=new Set(STUDIO_PACKS.map(p=>p.id));
+    const nextStudio={
+      name:typeof studio.name==='string'?studio.name.slice(0,80):'',
+      tools:Array.isArray(studio.tools)?[...new Set(studio.tools.filter(id=>typeof id==='string'&&allowedTools.has(id)))]:[],
+      pack:typeof studio.pack==='string'&&allowedPacks.has(studio.pack)?studio.pack:null
+    };
+    // Merge only the user's own Manga Studio and workflow records. No deletes are issued.
+    if(mangaProjects.length){
+      const {error}=await sb.from('aic_manga_projects').upsert(mangaProjects,{onConflict:'id'});
+      if(error)throw new Error('Manga projeleri geri yüklenemedi: '+error.message);
+    }
+    if(mangaPages.length){
+      const {error}=await sb.from('aic_manga_pages').upsert(mangaPages,{onConflict:'project_id,page_number'});
+      if(error)throw new Error('Manga sayfaları geri yüklenemedi: '+error.message);
+    }
+    if(workflows.length){
+      const {error}=await sb.from('aic_workflows').upsert(workflows,{onConflict:'id'});
+      if(error)throw new Error('İş akışları geri yüklenemedi: '+error.message);
+    }
+    if(workflowInstalls.length){
+      const {error}=await sb.from('aic_workflow_installs').upsert(workflowInstalls,{onConflict:'workflow_id,user_id'});
+      if(error)throw new Error('İş akışı kurulumları geri yüklenemedi: '+error.message);
+    }
+    localStorage.setItem(THEME_KEY,JSON.stringify(nextTheme));
+    localStorage.setItem(STUDIO_PROJECT_KEY,JSON.stringify(nextStudio));
+    studioProject=nextStudio;
+    applyTheme();
+    $('studioProjectName').value=studioProject.name;
+    renderStudioSelected();
+    status.textContent='Geri yükleme tamamlandı: yerel tercihler, '+mangaProjects.length+' manga projesi, '+mangaPages.length+' manga sayfası, '+workflows.length+' iş akışı ve '+workflowInstalls.length+' kurulum. Diğer sosyal kayıtlar ve dosya içerikleri bu işlemde geri yüklenmez.';
+    toast('Seçili yedek kayıtları geri yüklendi.');
+    $('dataImportFile').value='';
+  }catch(e){
+    try{if(oldTheme===null)localStorage.removeItem(THEME_KEY);else localStorage.setItem(THEME_KEY,oldTheme);}catch(_){}
+    try{if(oldStudio===null)localStorage.removeItem(STUDIO_PROJECT_KEY);else localStorage.setItem(STUDIO_PROJECT_KEY,oldStudio);}catch(_){}
+    applyTheme();
+    status.textContent='Yedek içe aktarılamadı: '+(e.message||'Dosya okunamadı.');
+  }finally{button.disabled=false;}
+}
+
+async function exportUserData(){
+  const status=$('dataExportStatus');
+  if(!session||!sb){status.textContent='Yedek oluşturmak için önce beta hesabınla giriş yap.';return;}
+  const button=$('btnExportData');button.disabled=true;status.textContent='Hesabındaki erişilebilir veriler toplanıyor...';
+  try{
+    const uid=session.user.id;
+    const [p,posts,projects,friends,conversations,feedback,beta,entitlements,aiConversations,archive,memberships,mangaProjects,mangaPages,workflows,workflowInstalls,vaultFiles]=await Promise.all([
+      sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
+      fetchAllRows(()=>sb.from('posts').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'Gönderiler'),
+      fetchAllRows(()=>sb.from('projects').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Projeler'),
+      fetchAllRows(()=>sb.from('aic_friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid).order('created_at',{ascending:true}),'Arkadaşlıklar'),
+      fetchAllRows(()=>sb.from('aic_direct_conversations').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid).order('created_at',{ascending:true}),'Özel sohbetler'),
+      fetchAllRows(()=>sb.from('beta_feedback').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'Geri bildirimler'),
+      sb.from('beta_access').select('*').eq('user_id',uid).maybeSingle(),
+      fetchAllRows(()=>sb.from('beta_entitlements').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'Plan kayıtları'),
+      fetchAllRows(()=>sb.from('aic_ai_conversations').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'AIC sohbetleri'),
+      fetchAllRows(()=>sb.from('aic_creator_archive').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Üretici arşivi'),
+      fetchAllRows(()=>sb.from('aic_server_members').select('server_id,role,joined_at').eq('user_id',uid),'Sunucu üyelikleri'),
+      fetchAllRows(()=>sb.from('aic_manga_projects').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Manga projeleri'),
+      fetchAllRows(()=>sb.from('aic_manga_pages').select('*').eq('owner_id',uid).order('page_number',{ascending:true}),'Manga sayfaları'),
+      fetchAllRows(()=>sb.from('aic_workflows').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Yayınladığın iş akışları'),
+      fetchAllRows(()=>sb.from('aic_workflow_installs').select('*').eq('user_id',uid).order('installed_at',{ascending:true}),'Kurulu iş akışları'),
+      sb.storage.from(AIC_FILE_BUCKET).list(uid,{limit:1000})
+    ]);
+    for(const [label,q] of [['profil',p],['beta erişimi',beta],['özel dosyalar',vaultFiles]])if(q.error)throw new Error(label+' dışa aktarılamadı: '+q.error.message);
+    const convs=conversations,convIds=convs.map(x=>x.id);
+    const aiConvs=aiConversations,aiIds=aiConvs.map(x=>x.id);
+    const serverIds=[...new Set(memberships.map(x=>x.server_id))];
+    const [dmMessages,dmAttachments,aiMessages,servers,channels]=await Promise.all([
+      convIds.length?fetchAllRows(()=>sb.from('aic_direct_messages').select('*').in('conversation_id',convIds).order('created_at',{ascending:true}),'Özel mesajlar'):[],
+      convIds.length?fetchAllRows(()=>sb.from('aic_direct_message_attachments').select('id,message_id,conversation_id,sender_id,file_name,mime_type,size_bytes,created_at').in('conversation_id',convIds).order('created_at',{ascending:true}),'Dosya ekleri'):[],
+      aiIds.length?fetchAllRows(()=>sb.from('aic_ai_messages').select('*').in('conversation_id',aiIds).order('created_at',{ascending:true}),'AIC mesajları'):[],
+      serverIds.length?fetchAllRows(()=>sb.from('aic_servers').select('id,owner_id,name,description,created_at').in('id',serverIds),'Sunucular'):[],
+      serverIds.length?fetchAllRows(()=>sb.from('aic_server_channels').select('id,server_id,name,topic,position,created_at').in('server_id',serverIds).order('position',{ascending:true}),'Sunucu kanalları'):[]
+    ]);
+    const channelIds=channels.map(x=>x.id);
+    const serverMessages=channelIds.length?await fetchAllRows(()=>sb.from('aic_server_messages').select('*').in('channel_id',channelIds).order('created_at',{ascending:true}),'Sunucu mesajları'):[];
+    const backupData={
+      format:'AI-Central-backup',
+      version:2,
+      exported_at:new Date().toISOString(),
+      account:{id:uid,email:session.user.email||null},
+      local:{theme:readTheme(),studioProject:readStudioProject()},
+      cloud:{
+        profile:p.data||null,posts,projects,friendships:friends,beta_feedback:feedback,
+        beta_access:beta.data||null,beta_entitlements:entitlements,
+        direct_conversations:convs,direct_messages:dmMessages,direct_message_attachments:dmAttachments,
+        ai_conversations:aiConvs,ai_messages:aiMessages,
+        server_memberships:memberships,servers,server_channels:channels,server_messages:serverMessages,
+        creator_archive:archive,
+        manga_projects:mangaProjects,manga_pages:mangaPages,
+        workflows,workflow_installs:workflowInstalls,
+        private_file_metadata:(vaultFiles.data||[]).filter(x=>x.name&&!x.name.startsWith('.')).map(x=>({name:x.name,mime_type:x.metadata?.mimetype||null,size_bytes:x.metadata?.size||null,created_at:x.created_at||null}))
+      },
+      notes:[
+        'Bu dosya, hesabınla erişebildiğin kayıtları içerir; erişim izni olmayan veya silinmiş kayıtlar dahil değildir.',
+        'Özel mesajlar ve AIC sohbetleri başka kişilere ait mesajları da içerebilir. Dosyayı gizli tut.',
+        'Dosya eki kayıtları yalnızca metadata içerir; özel depolamadaki dosya içerikleri bu JSON dosyasına kopyalanmaz.',
+        'Manga projeleri, sayfaları, yayınladığın iş akışları ve kurulumların aynı hesaba geri yüklenebilir. Dosyaların içerikleri değil, yalnızca metadata listesi eklenir.'
+      ]
+    };
+    const blob=new Blob([JSON.stringify(backupData,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='ai-central-yedek-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    const total=posts.length+projects.length+friends.length+convs.length+dmMessages.length+aiConvs.length+aiMessages.length+memberships.length+channels.length+serverMessages.length+archive.length+feedback.length;
+    status.textContent='Yedek indirildi. '+total.toLocaleString('tr-TR')+' kayıt, '+mangaProjects.length+' manga projesi, '+mangaPages.length+' manga sayfası, '+workflows.length+' iş akışı ve '+(vaultFiles.data||[]).length+' dosya metadata kaydı eklendi. Dosya içerikleri dahil değildir.';
+    toast('Kişisel veri yedeği indirildi.');
+  }catch(e){
+    status.textContent='Yedek oluşturulamadı: '+(e.message||'Bilinmeyen hata');
+    toast('Yedek oluşturulamadı; hata ayrıntısı aşağıda.');
+  }finally{button.disabled=false;}
 }
 
 init();
