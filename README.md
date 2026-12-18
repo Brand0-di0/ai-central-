@@ -116,9 +116,14 @@ Never put a password, service-role key, or provider secret in this repository or
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
 - Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test.
-- Design Studio and data import/export.
+- Full project-wide data import/restore workflow; current Verilerim page supports one-way JSON export only.
 
 The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
+
+## Local creative and data tools
+
+- Design Studio includes a browser-local cover and three-panel layout editor with PNG export. It does not call an image-generation provider.
+- Verilerim exports the signed-in user's RLS-visible profile, posts, projects, friendships, direct conversations/messages, plus local theme and project-studio preferences to a user-triggered JSON backup. No automatic upload is performed.
 
 ## Deployment and verification
 
