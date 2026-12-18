@@ -98,7 +98,7 @@ assert.match(html, /id="dataImportFile"/, 'Personal data page must expose a JSON
 assert.match(html, /async function importUserData\(/, 'Personal data page must restore local preferences from a valid backup.');
 assert.match(html, /backup\.account\.id!==session\.user\.id/, 'Backup import must reject files belonging to another account.');
 assert.match(html, /allowedTools=new Set\(STUDIO_TOOLS\.map/, 'Backup import must allow-list restored studio tool identifiers.');
-assert.match(html, /Bulut kayıtlarına dokunulmadı/, 'Backup import must disclose that cloud records are not restored.');
+assert.match(html, /Diğer sosyal kayıtlar ve dosya içerikleri bu işlemde geri yüklenmez/, 'Backup import must disclose which cloud records and file bytes are not restored.');
 assert.match(html, /visibility','public|eq\('visibility','public'\)/, 'Friend search must explicitly limit results to public profiles.');
 assert.match(html, /aiModelRequestId/, 'Provider model requests must ignore stale responses.');
 assert.match(html, /button.disabled=true;\$\('btnAiNewChat'\)\.disabled=true/, 'AI send must prevent duplicate submissions and chat switching.');
