@@ -128,6 +128,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button data-page="design">✧ Design Studio</button>
     <button data-page="files">▤ Dosyalarım</button>
     <button data-page="manga">▧ Manga Studio</button>
+    <button data-page="workflows">⚙ İş Akışı Pazarı</button>
     <button data-page="data">⇩ Verilerim</button>
   </nav>
 </aside>
@@ -542,6 +543,25 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
   </section>
 
+  <section class="page" id="page-workflows">
+    <div class="card">
+      <h3>⚙ İş Akışı Pazarı</h3>
+      <p class="small muted">AIC için hazır komut şablonları ve adım adım tarifler keşfet, hesabına kur veya kendi tarifini yayınla. Güvenlik için bu pazar çalıştırılabilir kod ya da eklenti dosyası kabul etmez; yalnızca denetlenebilir JSON tarifleri saklar.</p>
+      <div class="row" style="justify-content:space-between"><b>Yayınlanan iş akışları</b><button id="btnReloadWorkflows">Yenile</button></div>
+      <div id="workflowMarketplace"><div class="empty">İş akışları yükleniyor...</div></div>
+    </div>
+    <div class="card">
+      <h3>Kendi iş akışını yayınla</h3>
+      <label class="field">Başlık<input id="workflowTitle" maxlength="100" placeholder="Örn. Manga bölüm taslağı"></label>
+      <label class="field">Kategori<select id="workflowCategory"><option value="general">Genel</option><option value="writing">Yazarlık</option><option value="coding">Kodlama</option><option value="study">Ders</option><option value="design">Tasarım</option><option value="manga">Manga</option><option value="productivity">Verimlilik</option></select></label>
+      <label class="field">Açıklama<textarea id="workflowDescription" maxlength="2000" rows="2"></textarea></label>
+      <label class="field">AIC komut şablonu<textarea id="workflowPrompt" maxlength="4000" rows="5" placeholder="AIC'ye bu iş akışında ne yapacağını açıkla..."></textarea></label>
+      <button class="primary" id="btnPublishWorkflow">İş akışını yayınla</button>
+      <div id="workflowStatus" class="small muted"></div>
+    </div>
+    <div class="card"><h3>Kurulu iş akışlarım</h3><div id="myWorkflowInstalls"><div class="empty">Kurulumların burada görünür.</div></div></div>
+  </section>
+
   <section class="page" id="page-messages">
     <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -643,7 +663,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {files: 'Dosyalarım', manga: 'Manga Studio', design: 'Design Studio', data: 'Verilerim', beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', notifications: 'Bildirimler', servers: 'Sunucular'};
+const TITLES = {workflows: 'İş Akışı Pazarı', files: 'Dosyalarım', manga: 'Manga Studio', design: 'Design Studio', data: 'Verilerim', beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', notifications: 'Bildirimler', servers: 'Sunucular'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -736,6 +756,8 @@ function bind() {
   $('btnLoadModerationReports').addEventListener('click', loadModerationReports);
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
+  $('btnReloadWorkflows').addEventListener('click', loadWorkflowMarketplace);
+  $('btnPublishWorkflow').addEventListener('click', publishWorkflow);
   $('btnUploadVaultFiles').addEventListener('click', uploadVaultFiles);
   $('btnReloadVaultFiles').addEventListener('click', loadVaultFiles);
   $('btnCreateManga').addEventListener('click', createMangaProject);
@@ -2339,6 +2361,62 @@ function go(id) {
   if (id === 'data') loadDataOverview();
   if (id === 'files') loadVaultFiles();
   if (id === 'manga') loadMangaProjects();
+  if (id === 'workflows') loadWorkflowMarketplace();
+}
+
+/* ---------- İş akışı pazarı: güvenli, bildirime dayalı tarifler ---------- */
+async function loadWorkflowMarketplace() {
+  if(!session||!sb){$('workflowMarketplace').innerHTML='<div class="empty">İş akışlarını görmek için giriş yapmalısın.</div>';return;}
+  const [catalog,installs]=await Promise.all([
+    sb.from('aic_workflows').select('id,owner_id,title,description,category,manifest,created_at').eq('status','published').order('created_at',{ascending:false}).limit(100),
+    sb.from('aic_workflow_installs').select('id,workflow_id,enabled,installed_at').eq('user_id',session.user.id).order('installed_at',{ascending:false})
+  ]);
+  if(catalog.error){$('workflowMarketplace').innerHTML='<div class="empty">Pazar yüklenemedi. İş akışı migration kurulmalı. '+esc(catalog.error.message)+'</div>';return;}
+  if(installs.error){$('myWorkflowInstalls').innerHTML='<div class="empty">Kurulumlar yüklenemedi: '+esc(installs.error.message)+'</div>';return;}
+  const installed=new Set((installs.data||[]).map(x=>x.workflow_id));
+  const rows=catalog.data||[];
+  $('workflowMarketplace').innerHTML=rows.length?rows.map(w=>'<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(w.title)+'</b><span class="small muted">'+esc(w.category)+'</span></div><p>'+esc(w.description)+'</p><p class="small muted">'+esc(String(w.manifest?.prompt_template||'').slice(0,240))+'</p>'+(installed.has(w.id)?'<span class="small muted">Kurulu</span><button data-workflow-uninstall="'+esc(w.id)+'">Kaldır</button>':'<button data-workflow-install="'+esc(w.id)+'">Kur</button>')+'</article>').join(''):'<div class="empty">Henüz yayınlanmış iş akışı yok. İlkini sen yayınlayabilirsin.</div>';
+  $('workflowMarketplace').querySelectorAll('[data-workflow-install]').forEach(b=>b.addEventListener('click',()=>installWorkflow(b.dataset.workflowInstall)));
+  $('workflowMarketplace').querySelectorAll('[data-workflow-uninstall]').forEach(b=>b.addEventListener('click',()=>uninstallWorkflow(b.dataset.workflowUninstall)));
+  const mine=(installs.data||[]).map(x=>({...x,workflow:rows.find(w=>w.id===x.workflow_id)})).filter(x=>x.workflow);
+  $('myWorkflowInstalls').innerHTML=mine.length?mine.map(x=>'<article class="post"><b>'+esc(x.workflow.title)+'</b><p class="small muted">'+esc(x.workflow.category)+'</p><button data-workflow-run="'+esc(x.workflow.id)+'">AIC ile kullan</button></article>').join(''):'<div class="empty">Henüz iş akışı kurmadın.</div>';
+  $('myWorkflowInstalls').querySelectorAll('[data-workflow-run]').forEach(b=>b.addEventListener('click',()=>useWorkflow(b.dataset.workflowRun,rows)));
+}
+
+async function publishWorkflow() {
+  if(!session||!sb)return toast('İş akışı yayınlamak için giriş yapmalısın.');
+  const title=$('workflowTitle').value.trim(),prompt=$('workflowPrompt').value.trim();
+  if(title.length<2||prompt.length<10)return toast('Başlık ve en az 10 karakterlik komut şablonu gerekli.');
+  const category=$('workflowCategory').value;
+  const description=$('workflowDescription').value.trim();
+  const manifest={version:1,prompt_template:prompt,steps:[{type:'prompt',order:1}]};
+  const {error}=await sb.from('aic_workflows').insert({owner_id:session.user.id,title,description,category,manifest,status:'published'});
+  if(error)return toast('Yayınlanamadı. Pazar migration kurulmalı. '+error.message);
+  $('workflowTitle').value='';$('workflowDescription').value='';$('workflowPrompt').value='';
+  toast('İş akışı pazarda yayınlandı.');await loadWorkflowMarketplace();
+}
+
+async function installWorkflow(id) {
+  if(!session||!sb)return;
+  const {error}=await sb.from('aic_workflow_installs').upsert({workflow_id:id,user_id:session.user.id,enabled:true},{onConflict:'workflow_id,user_id'});
+  if(error)return toast('Kurulum başarısız: '+error.message);
+  toast('İş akışı kuruldu.');await loadWorkflowMarketplace();
+}
+
+async function uninstallWorkflow(id) {
+  if(!session||!sb)return;
+  const {error}=await sb.from('aic_workflow_installs').delete().eq('workflow_id',id).eq('user_id',session.user.id);
+  if(error)return toast('İş akışı kaldırılamadı: '+error.message);
+  toast('İş akışı kaldırıldı.');await loadWorkflowMarketplace();
+}
+
+function useWorkflow(id,rows) {
+  const item=(rows||[]).find(w=>w.id===id);
+  if(!item||!item.manifest?.prompt_template)return toast('İş akışı içeriği bulunamadı.');
+  go('workspace');
+  $('aiMessageInput').value=String(item.manifest.prompt_template).slice(0,4000);
+  $('aiMessageInput').focus();
+  toast('İş akışı AIC mesajına aktarıldı. Göndermeden önce düzenleyebilirsin.');
 }
 
 /* ---------- Özel dosya alanı ---------- */
