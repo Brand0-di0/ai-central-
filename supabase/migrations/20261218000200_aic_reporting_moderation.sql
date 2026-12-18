@@ -56,4 +56,48 @@ alter table public.aic_moderation_audit enable row level security;
 revoke all on public.aic_moderation_audit from anon, authenticated;
 grant all on public.aic_moderation_audit to service_role;
 
+create or replace function public.aic_review_content_report(
+  p_report_id uuid,
+  p_moderator_id uuid,
+  p_status text,
+  p_reason text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_report public.aic_content_reports%rowtype;
+  v_action text;
+begin
+  if p_status not in ('reviewing','actioned','dismissed') then
+    raise exception 'invalid_report_status';
+  end if;
+  select * into v_report
+  from public.aic_content_reports
+  where id = p_report_id
+  for update;
+  if not found then raise exception 'report_not_found'; end if;
+
+  update public.aic_content_reports
+  set status = p_status, updated_at = now()
+  where id = p_report_id;
+
+  v_action := case when p_status = 'dismissed' then 'dismissed' else 'reviewed' end;
+  insert into public.aic_moderation_audit(
+    report_id, moderator_id, action, target_type, target_id, reason, metadata
+  ) values (
+    p_report_id, p_moderator_id, v_action, v_report.target_type, v_report.target_id,
+    left(coalesce(p_reason,''),1500),
+    jsonb_build_object('previous_status',v_report.status,'next_status',p_status)
+  );
+
+  return jsonb_build_object('report_id',p_report_id,'status',p_status,'audit_action',v_action);
+end;
+$$;
+
+revoke all on function public.aic_review_content_report(uuid,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.aic_review_content_report(uuid,uuid,text,text) to service_role;
+
 commit;
