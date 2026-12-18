@@ -77,6 +77,10 @@ A private `aic-user-files` Storage bucket is defined for user-owned files up to 
 
 The feature branch includes a declarative workflow marketplace: users can publish prompt-based recipes, browse published recipes, install/uninstall them, and send an installed prompt to AI Workspace for review before sending. Marketplace entries store validated JSON prompt manifests only; arbitrary executable plugin code is not accepted or run in the browser. The feature requires migration `20261218000400_aic_workflow_marketplace.sql`.
 
+### Backup coverage update
+
+The v2 backup now also exports Manga Studio projects/pages, workflows published by the account, workflow installs, and private file metadata. Same-account restore merges Manga Studio and workflow records using ownership checks and never deletes cloud records. Other social/chat records are still export-only; private file bytes are not included. Restore is therefore a safe partial restore, not a complete clone of every platform record.
+
 ## Production database
 
 The following migrations have been applied to the linked Supabase project:
