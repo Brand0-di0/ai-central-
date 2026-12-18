@@ -600,6 +600,11 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <div><h3 id="activeServerTitle">Sunucu</h3><p id="activeServerDescription" class="small muted"></p></div>
         <button id="btnLeaveServer" class="danger">Sunucudan ayrıl</button>
       </div>
+      <section class="card hide" id="serverMemberManager">
+        <div class="row" style="justify-content:space-between"><h3>Üye yönetimi</h3><button id="btnReloadServerMembers" type="button">Yenile</button></div>
+        <p class="small muted">Yalnızca sunucu sahibi üyeleri yönetebilir. Yönetici rolü kanal oluşturma yetkisi verir.</p>
+        <div id="serverMemberList"><div class="empty">Üyeler yükleniyor...</div></div>
+      </section>
       <div class="server-channel-list" id="serverChannelList"></div>
       <div class="row" style="margin-top:12px">
         <input id="serverChannelName" maxlength="32" placeholder="kanal-adi" style="flex:1;min-width:130px">
@@ -853,6 +858,7 @@ function bind() {
   $('btnCreateServer').addEventListener('click', createAicServer);
   $('btnReloadServers').addEventListener('click', loadAicServers);
   $('btnCreateServerChannel').addEventListener('click', createAicServerChannel);
+  $('btnReloadServerMembers').addEventListener('click', loadAicServerMembers);
   $('btnLeaveServer').addEventListener('click', leaveAicServer);
   $('btnSendServerMessage').addEventListener('click', sendAicServerMessage);
   $('directMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDirectMessage(); } });
@@ -1798,12 +1804,50 @@ async function openAicServer(serverId) {
   $('activeServerTitle').textContent = server.name;
   $('activeServerDescription').textContent = activeServerDescription;
   $('btnLeaveServer').classList.toggle('hide', membership.role === 'owner');
+  $('serverMemberManager').classList.toggle('hide', membership.role !== 'owner');
+  if (membership.role === 'owner') await loadAicServerMembers();
   $('serverChannelName').disabled = !['owner','admin'].includes(membership.role);
   $('btnCreateServerChannel').disabled = !['owner','admin'].includes(membership.role);
   $('serverChannelHint').textContent = ['owner','admin'].includes(membership.role)
     ? 'Kanal adında küçük harf, rakam, tire ve alt çizgi kullan.'
     : 'Kanal oluşturma yalnızca sunucu sahibi ve yöneticilerine açıktır.';
   await loadAicServerChannels();
+}
+
+async function loadAicServerMembers() {
+  if (!activeServerId || !session || activeServerRole !== 'owner') return;
+  const target = $('serverMemberList');
+  target.innerHTML = '<div class="empty">Üyeler yükleniyor...</div>';
+  const serverId = activeServerId;
+  const {data,error} = await sb.from('aic_server_members')
+    .select('user_id,role,joined_at')
+    .eq('server_id',serverId)
+    .order('joined_at',{ascending:true});
+  if (error) { target.innerHTML = '<div class="empty">Üyeler yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  if (activeServerId !== serverId) return;
+  const members = data || [];
+  target.innerHTML = members.length ? members.map(member => {
+    const self = member.user_id === session.user.id;
+    const roleLabel = member.role === 'owner' ? 'Sunucu sahibi' : member.role === 'admin' ? 'Yönetici' : 'Üye';
+    const actions = member.role === 'owner' ? '' :
+      '<div class="row"><button data-member-action="' + (member.role === 'admin' ? 'demote' : 'promote') + '" data-member-id="' + esc(member.user_id) + '">' + (member.role === 'admin' ? 'Yetkiyi al' : 'Yönetici yap') + '</button><button class="danger" data-member-action="remove" data-member-id="' + esc(member.user_id) + '">Üyeyi çıkar</button></div>';
+    return '<article class="post"><div class="row" style="justify-content:space-between"><div><b>' + (self ? 'Sen' : 'Üye') + '</b><div class="small muted">' + esc(member.user_id.slice(0,8)) + '… · ' + roleLabel + '</div></div>' + actions + '</div></article>';
+  }).join('') : '<div class="empty">Bu sunucuda üye bulunamadı.</div>';
+  target.querySelectorAll('[data-member-action]').forEach(button => button.addEventListener('click', () => manageAicServerMember(button.dataset.memberId,button.dataset.memberAction)));
+}
+
+async function manageAicServerMember(userId, action) {
+  if (!activeServerId || activeServerRole !== 'owner') return toast('Üye yönetimi yalnızca sunucu sahibine açıktır.');
+  const labels = {promote:'Bu üyeyi yönetici yapmak istiyor musun?',demote:'Bu üyenin yöneticilik yetkisini kaldırmak istiyor musun?',remove:'Bu üyeyi sunucudan çıkarmak istiyor musun?'};
+  if (!labels[action] || !confirm(labels[action])) return;
+  try {
+    const {data,error} = await sb.rpc('aic_manage_server_member',{p_server_id:activeServerId,p_target_user_id:userId,p_action:action});
+    if (error) throw error;
+    toast(action === 'promote' ? 'Üye yönetici yapıldı.' : action === 'demote' ? 'Yöneticilik yetkisi kaldırıldı.' : 'Üye sunucudan çıkarıldı.');
+    await loadAicServerMembers();
+  } catch (error) {
+    toast('Üye işlemi tamamlanamadı: ' + (error.message || 'Bilinmeyen hata'));
+  }
 }
 
 async function loadAicServerChannels() {
