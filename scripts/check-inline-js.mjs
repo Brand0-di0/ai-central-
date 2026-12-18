@@ -196,6 +196,6 @@ const serverManagementMigration = readFileSync('supabase/migrations/202612180005
 assert.match(serverManagementMigration, /v_owner <> v_actor/, 'Only the server owner may manage members.');
 assert.match(serverManagementMigration, /p_action is null or p_action not in/i, 'Unknown or null member-management actions must be rejected.');
 assert.match(serverManagementMigration, /v_current_role = 'owner'/, 'The server owner must never be removable or demotable.');
-assert.match(serverManagementMigration, /revoke all on function public\\.aic_manage_server_member/i, 'Anonymous execution of server member management must be revoked.');
-assert.match(serverManagementMigration, /grant execute on function public\\.aic_manage_server_member\\(uuid,uuid,text\\) to authenticated/i, 'Only authenticated users may invoke the guarded member-management RPC.');
+assert.match(serverManagementMigration, /revoke all on function public\.aic_manage_server_member/i, 'Anonymous execution of server member management must be revoked.');
+assert.match(serverManagementMigration, /grant execute on function public\.aic_manage_server_member\\(uuid,uuid,text\\) to authenticated/i, 'Only authenticated users may invoke the guarded member-management RPC.');
 
