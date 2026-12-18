@@ -70,6 +70,11 @@ assert.match(html, /servers:\s*'Sunucular'/, 'Server page must be registered.');
 assert.match(html, /id="page-servers"/, 'Server directory and chat UI must exist.');
 assert.match(html, /async function createAicServer\(/, 'Beta users must be able to create servers.');
 assert.match(html, /async function createAicServerChannel\(/, 'Server managers must be able to create channels.');
+assert.match(html, /async function editAicServerChannel\(/, 'Server managers must be able to edit channel names and topics.');
+assert.match(html, /async function deleteAicServerChannel\(/, 'Server managers must be able to remove channels after confirmation.');
+assert.match(html, /async function editAicServerDetails\(/, 'Server owners must be able to edit server details.');
+assert.match(html, /geri alınamaz/, 'Channel deletion must disclose its destructive effect before confirmation.');
+
 assert.match(html, /async function sendAicServerMessage\(/, 'Server members must be able to send channel messages.');
 assert.doesNotMatch(html, /data-soon="Sunucular"/, 'Servers must not remain a placeholder.');
 assert.match(html, /id="pAvatarFile"/, 'Profile photo upload input must exist.');
