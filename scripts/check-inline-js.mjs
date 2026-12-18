@@ -160,6 +160,11 @@ assert.match(html, /upsert\(mangaProjects,\{onConflict:'id'\}\)/, 'Manga project
 assert.match(html, /upsert\(mangaPages,\{onConflict:'project_id,page_number'\}\)/, 'Manga page restore must merge same-account records.');
 assert.match(html, /mangaProjects\.some\(x=>x\.owner_id!==session\.user\.id\)/, 'Manga restore must reject records owned by another account.');
 assert.match(html, /workflowInstalls\.some\(x=>x\.user_id!==session\.user\.id\)/, 'Workflow restore must reject installs owned by another account.');
+const guardianSource = readFileSync('supabase/functions/system-guardian/index.ts', 'utf8');
+for (const table of ['aic_notifications','aic_content_reports','aic_moderation_audit','aic_manga_projects','aic_manga_pages','aic_workflows','aic_workflow_installs']) {
+  assert.match(guardianSource, new RegExp('"' + table + '"'), 'System Guardian must check ' + table + '.');
+}
+assert.match(guardianSource, /getBucket\("aic-user-files"\)/, 'System Guardian must check the private user file bucket.');
 const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
 assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
 assert.match(moderationMigration, /\(select auth\.uid\(\)\) = reporter_id/, 'Report creation and reads must be bound to the signed-in reporter.');
