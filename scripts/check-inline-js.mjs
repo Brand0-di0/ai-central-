@@ -126,11 +126,11 @@ assert.match(notificationMigration, /revoke all on public\.aic_notifications fro
 
 
 const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
-assert.match(moderationMigration, /create table if not exists public\\.aic_content_reports/i, 'Users must have a content reporting record.');
-assert.match(moderationMigration, /reporter_id = \\(select auth\\.uid\\(\\)\\)/, 'Report creation and reads must be bound to the signed-in reporter.');
-assert.match(moderationMigration, /unique \\(reporter_id, target_type, target_id\\)/i, 'Duplicate reports for the same target must be prevented.');
-assert.match(moderationMigration, /create table if not exists public\\.aic_moderation_audit/i, 'Moderation decisions must have an audit trail.');
-assert.match(moderationMigration, /revoke all on public\\.aic_moderation_audit from anon, authenticated/i, 'Moderation audit details must never be client-readable.');
-assert.match(moderationMigration, /grant all on public\\.aic_moderation_audit to service_role/i, 'Only the trusted server role may manage moderation audit records.');
+assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
+assert.match(moderationMigration, /reporter_id = \(select auth\.uid\(\)\)/, 'Report creation and reads must be bound to the signed-in reporter.');
+assert.match(moderationMigration, /unique \(reporter_id, target_type, target_id\)/i, 'Duplicate reports for the same target must be prevented.');
+assert.match(moderationMigration, /create table if not exists public\.aic_moderation_audit/i, 'Moderation decisions must have an audit trail.');
+assert.match(moderationMigration, /revoke all on public\.aic_moderation_audit from anon, authenticated/i, 'Moderation audit details must never be client-readable.');
+assert.match(moderationMigration, /grant all on public\.aic_moderation_audit to service_role/i, 'Only the trusted server role may manage moderation audit records.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, community, messaging, server channels, AI providers, data backup coverage, notification RLS and event triggers, stale-request guards, and client-key safety.');
