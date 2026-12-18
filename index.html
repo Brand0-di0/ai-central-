@@ -1711,6 +1711,7 @@ async function openAicServerChannel(channelId, channelName) {
   $('btnSendServerMessage').disabled = false;
   if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
   await loadAicServerMessages();
+  if(activeServerChannelId!==channelId||!session)return;
   serverMessageRealtime = sb.channel('server-channel:' + channelId)
     .on('postgres_changes', {event:'INSERT',schema:'public',table:'aic_server_messages',filter:'channel_id=eq.' + channelId}, payload => {
       if (activeServerChannelId === channelId && payload.new && payload.new.sender_id !== session.user.id) loadAicServerMessages();
@@ -1728,8 +1729,8 @@ async function loadAicServerMessages() {
     .eq('channel_id',channelId)
     .order('created_at',{ascending:true})
     .limit(100);
+  if(activeServerChannelId!==channelId||!session||session.user.id!==userId)return;
   if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
-  if(activeDmId!==conversationId||!session||session.user.id!==userId)return;
   target.innerHTML = data && data.length ? data.map(m => {
     const mine = m.sender_id === userId;
     return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (mine ? 'Sen' : 'Üye') + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
@@ -1896,6 +1897,7 @@ async function openDirectMessage(conversationId, userId, name) {
   $('btnSendDirectFile').disabled = false;
   if (directMessageRealtime) { await sb.removeChannel(directMessageRealtime); directMessageRealtime = null; }
   await loadDirectMessages();
+  if(activeDmId!==conversationId||!session)return;
   directMessageRealtime = sb.channel('dm:' + conversationId)
     .on('postgres_changes', {event:'INSERT',schema:'public',table:'aic_direct_messages',filter:'conversation_id=eq.' + conversationId}, payload => {
       if (activeDmId === conversationId && payload.new && payload.new.sender_id !== session.user.id) loadDirectMessages();
@@ -1932,8 +1934,9 @@ async function loadDirectMessages() {
       };
     }
   }
+  if(activeDmId!==conversationId||!session||session.user.id!==userId)return;
   target.innerHTML = data && data.length ? data.map(m => {
-    const mine = m.sender_id === session.user.id;
+    const mine = m.sender_id === userId;
     const attachment = attachmentByMessage[m.id];
     const fileLink = attachment
       ? '<div class="small"><a href="' + esc(attachment.url) + '" target="_blank" rel="noopener noreferrer">📎 ' + esc(attachment.file_name) + ' · ' + (attachment.size_bytes/1024/1024).toFixed(2) + ' MB</a></div>'
