@@ -112,10 +112,10 @@ Never put a password, service-role key, or provider secret in this repository or
 
 - Per-task context consent and official OAuth-based provider-account linking remain unimplemented. The current multi-provider gateway uses API credentials (user-managed keys in Supabase Vault or platform-managed Edge Function Secrets); this is not the same as connecting a consumer ChatGPT/Claude/Gemini subscription.
 - File/media attachments in posts and server chat are not implemented. Private direct-message attachments are implemented in the backend and frontend, but still need an authenticated two-account end-to-end test.
-- Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes.
+- Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes. In-app notifications for friendship requests/acceptances, direct messages, and server messages are implemented in the feature branch and require the new `20261218000100_aic_in_app_notifications.sql` migration to be applied before use.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
-- Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test.
+- Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test. The notification inbox currently refreshes on navigation/manual refresh; push notifications and live notification delivery are not implemented.
 - Cloud-wide data import/restore remains unimplemented. Verilerim supports paginated JSON export and safe restore of local theme/Design Studio preferences from a v2 backup belonging to the same signed-in account; cloud records and attachment bytes are not imported.
 
 The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
