@@ -171,7 +171,7 @@ assert.match(moderationMigration, /revoke all on function public\.aic_review_con
 assert.match(moderationMigration, /grant execute on function public\.aic_review_content_report[\s\S]*?to service_role/i, 'Moderation review RPC must be service-role only.');
 const betaAdminSource = readFileSync('supabase/functions/beta-admin/index.ts', 'utf8');
 assert.match(betaAdminSource, /admin\.rpc\("aic_review_content_report"/, 'Owner moderation actions must use the atomic review RPC.');
-const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
+
 assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
 assert.match(moderationMigration, /\(select auth\.uid\(\)\) = reporter_id/, 'Report creation and reads must be bound to the signed-in reporter.');
 assert.match(moderationMigration, /unique \(reporter_id, target_type, target_id\)/i, 'Duplicate reports for the same target must be prevented.');
