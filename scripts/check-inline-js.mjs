@@ -26,7 +26,7 @@ assert.match(html, /if \(isAicOwner\) \{\s*betaAccess = true;/, 'The server-veri
 assert.match(html, /AI-C Sahibi/, 'The owner role must be clearly identified in the account UI.');
 assert.match(html, /async function checkAicOwner\(/, 'Admin UI must verify owner status through the server function.');
 assert.match(html, /isAicOwner = false/, 'Owner UI privilege must be cleared when signed out.');
-assert.match(html, /function showSoon\(name\) \{\s*if \(!betaAccess\)/, 'Upcoming feature routes must also enforce beta access.');
+assert.doesNotMatch(html, /page-soon|showSoon|data-soon/, 'Unwired placeholder pages must not remain in the application.');
 assert.match(html, /async function sendAiMessage\(/, 'AI workspace must call the authenticated provider proxy.');
 assert.match(html, /ai-gateway/, 'AI workspace must use the unified multi-provider gateway.');
 assert.match(html, /id="aiProviderSelect"/, 'AI workspace must let users choose a provider.');
@@ -87,5 +87,20 @@ assert.match(html, /id="aiChatTranscript"/, 'AI workspace must render a chat tra
 assert.match(html, /async function loadAiModels\(/, 'AI workspace must load provider models.');
 assert.match(html, /async function sendAiMessage\(/, 'AI workspace must send chat requests.');
 assert.match(html, /20 istek/, 'AI workspace must disclose the hourly beta limit.');
+assert.match(html, /id="page-design"/, 'Design Studio page must exist.');
+assert.match(html, /id="page-data"/, 'Personal data page must exist.');
+assert.match(html, /async function fetchAllRows\(/, 'Personal data export must paginate through accessible records.');
+assert.match(html, /version:2/, 'Personal data export must use the expanded versioned backup format.');
+for (const table of ['aic_ai_conversations','aic_ai_messages','aic_server_members','aic_server_channels','aic_server_messages','aic_creator_archive','aic_direct_message_attachments']) {
+  assert.match(html, new RegExp(table), 'Personal data backup must include ' + table + '.');
+}
+assert.match(html, /JSON dosyasına geri yükleme özelliği bulunmaz|JSON'u geri yükleme özelliği bulunmaz/, 'Backup must clearly disclose that restore/import is not implemented.');
+assert.match(html, /visibility','public|eq\('visibility','public'\)/, 'Friend search must explicitly limit results to public profiles.');
+assert.match(html, /aiModelRequestId/, 'Provider model requests must ignore stale responses.');
+assert.match(html, /button.disabled=true;\$\('btnAiNewChat'\)\.disabled=true/, 'AI send must prevent duplicate submissions and chat switching.');
+assert.match(html, /activeServerChannelId!==channelId/, 'Server chat must ignore stale channel responses.');
+assert.match(html, /activeDmId!==conversationId/, 'Direct chat must ignore stale conversation responses.');
+assert.match(html, /Sohbet mesajlarını hesabına bağlı/, 'Privacy copy must disclose persistent AI chat storage.');
 
-console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, AI provider wiring, safe links, and client-key safety.');
+
+console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, community, messaging, server channels, AI providers, data backup coverage, stale-request guards, and client-key safety.');
