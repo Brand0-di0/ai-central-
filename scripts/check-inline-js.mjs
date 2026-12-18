@@ -86,7 +86,7 @@ assert.match(html, /id="aiModelSelect"/, 'AI workspace must expose model selecti
 assert.match(html, /id="aiChatTranscript"/, 'AI workspace must render a chat transcript.');
 assert.match(html, /async function loadAiModels\(/, 'AI workspace must load provider models.');
 assert.match(html, /async function sendAiMessage\(/, 'AI workspace must send chat requests.');
-assert.match(html, /20 istek/, 'AI workspace must disclose the hourly beta limit.');
+assert.match(html, /20 model çağrısı/, 'AI workspace must disclose the hourly beta limit.');
 assert.match(html, /id="page-design"/, 'Design Studio page must exist.');
 assert.match(html, /id="page-data"/, 'Personal data page must exist.');
 assert.match(html, /async function fetchAllRows\(/, 'Personal data export must paginate through accessible records.');
