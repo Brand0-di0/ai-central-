@@ -127,4 +127,19 @@ create trigger aic_server_message_notification
   after insert on public.aic_server_messages
   for each row execute function private.notify_aic_server_message();
 
+-- Enable row-change delivery for the signed-in recipient's notification inbox.
+do $
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'aic_notifications'
+     ) then
+    alter publication supabase_realtime add table public.aic_notifications;
+  end if;
+end;
+$;
+
 commit;
