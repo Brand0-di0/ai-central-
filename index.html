@@ -623,6 +623,8 @@ let activeDmUserId = null;
 let activeDmUserName = '';
 let directMessageRealtime = null;
 let serverMessageRealtime = null;
+let notificationsRealtime = null;
+let notificationsRealtimeUserId = null;
 let activeServerId = null;
 let activeServerName = '';
 let activeServerDescription = '';
@@ -810,6 +812,7 @@ function onAuthChange(event, s) {
       isAicOwner = false;
       if (directMessageRealtime && sb) { await sb.removeChannel(directMessageRealtime); directMessageRealtime = null; }
       if (serverMessageRealtime && sb) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
+      if (notificationsRealtime && sb) { await sb.removeChannel(notificationsRealtime); notificationsRealtime = null; notificationsRealtimeUserId = null; }
       activeDmId = null;
       activeServerChannelId = null;
     }
@@ -821,8 +824,10 @@ function onAuthChange(event, s) {
       if (currentPage === 'community') loadPosts();
       if (currentPage === 'workspace') loadAiModels();
       loadHomePosts();
+      setupNotificationsRealtime(session.user.id);
       loadNotifications();
     } else {
+      if (notificationsRealtime && sb) { await sb.removeChannel(notificationsRealtime); notificationsRealtime = null; notificationsRealtimeUserId = null; }
       renderNotificationBadge(0);
       showBetaGate(s ? 'Hesabın henüz test kullanıcıları listesinde değil. AIC ekibinden davet beklemelisin.' : 'Erişim yalnızca davet edilen test kullanıcılarına açıktır.');
     }
@@ -1895,6 +1900,33 @@ function renderNotificationBadge(count) {
   const safeCount = Math.max(0, Number(count) || 0);
   badge.textContent = safeCount > 99 ? '99+' : String(safeCount);
   badge.classList.toggle('hide', safeCount === 0);
+}
+
+async function setupNotificationsRealtime(userId) {
+  if (!sb || !userId || !betaAccess) return;
+  if (notificationsRealtime && notificationsRealtimeUserId === userId) return;
+  if (notificationsRealtime) {
+    await sb.removeChannel(notificationsRealtime);
+    notificationsRealtime = null;
+    notificationsRealtimeUserId = null;
+  }
+  notificationsRealtimeUserId = userId;
+  notificationsRealtime = sb.channel('aic-notifications:' + userId)
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'aic_notifications',
+      filter: 'recipient_id=eq.' + userId
+    }, payload => {
+      if (!session || !betaAccess || session.user.id !== userId || !payload.new) return;
+      loadNotifications();
+      if (currentPage !== 'notifications') toast('Yeni bir bildirimin var.');
+    })
+    .subscribe(status => {
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        toast('Canlı bildirim bağlantısı kurulamadı. Bildirimleri elle yenileyebilirsin.');
+      }
+    });
 }
 
 async function loadNotifications() {
