@@ -1613,7 +1613,8 @@ async function loadAicServers() {
     .order('created_at',{ascending:false})
     .limit(100);
   if (error) { target.innerHTML = '<div class="empty">Sunucular yüklenemedi: ' + esc(error.message) + '</div>'; return; }
-  const {data:members} = await sb.from('aic_server_members').select('server_id,role').eq('user_id',session.user.id);
+  const {data:members,error:memberError} = await sb.from('aic_server_members').select('server_id,role').eq('user_id',session.user.id);
+  if(memberError){target.innerHTML='<div class="empty">Sunucu üyeliklerin yüklenemedi: '+esc(memberError.message)+'</div>';return;}
   const membership = {};
   (members || []).forEach(m => membership[m.server_id] = m.role);
   const rows = data || [];
@@ -1655,6 +1656,7 @@ async function joinAicServer(serverId) {
 }
 
 async function openAicServer(serverId) {
+  if(serverMessageRealtime){await sb.removeChannel(serverMessageRealtime);serverMessageRealtime=null;}
   const {data:server,error} = await sb.from('aic_servers')
     .select('id,name,description,owner_id').eq('id',serverId).maybeSingle();
   if (error || !server) return toast('Sunucu bulunamadı veya erişimin yok.');
@@ -1720,7 +1722,7 @@ async function openAicServerChannel(channelId, channelName) {
 }
 
 async function loadAicServerMessages() {
-  if (!activeServerChannelId) return;
+  if(!activeServerChannelId||!session)return;
   const channelId=activeServerChannelId,userId=session.user.id;
   const target = $('serverMessageList');
   target.innerHTML = '<div class="empty">Mesajlar yükleniyor...</div>';
@@ -1754,13 +1756,13 @@ async function sendAicServerMessage() {
 }
 
 async function leaveAicServer() {
-  if (!activeServerId || activeServerRole === 'owner') return toast('Sunucu sahibi sunucudan ayrılamaz.');
-  if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
-  const {error} = await sb.from('aic_server_members').delete()
-    .eq('server_id',activeServerId).eq('user_id',session.user.id);
-  if (error) return toast('Sunucudan ayrılamadın: ' + error.message);
-  activeServerId = null;
-  activeServerChannelId = null;
+  if(!activeServerId||activeServerRole==='owner')return toast('Sunucu sahibi sunucudan ayrılamaz.');
+  const serverId=activeServerId;
+  const {error}=await sb.from('aic_server_members').delete()
+    .eq('server_id',serverId).eq('user_id',session.user.id);
+  if(error)return toast('Sunucudan ayrılamadın: '+error.message);
+  if(serverMessageRealtime){await sb.removeChannel(serverMessageRealtime);serverMessageRealtime=null;}
+  activeServerId=null;activeServerChannelId=null;
   $('serverWorkspace').classList.add('hide');
   toast('Sunucudan ayrıldın.');
   await loadAicServers();
