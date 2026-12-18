@@ -165,6 +165,7 @@ for (const table of ['aic_notifications','aic_content_reports','aic_moderation_a
   assert.match(guardianSource, new RegExp('"' + table + '"'), 'System Guardian must check ' + table + '.');
 }
 assert.match(guardianSource, /getBucket\("aic-user-files"\)/, 'System Guardian must check the private user file bucket.');
+const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
 assert.match(moderationMigration, /create or replace function public\.aic_review_content_report/i, 'Moderation status changes and audit writes must use one atomic database function.');
 assert.match(moderationMigration, /revoke all on function public\.aic_review_content_report[\s\S]*?from public, anon, authenticated/i, 'Only trusted server code may call the moderation review function.');
 assert.match(moderationMigration, /grant execute on function public\.aic_review_content_report[\s\S]*?to service_role/i, 'Moderation review RPC must be service-role only.');
@@ -172,6 +173,13 @@ const betaAdminSource = readFileSync('supabase/functions/beta-admin/index.ts', '
 assert.match(betaAdminSource, /admin\.rpc\("aic_review_content_report"/, 'Owner moderation actions must use the atomic review RPC.');
 const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
 assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
+assert.match(moderationMigration, /\(select auth\.uid\(\)\) = reporter_id/, 'Report creation and reads must be bound to the signed-in reporter.');
+assert.match(moderationMigration, /unique \(reporter_id, target_type, target_id\)/i, 'Duplicate reports for the same target must be prevented.');
+assert.match(moderationMigration, /create table if not exists public\.aic_moderation_audit/i, 'Moderation decisions must have an audit trail.');
+assert.match(moderationMigration, /revoke all on public\.aic_moderation_audit from anon, authenticated/i, 'Moderation audit details must never be client-readable.');
+assert.match(moderationMigration, /grant all on public\.aic_moderation_audit to service_role/i, 'Only the trusted server role may manage moderation audit records.');
+
+console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, community, messaging, server channels, AI providers, data backup coverage, notification RLS and event triggers, stale-request guards, and client-key safety.');assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
 assert.match(moderationMigration, /\(select auth\.uid\(\)\) = reporter_id/, 'Report creation and reads must be bound to the signed-in reporter.');
 assert.match(moderationMigration, /unique \(reporter_id, target_type, target_id\)/i, 'Duplicate reports for the same target must be prevented.');
 assert.match(moderationMigration, /create table if not exists public\.aic_moderation_audit/i, 'Moderation decisions must have an audit trail.');
