@@ -2601,10 +2601,50 @@ async function loadMangaProjects() {
   const target=$('mangaProjectList');
   if(!session||!sb){target.innerHTML='<div class="empty">Manga projelerin için giriş yapmalısın.</div>';return;}
   target.innerHTML='<div class="empty">Projeler yükleniyor...</div>';
-  const {data,error}=await sb.from('aic_manga_projects').select('id,title,synopsis,style_notes,status,created_at,updated_at').order('updated_at',{ascending:false}).limit(100);
+  const {data,error}=await sb.from('aic_manga_projects').select('id,owner_id,title,synopsis,style_notes,status,created_at,updated_at').order('updated_at',{ascending:false}).limit(100);
   if(error){target.innerHTML='<div class="empty">Projeler alınamadı. Manga Studio migration kurulmalı. '+esc(error.message)+'</div>';return;}
-  target.innerHTML=(data||[]).length?data.map(p=>'<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><span class="small muted">'+esc(p.status)+'</span></div><p>'+esc(p.synopsis||'Özet eklenmemiş.')+'</p><button data-manga-open="'+esc(p.id)+'">Projeyi aç</button></article>').join(''):'<div class="empty">Henüz manga projen yok.</div>';
+  target.innerHTML=(data||[]).length?data.map(p=>'<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><span class="small muted">'+esc(p.status)+'</span></div><p>'+esc(p.synopsis||'Özet eklenmemiş.')+'</p><div class="row"><button data-manga-open="'+esc(p.id)+'">Projeyi aç</button><button data-manga-edit="'+esc(p.id)+'">Düzenle</button><button class="danger" data-manga-delete="'+esc(p.id)+'">Sil</button></div></article>').join(''):'<div class="empty">Henüz manga projen yok.</div>';
   target.querySelectorAll('[data-manga-open]').forEach(b=>b.addEventListener('click',()=>openMangaProject((data||[]).find(p=>p.id===b.dataset.mangaOpen))));
+  target.querySelectorAll('[data-manga-edit]').forEach(b=>b.addEventListener('click',()=>editMangaProject((data||[]).find(p=>p.id===b.dataset.mangaEdit))));
+  target.querySelectorAll('[data-manga-delete]').forEach(b=>b.addEventListener('click',()=>deleteMangaProject(b.dataset.mangaDelete)));
+}
+
+async function editMangaProject(project) {
+  if (!project || !session || !sb) return toast('Projeyi düzenlemek için giriş yapmalısın.');
+  const titleInput = prompt('Manga proje adı:', project.title);
+  if (titleInput === null) return;
+  const title = titleInput.trim();
+  if (!title || title.length > 120) return toast('Proje adı 1-120 karakter olmalı.');
+  const synopsisInput = prompt('Konu / özet:', project.synopsis || '');
+  if (synopsisInput === null) return;
+  const styleInput = prompt('Görsel tarz notları:', project.style_notes || '');
+  if (styleInput === null) return;
+  const {data,error} = await sb.from('aic_manga_projects').update({title,synopsis:synopsisInput.slice(0,5000),style_notes:styleInput.slice(0,2000),updated_at:new Date().toISOString()}).eq('id',project.id).eq('owner_id',session.user.id).select('id,owner_id,title,synopsis,style_notes,status,created_at,updated_at').maybeSingle();
+  if (error || !data) return toast('Manga projesi güncellenemedi: ' + (error?.message || 'Kayıt bulunamadı.'));
+  if (activeMangaProject?.id === project.id) { activeMangaProject=data; $('mangaEditorTitle').textContent=title; }
+  toast('Manga projesi güncellendi.');
+  await loadMangaProjects();
+}
+
+async function deleteMangaProject(projectId) {
+  if (!session || !sb) return;
+  if (!confirm('Bu manga projesi ve ona bağlı tüm sayfalar kalıcı olarak silinecek. Devam edilsin mi?')) return;
+  const {data,error} = await sb.from('aic_manga_projects').delete().eq('id',projectId).eq('owner_id',session.user.id).select('id');
+  if (error) return toast('Manga projesi silinemedi: ' + error.message);
+  if (!data?.length) return toast('Proje bulunamadı veya silme yetkin yok.');
+  if (activeMangaProject?.id === projectId) { activeMangaProject=null; activeMangaPages=[]; $('mangaEditor').style.display='none'; }
+  toast('Manga projesi ve sayfaları silindi.');
+  await loadMangaProjects();
+}
+
+async function deleteMangaPage(pageNumber) {
+  if (!activeMangaProject || !session || !sb) return;
+  if (!confirm('Sayfa ' + pageNumber + ' silinsin mi? Bu işlem geri alınamaz.')) return;
+  const {data,error} = await sb.from('aic_manga_pages').delete().eq('project_id',activeMangaProject.id).eq('owner_id',session.user.id).eq('page_number',pageNumber).select('id');
+  if (error) return toast('Sayfa silinemedi: ' + error.message);
+  if (!data?.length) return toast('Sayfa bulunamadı veya silme yetkin yok.');
+  toast('Sayfa silindi.');
+  await openMangaProject(activeMangaProject);
 }
 
 async function openMangaProject(project) {
@@ -2619,8 +2659,9 @@ async function openMangaProject(project) {
 }
 
 function renderMangaPages() {
-  $('mangaPageList').innerHTML=activeMangaPages.length?'<h4>Kaydedilen sayfalar</h4>'+activeMangaPages.map(p=>'<article class="post"><b>Sayfa '+p.page_number+': '+esc(p.title||'Başlıksız')+'</b><p class="small">'+esc(p.script.slice(0,220))+'</p><button data-manga-page="'+p.page_number+'">Düzenle</button></article>').join(''):'<div class="empty">Henüz kaydedilmiş sayfa yok.</div>';
-  $('mangaPageList').querySelectorAll('[data-manga-page]').forEach(b=>b.addEventListener('click',()=>{const p=activeMangaPages.find(x=>x.page_number===Number(b.dataset.mangaPage));if(!p)return;$('mangaPageNumber').value=p.page_number;$('mangaPageTitle').value=p.title||'';$('mangaPageScript').value=p.script||'';$('mangaPanels').value=(Array.isArray(p.panels)?p.panels:[]).map(x=>x.description||'').join('\n');}));
+  $('mangaPageList').innerHTML=activeMangaPages.length?'<h4>Kaydedilen sayfalar</h4>'+activeMangaPages.map(p=>'<article class="post"><b>Sayfa '+p.page_number+': '+esc(p.title||'Başlıksız')+'</b><p class="small">'+esc(p.script.slice(0,220))+'</p><div class="row"><button data-manga-page="'+p.page_number+'">Düzenle</button><button class="danger" data-manga-page-delete="'+p.page_number+'">Sil</button></div></article>').join(''):'<div class="empty">Henüz kaydedilmiş sayfa yok.</div>';
+  $('mangaPageList').querySelectorAll('[data-manga-page]').forEach(b=>b.addEventListener('click',()=>{const p=activeMangaPages.find(x=>x.page_number===Number(b.dataset.mangaPage));if(!p)return;$('mangaPageNumber').value=p.page_number;$('mangaPageTitle').value=p.title||'';$('mangaPageScript').value=p.script||'';$('mangaPanels').value=(Array.isArray(p.panels)?p.panels:[]).map(x=>x.description||'').join('\\n');}));
+  $('mangaPageList').querySelectorAll('[data-manga-page-delete]').forEach(b=>b.addEventListener('click',()=>deleteMangaPage(Number(b.dataset.mangaPageDelete))));
 }
 
 async function saveMangaPage() {
