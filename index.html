@@ -2150,9 +2150,10 @@ function postHtml(p, names, withDelete) {
   const who = n ? (n.display_name || ('@' + n.username)) : 'Kullanıcı';
   const mine = session && session.user.id === p.user_id;
   const del = (withDelete && mine) ? '<button class="danger" data-del="' + esc(p.id) + '">Sil</button>' : '';
+  const report = (!mine && session) ? '<button data-report-type="post" data-report-id="' + esc(p.id) + '">Bildir</button>' : '';
   return '<article class="post"><b>' + esc(who) + '</b>' +
     '<div class="small muted">' + esc(new Date(p.created_at).toLocaleString('tr-TR')) + '</div>' +
-    '<p>' + esc(p.content) + '</p>' + del + '</article>';
+    '<p>' + esc(p.content) + '</p><div class="row">' + del + report + '</div></article>';
 }
 
 async function loadPosts() {
@@ -2163,6 +2164,7 @@ async function loadPosts() {
     ? list.map(p => postHtml(p, names, true)).join('')
     : '<div class="empty">Henüz gönderi yok.</div>';
   $('postList').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => deletePost(b.dataset.del)));
+  $('postList').querySelectorAll('[data-report-type]').forEach(b => b.addEventListener('click', () => submitContentReport(b.dataset.reportType,b.dataset.reportId)));
 }
 
 async function loadHomePosts() {
@@ -2170,6 +2172,23 @@ async function loadHomePosts() {
   $('homePosts').innerHTML = err
     ? '<div class="empty">' + esc(err) + '</div>'
     : (list.length ? list.map(p => postHtml(p, names, false)).join('') : '<div class="empty">Henüz gönderi yok.</div>');
+}
+
+async function submitContentReport(targetType,targetId) {
+  if(!session||!sb)return toast('Bildirim göndermek için giriş yapmalısın.');
+  if(!['post','project'].includes(targetType)||!targetId)return toast('Geçersiz içerik bildirimi.');
+  const details=window.prompt('Bu içeriği neden bildiriyorsun? Kısaca açıkla (en fazla 1500 karakter):');
+  if(details===null)return;
+  const clean=details.trim().slice(0,1500);
+  if(clean.length<5)return toast('Lütfen en az 5 karakterlik bir açıklama yaz.');
+  try{
+    const {error}=await sb.from('aic_content_reports').insert({
+      reporter_id:session.user.id,target_type:targetType,target_id:String(targetId),reason:'other',details:clean
+    });
+    if(error&&error.code==='23505')return toast('Bu içerik için daha önce bildirim göndermişsin.');
+    if(error)throw error;
+    toast('Bildirimin ekibe iletildi. Teşekkürler.');
+  }catch(e){toast('Bildirim gönderilemedi: '+(e.message||'Bağlantı hatası'));}
 }
 
 async function addPost() {
@@ -2286,11 +2305,12 @@ function renderProjectList() {
     return '<article class="post"><div class="row" style="justify-content:space-between"><b>'+esc(p.title)+'</b><b>'+esc(price)+'</b></div>'+
       '<div class="small muted">'+esc(p.category)+' · '+esc(new Date(p.created_at).toLocaleDateString('tr-TR'))+'</div>'+
       '<p>'+esc(p.description)+'</p><div class="row">'+projectLink+
-      (own ? '<span class="small muted">Senin projen</span><button class="danger" data-project-del="'+esc(p.id)+'">Projeyi kaldır</button>' : '')+
+      (own ? '<span class="small muted">Senin projen</span><button class="danger" data-project-del="'+esc(p.id)+'">Projeyi kaldır</button>' : (session ? '<button data-report-type="project" data-report-id="'+esc(p.id)+'">Bildir</button>' : ''))+
       (Number(p.price_try)>0 ? '<span class="small muted">Satın alma: ödeme altyapısı bekleniyor</span>' : '')+
       '</div></article>';
   }).join('') : '<div class="empty">Bu filtrede henüz proje yok.</div>';
   $('projectList').querySelectorAll('[data-project-del]').forEach(b => b.addEventListener('click', () => deleteProject(b.dataset.projectDel)));
+  $('projectList').querySelectorAll('[data-report-type]').forEach(b => b.addEventListener('click', () => submitContentReport(b.dataset.reportType,b.dataset.reportId)));
 }
 
 async function deleteProject(id) {
