@@ -94,7 +94,11 @@ assert.match(html, /version:2/, 'Personal data export must use the expanded vers
 for (const table of ['aic_ai_conversations','aic_ai_messages','aic_server_members','aic_server_channels','aic_server_messages','aic_creator_archive','aic_direct_message_attachments']) {
   assert.match(html, new RegExp(table), 'Personal data backup must include ' + table + '.');
 }
-assert.match(html, /JSON dosyasına geri yükleme özelliği bulunmaz|JSON'u geri yükleme özelliği bulunmaz/, 'Backup must clearly disclose that restore/import is not implemented.');
+assert.match(html, /id="dataImportFile"/, 'Personal data page must expose a JSON backup import input.');
+assert.match(html, /async function importUserData\(/, 'Personal data page must restore local preferences from a valid backup.');
+assert.match(html, /backup\.account\.id!==session\.user\.id/, 'Backup import must reject files belonging to another account.');
+assert.match(html, /allowedTools=new Set\(STUDIO_TOOLS\.map/, 'Backup import must allow-list restored studio tool identifiers.');
+assert.match(html, /Bulut kayıtlarına dokunulmadı/, 'Backup import must disclose that cloud records are not restored.');
 assert.match(html, /visibility','public|eq\('visibility','public'\)/, 'Friend search must explicitly limit results to public profiles.');
 assert.match(html, /aiModelRequestId/, 'Provider model requests must ignore stale responses.');
 assert.match(html, /button.disabled=true;\$\('btnAiNewChat'\)\.disabled=true/, 'AI send must prevent duplicate submissions and chat switching.');
