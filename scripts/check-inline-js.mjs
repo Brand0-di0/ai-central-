@@ -133,7 +133,7 @@ assert.match(html, /async function reviewModerationReport\(/, 'The owner must be
 assert.match(html, /id="moderationReportList"/, 'The owner moderation inbox must have a visible target.');
 const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
 assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
-assert.match(moderationMigration, /reporter_id = \(select auth\.uid\(\)\)/, 'Report creation and reads must be bound to the signed-in reporter.');
+assert.match(moderationMigration, /\(select auth\.uid\(\)\) = reporter_id/, 'Report creation and reads must be bound to the signed-in reporter.');
 assert.match(moderationMigration, /unique \(reporter_id, target_type, target_id\)/i, 'Duplicate reports for the same target must be prevented.');
 assert.match(moderationMigration, /create table if not exists public\.aic_moderation_audit/i, 'Moderation decisions must have an audit trail.');
 assert.match(moderationMigration, /revoke all on public\.aic_moderation_audit from anon, authenticated/i, 'Moderation audit details must never be client-readable.');
