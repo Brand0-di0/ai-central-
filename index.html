@@ -2742,7 +2742,7 @@ async function exportUserData(){
   const button=$('btnExportData');button.disabled=true;status.textContent='Hesabındaki erişilebilir veriler toplanıyor...';
   try{
     const uid=session.user.id;
-    const [p,posts,projects,friends,conversations,feedback,beta,entitlements,aiConversations,archive,memberships]=await Promise.all([
+    const [p,posts,projects,friends,conversations,feedback,beta,entitlements,aiConversations,archive,memberships,mangaProjects,mangaPages,workflows,workflowInstalls,vaultFiles]=await Promise.all([
       sb.from('profiles').select('*').eq('id',uid).maybeSingle(),
       fetchAllRows(()=>sb.from('posts').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'Gönderiler'),
       fetchAllRows(()=>sb.from('projects').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Projeler'),
@@ -2753,9 +2753,14 @@ async function exportUserData(){
       fetchAllRows(()=>sb.from('beta_entitlements').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'Plan kayıtları'),
       fetchAllRows(()=>sb.from('aic_ai_conversations').select('*').eq('user_id',uid).order('created_at',{ascending:true}),'AIC sohbetleri'),
       fetchAllRows(()=>sb.from('aic_creator_archive').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Üretici arşivi'),
-      fetchAllRows(()=>sb.from('aic_server_members').select('server_id,role,joined_at').eq('user_id',uid),'Sunucu üyelikleri')
+      fetchAllRows(()=>sb.from('aic_server_members').select('server_id,role,joined_at').eq('user_id',uid),'Sunucu üyelikleri'),
+      fetchAllRows(()=>sb.from('aic_manga_projects').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Manga projeleri'),
+      fetchAllRows(()=>sb.from('aic_manga_pages').select('*').eq('owner_id',uid).order('page_number',{ascending:true}),'Manga sayfaları'),
+      fetchAllRows(()=>sb.from('aic_workflows').select('*').eq('owner_id',uid).order('created_at',{ascending:true}),'Yayınladığın iş akışları'),
+      fetchAllRows(()=>sb.from('aic_workflow_installs').select('*').eq('user_id',uid).order('installed_at',{ascending:true}),'Kurulu iş akışları'),
+      sb.storage.from(AIC_FILE_BUCKET).list(uid,{limit:1000})
     ]);
-    for(const [label,q] of [['profil',p],['beta erişimi',beta]])if(q.error)throw new Error(label+' dışa aktarılamadı: '+q.error.message);
+    for(const [label,q] of [['profil',p],['beta erişimi',beta],['özel dosyalar',vaultFiles]])if(q.error)throw new Error(label+' dışa aktarılamadı: '+q.error.message);
     const convs=conversations,convIds=convs.map(x=>x.id);
     const aiConvs=aiConversations,aiIds=aiConvs.map(x=>x.id);
     const serverIds=[...new Set(memberships.map(x=>x.server_id))];
@@ -2780,13 +2785,16 @@ async function exportUserData(){
         direct_conversations:convs,direct_messages:dmMessages,direct_message_attachments:dmAttachments,
         ai_conversations:aiConvs,ai_messages:aiMessages,
         server_memberships:memberships,servers,server_channels:channels,server_messages:serverMessages,
-        creator_archive:archive
+        creator_archive:archive,
+        manga_projects:mangaProjects,manga_pages:mangaPages,
+        workflows,workflow_installs:workflowInstalls,
+        private_file_metadata:(vaultFiles.data||[]).filter(x=>x.name&&!x.name.startsWith('.')).map(x=>({name:x.name,mime_type:x.metadata?.mimetype||null,size_bytes:x.metadata?.size||null,created_at:x.created_at||null}))
       },
       notes:[
         'Bu dosya, hesabınla erişebildiğin kayıtları içerir; erişim izni olmayan veya silinmiş kayıtlar dahil değildir.',
         'Özel mesajlar ve AIC sohbetleri başka kişilere ait mesajları da içerebilir. Dosyayı gizli tut.',
         'Dosya eki kayıtları yalnızca metadata içerir; özel depolamadaki dosya içerikleri bu JSON dosyasına kopyalanmaz.',
-        'Bu yedek şu an geri yükleme/import dosyası değildir.'
+        'Manga projeleri, sayfaları, yayınladığın iş akışları ve kurulumların aynı hesaba geri yüklenebilir. Dosyaların içerikleri değil, yalnızca metadata listesi eklenir.'
       ]
     };
     const blob=new Blob([JSON.stringify(backupData,null,2)],{type:'application/json'});
@@ -2795,7 +2803,7 @@ async function exportUserData(){
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
     const total=posts.length+projects.length+friends.length+convs.length+dmMessages.length+aiConvs.length+aiMessages.length+memberships.length+channels.length+serverMessages.length+archive.length+feedback.length;
-    status.textContent='Yedek indirildi. '+total.toLocaleString('tr-TR')+' kayıt ve yerel tercihler JSON dosyasına eklendi. Dosya eklerinin kendisi dahil değildir.';
+    status.textContent='Yedek indirildi. '+total.toLocaleString('tr-TR')+' kayıt, '+mangaProjects.length+' manga projesi, '+mangaPages.length+' manga sayfası, '+workflows.length+' iş akışı ve '+(vaultFiles.data||[]).length+' dosya metadata kaydı eklendi. Dosya içerikleri dahil değildir.';
     toast('Kişisel veri yedeği indirildi.');
   }catch(e){
     status.textContent='Yedek oluşturulamadı: '+(e.message||'Bilinmeyen hata');
