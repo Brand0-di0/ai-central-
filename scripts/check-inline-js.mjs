@@ -144,6 +144,16 @@ assert.match(mangaStorageMigration, /create table if not exists public\.aic_mang
 assert.match(mangaStorageMigration, /create table if not exists public\.aic_manga_pages/i, 'Manga page scripts and panels must be stored in the database.');
 assert.match(mangaStorageMigration, /bucket_id='aic-user-files'/i, 'Private file storage policies must be bucket-scoped.');
 assert.match(mangaStorageMigration, /\(storage\.foldername\(name\)\)\[1\]=\(select auth\.uid\(\)\)::text/i, 'Private file access must be restricted to the owner storage folder.');
+assert.match(html, /id="page-workflows"/, 'The workflow marketplace page must exist.');
+assert.match(html, /async function publishWorkflow\(/, 'Users must be able to publish declarative workflows.');
+assert.match(html, /async function installWorkflow\(/, 'Users must be able to install workflows.');
+assert.match(html, /async function uninstallWorkflow\(/, 'Users must be able to uninstall workflows.');
+assert.match(html, /function useWorkflow\(/, 'Installed workflow prompts must be usable in AI Workspace.');
+const workflowMigration = readFileSync('supabase/migrations/20261218000400_aic_workflow_marketplace.sql', 'utf8');
+assert.match(workflowMigration, /create table if not exists public\.aic_workflows/i, 'Workflow catalog must be persisted.');
+assert.match(workflowMigration, /create table if not exists public\.aic_workflow_installs/i, 'Workflow installs must be persisted per user.');
+assert.match(workflowMigration, /owner_id=\(select auth\.uid\(\)\)/i, 'Only workflow owners may publish or edit their own workflows.');
+assert.match(workflowMigration, /user_id=\(select auth\.uid\(\)\)/i, 'Workflow installs must be private to the installing user.');
 const moderationMigration = readFileSync('supabase/migrations/20261218000200_aic_reporting_moderation.sql', 'utf8');
 assert.match(moderationMigration, /create table if not exists public\.aic_content_reports/i, 'Users must have a content reporting record.');
 assert.match(moderationMigration, /\(select auth\.uid\(\)\) = reporter_id/, 'Report creation and reads must be bound to the signed-in reporter.');
