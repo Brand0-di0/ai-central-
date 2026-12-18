@@ -986,23 +986,21 @@ async function sendBetaFeedback() {
   const message = $('feedbackMessage').value.trim();
   if (title.length < 4 || title.length > 100) return toast('Başlık 4-100 karakter olmalı.');
   if (message.length < 10 || message.length > 3000) return toast('Açıklama 10-3000 karakter olmalı.');
-  $('btnSendFeedback').disabled = true;
-  $('feedbackStatus').textContent = 'Gönderiliyor...';
-  const {error} = await sb.from('beta_feedback').insert({
-    user_id: session.user.id,
-    category: $('feedbackCategory').value,
-    severity: $('feedbackSeverity').value,
-    title, message
-  });
-  $('btnSendFeedback').disabled = false;
-  if (error) {
-    $('feedbackStatus').textContent = 'Gönderilemedi. Beta geri bildirim veritabanı kurulmamış olabilir.';
-    return toast('Geri bildirim gönderilemedi.');
-  }
-  $('feedbackTitle').value = '';
-  $('feedbackMessage').value = '';
-  $('feedbackStatus').textContent = 'Teşekkürler! Geri bildirimin AIC ekibine ulaştı.';
-  toast('Geri bildirimin gönderildi.');
+  const button=$('btnSendFeedback');button.disabled=true;
+  $('feedbackStatus').textContent='Gönderiliyor...';
+  try{
+    const {error}=await sb.from('beta_feedback').insert({
+      user_id:session.user.id,category:$('feedbackCategory').value,
+      severity:$('feedbackSeverity').value,title,message
+    });
+    if(error)throw error;
+    $('feedbackTitle').value='';$('feedbackMessage').value='';
+    $('feedbackStatus').textContent='Teşekkürler! Geri bildirimin AIC ekibine ulaştı.';
+    toast('Geri bildirimin gönderildi.');
+  }catch(e){
+    $('feedbackStatus').textContent='Gönderilemedi: '+(e.message||'Bağlantı hatası');
+    toast('Geri bildirim gönderilemedi.');
+  }finally{button.disabled=false;}
 }
 
 async function loadPrivateViewers() {
@@ -1116,55 +1114,55 @@ function renderProfile() {
 
 async function uploadProfileAvatar() {
   if (!session || !betaAccess || !profile) return toast('Fotoğraf yüklemek için aktif beta erişimi gerekli.');
-  const file = $('pAvatarFile').files && $('pAvatarFile').files[0];
-  if (!file) return toast('Önce bir fotoğraf seç.');
-  const allowed = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
-  if (!allowed[file.type]) return toast('Yalnızca JPG, PNG veya WEBP fotoğraf yükleyebilirsin.');
-  if (file.size > 3 * 1024 * 1024) return toast('Fotoğraf en fazla 3 MB olabilir.');
-  $('btnUploadAvatar').disabled = true;
-  $('avatarStatus').textContent = 'Fotoğraf yükleniyor...';
-  const path = session.user.id + '/avatar/avatar-' + Date.now() + '.' + allowed[file.type];
-  const {error:uploadError} = await sb.storage.from('aic-avatars').upload(path,file,{
-    cacheControl:'3600',upsert:false,contentType:file.type
-  });
-  if (uploadError) {
-    $('btnUploadAvatar').disabled = false;
-    $('avatarStatus').textContent = 'Yükleme başarısız.';
-    return toast('Fotoğraf yüklenemedi: ' + uploadError.message);
-  }
-  const {error:profileError} = await sb.from('profiles').update({avatar_path:path}).eq('id',session.user.id);
-  $('btnUploadAvatar').disabled = false;
-  if (profileError) {
-    $('avatarStatus').textContent = 'Fotoğraf yüklendi ancak profile bağlanamadı.';
-    return toast('Profil güncellenemedi: ' + profileError.message);
-  }
-  profile.avatar_path = path;
-  $('pAvatarFile').value = '';
-  $('avatarStatus').textContent = 'Profil fotoğrafın güncellendi.';
-  renderProfile();
-  toast('Profil fotoğrafı güncellendi.');
+  const file=$('pAvatarFile').files&&$('pAvatarFile').files[0];
+  if(!file)return toast('Önce bir fotoğraf seç.');
+  const allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+  if(!allowed[file.type])return toast('Yalnızca JPG, PNG veya WEBP fotoğraf yükleyebilirsin.');
+  if(file.size<1||file.size>3*1024*1024)return toast('Fotoğraf 1 bayt-3 MB arasında olmalı.');
+  const button=$('btnUploadAvatar'),uid=session.user.id;
+  button.disabled=true;$('avatarStatus').textContent='Fotoğraf yükleniyor...';
+  const path=uid+'/avatar/avatar-'+Date.now()+'.'+allowed[file.type];
+  let uploaded=false;
+  try{
+    const {error:uploadError}=await sb.storage.from('aic-avatars').upload(path,file,{
+      cacheControl:'3600',upsert:false,contentType:file.type
+    });
+    if(uploadError)throw uploadError;
+    uploaded=true;
+    const {error:profileError}=await sb.from('profiles').update({avatar_path:path}).eq('id',uid);
+    if(profileError)throw profileError;
+    profile.avatar_path=path;$('pAvatarFile').value='';
+    $('avatarStatus').textContent='Profil fotoğrafın güncellendi.';
+    renderProfile();toast('Profil fotoğrafı güncellendi.');
+  }catch(e){
+    if(uploaded)await sb.storage.from('aic-avatars').remove([path]).catch(()=>{});
+    $('avatarStatus').textContent='Fotoğraf güncellenemedi: '+(e.message||'Bağlantı hatası');
+    toast('Fotoğraf yüklenemedi veya profile bağlanamadı.');
+  }finally{button.disabled=false;}
 }
 
 async function saveProfile() {
-  if (!session || !betaAccess) return toast('Bu işlem için aktif beta erişimi gerekli.');
-  const un = $('pUser').value.trim().replace(/^@/, '');
-  const dn = $('pName').value.trim().slice(0, 32) || un;
-  if (!USERNAME_RE.test(un)) return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
-  if (rejectReservedDioName()) return;
-  const visibility = $('pVisibility').value;
-  if (!['public','friends','private'].includes(visibility)) return toast('Geçersiz görünürlük seçimi.');
-  const {error} = await sb.from('profiles').update({display_name: dn, username: un, visibility}).eq('id', session.user.id);
-  if (error) {
-    const message = String(error.message || '');
-    if (error.code === '23505') return toast('Bu kullanıcı adı alınmış.');
-    if (message.includes('AIC_USERNAME_COOLDOWN')) return toast('Kullanıcı adını yalnızca 7 günde bir değiştirebilirsin.');
-    if (message.includes('AIC_DISPLAY_NAME_LIMIT')) return toast('Görünen adını 3 gün içinde en fazla 2 kez değiştirebilirsin.');
-    return toast('Kaydedilemedi: ' + message);
-  }
-  profile = Object.assign({}, profile, {display_name: dn, username: un, visibility});
-  renderAuth();
-  renderProfile();
-  toast('Profil kaydedildi.');
+  if(!session||!betaAccess)return toast('Bu işlem için aktif beta erişimi gerekli.');
+  const un=$('pUser').value.trim().replace(/^@/,'');
+  const dn=$('pName').value.trim().slice(0,32)||un;
+  if(!USERNAME_RE.test(un))return toast('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ . -');
+  if(rejectReservedDioName())return;
+  const visibility=$('pVisibility').value;
+  if(!['public','friends','private'].includes(visibility))return toast('Geçersiz görünürlük seçimi.');
+  const button=$('btnSaveProfile');button.disabled=true;
+  try{
+    const {error}=await sb.from('profiles').update({display_name:dn,username:un,visibility}).eq('id',session.user.id);
+    if(error){
+      const message=String(error.message||'');
+      if(error.code==='23505')throw new Error('Bu kullanıcı adı alınmış.');
+      if(message.includes('AIC_USERNAME_COOLDOWN'))throw new Error('Kullanıcı adını yalnızca 7 günde bir değiştirebilirsin.');
+      if(message.includes('AIC_DISPLAY_NAME_LIMIT'))throw new Error('Görünen adını 3 gün içinde en fazla 2 kez değiştirebilirsin.');
+      throw error;
+    }
+    profile=Object.assign({},profile,{display_name:dn,username:un,visibility});
+    renderAuth();renderProfile();toast('Profil kaydedildi.');
+  }catch(e){toast('Kaydedilemedi: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=false;}
 }
 
 /* ---------- AI Workspace / OpenRouter ---------- */
@@ -1719,14 +1717,19 @@ async function loadAicServerMessages() {
 }
 
 async function sendAicServerMessage() {
-  if (!activeServerChannelId || !session || !betaAccess) return toast('Önce bir sunucu kanalı seç.');
-  const content = $('serverMessageInput').value.trim();
-  if (!content) return;
-  if (content.length > 2000) return toast('Mesaj en fazla 2000 karakter olabilir.');
-  const {error} = await sb.from('aic_server_messages').insert({channel_id:activeServerChannelId,sender_id:session.user.id,content});
-  if (error) return toast('Mesaj gönderilemedi: ' + error.message);
-  $('serverMessageInput').value = '';
-  await loadAicServerMessages();
+  if(!activeServerChannelId||!session||!betaAccess)return toast('Önce bir sunucu kanalı seç.');
+  const input=$('serverMessageInput'),content=input.value.trim();
+  if(!content)return;
+  if(content.length>2000)return toast('Mesaj en fazla 2000 karakter olabilir.');
+  const channelId=activeServerChannelId,senderId=session.user.id,button=$('btnSendServerMessage');
+  button.disabled=true;
+  try{
+    const {error}=await sb.from('aic_server_messages').insert({channel_id:channelId,sender_id:senderId,content});
+    if(error)throw error;
+    if(input.value.trim()===content)input.value='';
+    if(activeServerChannelId===channelId)await loadAicServerMessages();
+  }catch(e){toast('Mesaj gönderilemedi: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=!activeServerChannelId||!session||!betaAccess;}
 }
 
 async function leaveAicServer() {
@@ -1744,21 +1747,21 @@ async function leaveAicServer() {
 
 /* ---------- Arkadaşlıklar ---------- */
 async function searchAicUsers() {
-  if (!session || !betaAccess) return toast('Bu alan için aktif beta erişimi gerekli.');
-  const q = $('friendSearchInput').value.trim().replace(/^@/, '');
-  if (q.length < 3) return toast('En az 3 karakterlik kullanıcı adı yaz.');
-  const target = $('friendSearchResults');
-  target.innerHTML = '<div class="empty">Aranıyor...</div>';
-  const {data,error} = await sb.from('profiles')
+  if(!session||!betaAccess)return toast('Bu alan için aktif beta erişimi gerekli.');
+  const q=$('friendSearchInput').value.trim().replace(/^@/,'').replace(/[%_]/g,'');
+  if(q.length<3)return toast('En az 3 karakterlik kullanıcı adı yaz.');
+  const target=$('friendSearchResults');target.innerHTML='<div class="empty">Aranıyor...</div>';
+  const {data,error}=await sb.from('profiles')
     .select('id,username,display_name')
-    .ilike('username', '%' + q + '%')
-    .limit(12);
-  if (error) { target.innerHTML = '<div class="empty">Arama yapılamadı: ' + esc(error.message) + '</div>'; return; }
-  const rows = (data || []).filter(p => p.id !== session.user.id);
-  target.innerHTML = rows.length ? rows.map(p =>
-    '<div class="post row" style="justify-content:space-between"><div><b>' + esc(p.display_name || p.username) + '</b><div class="small muted">@' + esc(p.username) + '</div></div><button data-friend-add="' + esc(p.id) + '">İstek gönder</button></div>'
-  ).join('') : '<div class="empty">Eşleşen herkese açık profil bulunamadı.</div>';
-  target.querySelectorAll('[data-friend-add]').forEach(b => b.addEventListener('click', () => friendAction('request', b.dataset.friendAdd)));
+    .eq('visibility','public')
+    .ilike('username','%'+q+'%')
+    .order('username',{ascending:true}).limit(12);
+  if(error){target.innerHTML='<div class="empty">Arama yapılamadı: '+esc(error.message)+'</div>';return;}
+  const rows=(data||[]).filter(p=>p.id!==session.user.id);
+  target.innerHTML=rows.length?rows.map(p=>
+    '<div class="post row" style="justify-content:space-between"><div><b>'+esc(p.display_name||p.username)+'</b><div class="small muted">@'+esc(p.username)+'</div></div><button data-friend-add="'+esc(p.id)+'">İstek gönder</button></div>'
+  ).join(''):'<div class="empty">Eşleşen herkese açık profil bulunamadı.</div>';
+  target.querySelectorAll('[data-friend-add]').forEach(b=>b.addEventListener('click',()=>friendAction('request',b.dataset.friendAdd)));
 }
 
 async function loadFriends() {
@@ -1918,15 +1921,19 @@ async function loadDirectMessages() {
 }
 
 async function sendDirectMessage() {
-  if (!session || !betaAccess || !activeDmId) return toast('Önce bir arkadaş sohbeti aç.');
-  const content = $('directMessageInput').value.trim();
-  if (!content) return;
-  if (content.length > 2000) return toast('Mesaj en fazla 2000 karakter olabilir.');
-  const {error} = await sb.from('aic_direct_messages').insert({conversation_id:activeDmId,sender_id:session.user.id,content});
-  if (error) return toast('Mesaj gönderilemedi: ' + error.message);
-  $('directMessageInput').value = '';
-  await loadDirectMessages();
-  await loadConversations();
+  if(!session||!betaAccess||!activeDmId)return toast('Önce bir arkadaş sohbeti aç.');
+  const input=$('directMessageInput'),content=input.value.trim();
+  if(!content)return;
+  if(content.length>2000)return toast('Mesaj en fazla 2000 karakter olabilir.');
+  const conversationId=activeDmId,senderId=session.user.id,button=$('btnSendDirectMessage');
+  button.disabled=true;
+  try{
+    const {error}=await sb.from('aic_direct_messages').insert({conversation_id:conversationId,sender_id:senderId,content});
+    if(error)throw error;
+    if(input.value.trim()===content)input.value='';
+    if(activeDmId===conversationId){await loadDirectMessages();await loadConversations();}
+  }catch(e){toast('Mesaj gönderilemedi: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=!activeDmId||!session||!betaAccess;}
 }
 
 async function sendDirectFile() {
@@ -1940,15 +1947,16 @@ async function sendDirectFile() {
   };
   if (!allowed[file.type]) return toast('Bu dosya türüne izin verilmiyor.');
   if (file.size < 1 || file.size > 8388608) return toast('Dosya 8 MB sınırını aşmamalı.');
+  const conversationId=activeDmId,senderId=session.user.id;
   $('btnSendDirectFile').disabled = true;
-  const path = activeDmId + '/' + session.user.id + '/' + crypto.randomUUID() + '.' + allowed[file.type];
+  const path = conversationId + '/' + senderId + '/' + crypto.randomUUID() + '.' + allowed[file.type];
   try {
     const {error:uploadError} = await sb.storage.from('aic-dm-files').upload(path,file,{
       cacheControl:'3600',upsert:false,contentType:file.type
     });
     if (uploadError) throw uploadError;
     const {data,error} = await sb.rpc('create_aic_dm_attachment_message',{
-      p_conversation_id:activeDmId,
+      p_conversation_id:conversationId,
       p_content:'📎 ' + file.name.slice(0,170),
       p_object_path:path,
       p_file_name:file.name.slice(0,180),
@@ -1961,8 +1969,7 @@ async function sendDirectFile() {
     }
     input.value = '';
     toast('Dosya güvenli biçimde gönderildi.');
-    await loadDirectMessages();
-    await loadConversations();
+    if(activeDmId===conversationId){await loadDirectMessages();await loadConversations();}
   } catch (e) {
     toast('Dosya gönderilemedi: ' + (e.message || 'Bilinmeyen hata'));
   } finally {
@@ -2016,15 +2023,18 @@ async function loadHomePosts() {
 }
 
 async function addPost() {
-  if (!session || !betaAccess) return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
-  const text = $('postInput').value.trim().slice(0, 800);
-  if (!text) return toast('Önce bir şey yaz.');
-  const {error} = await sb.from('posts').insert({user_id: session.user.id, content: text});
-  if (error) return toast('Paylaşılamadı: ' + error.message);
-  $('postInput').value = '';
-  toast('Gönderi paylaşıldı.');
-  loadPosts();
-  loadHomePosts();
+  if(!session||!betaAccess)return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
+  const input=$('postInput'),content=input.value.trim().slice(0,800);
+  if(!content)return toast('Önce bir şey yaz.');
+  const button=$('btnPost');button.disabled=true;
+  try{
+    const {error}=await sb.from('posts').insert({user_id:session.user.id,content});
+    if(error)throw error;
+    if(input.value.trim()===content)input.value='';
+    toast('Gönderi paylaşıldı.');
+    await Promise.all([loadPosts(),loadHomePosts()]);
+  }catch(e){toast('Paylaşılamadı: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=!session||!betaAccess;}
 }
 
 async function deletePost(id) {
@@ -2143,19 +2153,23 @@ async function deleteProject(id) {
 }
 
 async function publishProject() {
-  if (!session || !betaAccess) return toast('Proje yayınlamak için aktif beta erişimi gerekli.');
-  if (!sb) return toast('Veritabanı bağlantısı yok.');
-  const title=$('projectTitle').value.trim(), description=$('projectDescription').value.trim();
-  const project_url=$('projectUrl').value.trim(), category=$('projectNewCategory').value;
-  const price_try=Number($('projectPrice').value);
-  if (!title || !description || !project_url) return toast('Ad, açıklama ve proje bağlantısı gerekli.');
-  try { const u=new URL(project_url); if (!['https:','http:'].includes(u.protocol)) throw new Error(); }
-  catch(e) { return toast('Geçerli bir http/https proje bağlantısı gir.'); }
-  if (!Number.isFinite(price_try) || price_try<0 || price_try>100000) return toast('Fiyat 0-100.000 TL arasında olmalı.');
-  const {error}=await sb.from('projects').insert({owner_id:session.user.id,title,description,category,price_try,project_url});
-  if (error) return toast('Yayınlanamadı: '+error.message);
-  $('projectTitle').value=''; $('projectDescription').value=''; $('projectUrl').value=''; $('projectPrice').value='0';
-  updateCommissionPreview(); toast('Projen yayınlandı!'); loadProjects();
+  if(!session||!betaAccess)return toast('Proje yayınlamak için aktif beta erişimi gerekli.');
+  if(!sb)return toast('Veritabanı bağlantısı yok.');
+  const title=$('projectTitle').value.trim(),description=$('projectDescription').value.trim();
+  const project_url=$('projectUrl').value.trim(),category=$('projectNewCategory').value;
+  const priceRaw=$('projectPrice').value,price_try=Number(priceRaw);
+  if(!title||!description||!project_url)return toast('Ad, açıklama ve proje bağlantısı gerekli.');
+  try{const u=new URL(project_url);if(!['https:','http:'].includes(u.protocol))throw new Error();}
+  catch(_){return toast('Geçerli bir http/https proje bağlantısı gir.');}
+  if(priceRaw.trim()===''||!Number.isFinite(price_try)||price_try<0||price_try>100000)return toast('Fiyat 0-100.000 TL arasında olmalı.');
+  const button=$('btnPublishProject');button.disabled=true;
+  try{
+    const {error}=await sb.from('projects').insert({owner_id:session.user.id,title,description,category,price_try,project_url});
+    if(error)throw error;
+    $('projectTitle').value='';$('projectDescription').value='';$('projectUrl').value='';$('projectPrice').value='0';
+    updateCommissionPreview();toast('Projen yayınlandı!');await loadProjects();
+  }catch(e){toast('Yayınlanamadı: '+(e.message||'Bağlantı hatası'));}
+  finally{button.disabled=!session||!betaAccess;}
 }
 
 
@@ -2187,7 +2201,13 @@ function renderDesignStudio(){
 }
 function exportDesignPng(){
   const canvas=$('designCanvas');if(!canvas)return renderDesignStudio();
-  const link=document.createElement('a');link.download='aic-design-studio.png';link.href=canvas.toDataURL('image/png');link.click();toast('PNG tasarımı hazırlandı.');
+  try{
+    renderDesignStudio();
+    const url=canvas.toDataURL('image/png'),link=document.createElement('a');
+    link.download='aic-design-studio.png';link.href=url;
+    document.body.appendChild(link);link.click();link.remove();
+    toast('PNG tasarımı cihazına kaydedildi.');
+  }catch(e){toast('PNG dışa aktarılamadı: '+(e.message||'Tarayıcı hatası'));}
 }
 /* ---------- Kişisel veri yedeği ---------- */
 async function fetchAllRows(queryFactory,label){
