@@ -102,6 +102,13 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_guardian_runs",
     "aic_guardian_findings",
     "aic_guardian_proposals",
+    "aic_notifications",
+    "aic_content_reports",
+    "aic_moderation_audit",
+    "aic_manga_projects",
+    "aic_manga_pages",
+    "aic_workflows",
+    "aic_workflow_installs",
   ];
   for (const table of requiredTables) {
     const { error } = await admin.from(table).select("*", { head: true, count: "exact" }).limit(1);
@@ -126,6 +133,18 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
       detail: "aic-avatars deposu bulunamadı veya özel erişim ayarı doğrulanamadı.",
       recommendation: "Supabase Storage bölümünde aic-avatars deposunun private olduğunu ve RLS politikalarının etkin olduğunu elle kontrol et.",
       fingerprint: "avatar-bucket-private",
+    });
+  }
+
+  const { data: userFilesBucket, error: userFilesBucketError } = await admin.storage.getBucket("aic-user-files");
+  if (userFilesBucketError || !userFilesBucket || userFilesBucket.public) {
+    add({
+      severity: "warning",
+      category: "storage",
+      title: "Kişisel dosya deposu özel erişimde doğrulanamadı",
+      detail: "aic-user-files deposu bulunamadı veya private ayarı doğrulanamadı.",
+      recommendation: "Özel dosya deposunun varlığını, 20 MB sınırını ve kullanıcı klasörü RLS politikalarını elle doğrula. Guardian depoyu otomatik açmaz veya değiştirmez.",
+      fingerprint: "user-files-bucket-private",
     });
   }
 
