@@ -598,7 +598,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="card hide" id="serverWorkspace">
       <div class="row" style="justify-content:space-between">
         <div><h3 id="activeServerTitle">Sunucu</h3><p id="activeServerDescription" class="small muted"></p></div>
-        <button id="btnLeaveServer" class="danger">Sunucudan ayrıl</button>
+        <div class="row"><button id="btnEditServer" type="button" class="hide">Sunucuyu düzenle</button><button id="btnLeaveServer" class="danger">Sunucudan ayrıl</button></div>
       </div>
       <section class="card hide" id="serverMemberManager">
         <div class="row" style="justify-content:space-between"><h3>Üye yönetimi</h3><button id="btnReloadServerMembers" type="button">Yenile</button></div>
@@ -860,6 +860,7 @@ function bind() {
   $('btnCreateServerChannel').addEventListener('click', createAicServerChannel);
   $('btnReloadServerMembers').addEventListener('click', loadAicServerMembers);
   $('btnLeaveServer').addEventListener('click', leaveAicServer);
+  $('btnEditServer').addEventListener('click', editAicServerDetails);
   $('btnSendServerMessage').addEventListener('click', sendAicServerMessage);
   $('directMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDirectMessage(); } });
   $('btnAccent').addEventListener('click', () => saveTheme(null, $('accentInput').value));
@@ -1804,6 +1805,7 @@ async function openAicServer(serverId) {
   $('activeServerTitle').textContent = server.name;
   $('activeServerDescription').textContent = activeServerDescription;
   $('btnLeaveServer').classList.toggle('hide', membership.role === 'owner');
+  $('btnEditServer').classList.toggle('hide', membership.role !== 'owner');
   $('serverMemberManager').classList.toggle('hide', membership.role !== 'owner');
   if (membership.role === 'owner') await loadAicServerMembers();
   $('serverChannelName').disabled = !['owner','admin'].includes(membership.role);
@@ -1859,10 +1861,66 @@ async function loadAicServerChannels() {
   if (error) { target.innerHTML = '<div class="empty">Kanallar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
   const rows = data || [];
   target.innerHTML = rows.length ? rows.map(c =>
-    '<button class="channel-button" data-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '"># ' + esc(c.name) + '</button>'
+    '<div class="row" style="gap:6px;align-items:center"><button class="channel-button" style="flex:1" data-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '"># ' + esc(c.name) + (c.topic ? ' · ' + esc(c.topic) : '') + '</button>' +
+    (['owner','admin'].includes(activeServerRole) ? '<button type="button" data-edit-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '" data-channel-topic="' + esc(c.topic || '') + '">Düzenle</button><button type="button" class="danger" data-delete-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '">Sil</button>' : '') + '</div>'
   ).join('') : '<div class="empty">Bu sunucuda kanal yok.</div>';
   target.querySelectorAll('[data-server-channel]').forEach(b => b.addEventListener('click', () => openAicServerChannel(b.dataset.serverChannel,b.dataset.channelName)));
+  target.querySelectorAll('[data-edit-server-channel]').forEach(b => b.addEventListener('click', () => editAicServerChannel(b.dataset.editServerChannel,b.dataset.channelName,b.dataset.channelTopic)));
+  target.querySelectorAll('[data-delete-server-channel]').forEach(b => b.addEventListener('click', () => deleteAicServerChannel(b.dataset.deleteServerChannel,b.dataset.channelName)));
   if (rows.length && !activeServerChannelId) await openAicServerChannel(rows[0].id,rows[0].name);
+}
+
+async function editAicServerChannel(channelId, currentName, currentTopic) {
+  if (!activeServerId || !['owner','admin'].includes(activeServerRole)) return toast('Kanal düzenleme yetkin yok.');
+  const nameInput = prompt('Yeni kanal adı (2-32 karakter):', currentName);
+  if (nameInput === null) return;
+  const name = nameInput.trim().toLowerCase().replace(/\\s+/g,'-');
+  if (!/^[a-z0-9][a-z0-9_-]{1,31}$/.test(name)) return toast('Kanal adı 2-32 karakter olmalı.');
+  const topicInput = prompt('Kanal açıklaması (en fazla 180 karakter):', currentTopic || '');
+  if (topicInput === null) return;
+  const topic = topicInput.trim().slice(0,180);
+  const {error} = await sb.from('aic_server_channels').update({name,topic}).eq('id',channelId).eq('server_id',activeServerId);
+  if (error) return toast('Kanal güncellenemedi: ' + error.message);
+  if (activeServerChannelId === channelId) $('activeServerChannelTitle').textContent = '# ' + name;
+  toast('Kanal güncellendi.');
+  await loadAicServerChannels();
+}
+
+async function deleteAicServerChannel(channelId, channelName) {
+  if (!activeServerId || !['owner','admin'].includes(activeServerRole)) return toast('Kanal silme yetkin yok.');
+  if (!confirm('“' + channelName + '” kanalı ve içindeki mesajlar silinecek. Bu işlem geri alınamaz. Devam edilsin mi?')) return;
+  const serverId = activeServerId;
+  const {error} = await sb.from('aic_server_channels').delete().eq('id',channelId).eq('server_id',serverId);
+  if (error) return toast('Kanal silinemedi: ' + error.message);
+  if (activeServerChannelId === channelId) {
+    if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
+    activeServerChannelId = null;
+    $('activeServerChannelTitle').textContent = 'Bir kanal seç';
+    $('serverMessageList').innerHTML = '<div class="empty">Mesajları görmek için kanal seç.</div>';
+    $('serverMessageInput').disabled = true;
+    $('btnSendServerMessage').disabled = true;
+  }
+  toast('Kanal ve mesajları silindi.');
+  await loadAicServerChannels();
+}
+
+async function editAicServerDetails() {
+  if (!activeServerId || activeServerRole !== 'owner') return toast('Yalnızca sunucu sahibi düzenleyebilir.');
+  const nameInput = prompt('Sunucu adı (2-48 karakter):', activeServerName);
+  if (nameInput === null) return;
+  const name = nameInput.trim();
+  if (name.length < 2 || name.length > 48) return toast('Sunucu adı 2-48 karakter olmalı.');
+  const descriptionInput = prompt('Sunucu açıklaması (en fazla 500 karakter):', activeServerDescription);
+  if (descriptionInput === null) return;
+  const description = descriptionInput.trim().slice(0,500);
+  const {error} = await sb.from('aic_servers').update({name,description}).eq('id',activeServerId).eq('owner_id',session.user.id);
+  if (error) return toast('Sunucu güncellenemedi: ' + error.message);
+  activeServerName = name;
+  activeServerDescription = description;
+  $('activeServerTitle').textContent = name;
+  $('activeServerDescription').textContent = description;
+  toast('Sunucu bilgileri güncellendi.');
+  await loadAicServers();
 }
 
 async function createAicServerChannel() {
