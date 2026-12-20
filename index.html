@@ -119,8 +119,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button data-page="friends">♧ Arkadaşlar</button>
     <button data-page="messages">✉ Mesajlar</button>
     <button data-page="servers">▦ Sunucular</button>
-    <button data-soon="Design Studio">✧ Design Studio</button>
-    <button data-soon="Verilerim">⇩ Verilerim</button>
+    <button data-page="workspace" data-anchor="projectStudio">✧ Design Studio</button>
+    <button data-page="data">⇩ Verilerim</button>
   </nav>
 </aside>
 
@@ -533,11 +533,34 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
   </section>
 
-  <section class="page" id="page-soon">
+  <section class="page" id="page-data">
     <div class="card">
-      <h3 id="soonTitle"></h3>
-      <p class="muted">Bu özellik henüz hazır değil. Backend aşamasında eklenecek.</p>
+      <h3>⇩ Verilerim ve taşınabilirlik</h3>
+      <p class="muted">Hesabına ait verilerin bir kopyasını JSON olarak alabilir, görünüm ve yerel Proje Stüdyosu ayarlarını başka cihazdan içe aktarabilirsin.</p>
+      <div class="warn">Dışa aktarma, oturum açtığın hesabın erişebildiği kayıtları indirir. Dosyanı güvenli sakla; sohbet ve profil bilgileri içerebilir.</div>
+      <div class="row"><button class="primary" id="btnExportMyData" type="button">Hesap verilerimi dışa aktar</button></div>
+      <p class="small muted" id="dataExportStatus">Dışa aktarma yalnızca giriş yapmış ve beta erişimi olan hesaplarda kullanılabilir.</p>
     </div>
+    <div class="card">
+      <h3>⚙️ Ayarları içe aktar</h3>
+      <p class="small muted">Yalnızca AI Central tema tercihini ve Proje Stüdyosu araç listesini içe aktarır. Hesap kayıtlarını, sohbetleri, arkadaşları veya sunucu üyeliklerini değiştirmez.</p>
+      <label class="field">AI Central ayar dosyası (.json)
+        <input id="settingsImportFile" type="file" accept="application/json,.json">
+      </label>
+      <button id="btnImportSettings" type="button">Ayarları doğrula ve içe aktar</button>
+      <p class="small muted" id="settingsImportStatus">Önce bu cihazdan veya başka bir cihazdan alınmış AI Central ayar JSON dosyasını seç.</p>
+    </div>
+    <div class="card">
+      <h3>Veri güvenliği</h3>
+      <ul class="small muted">
+        <li>İçe aktarma dosyası otomatik çalıştırılmaz; yalnızca tanınan tema ve araç kimlikleri kabul edilir.</li>
+        <li>API anahtarları, oturum tokenları ve parolalar dışa aktarılmaz.</li>
+        <li>Silme ve hesap kapatma işlemleri bu ekrandan yapılmaz; bunlar için ayrı doğrulanmış hesap akışı gerekir.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="page" id="page-soon">
+    <div class="card"><h3 id="soonTitle"></h3><p class="muted">Bu alan henüz hazırlanıyor.</p></div>
   </section>
 </main>
 
@@ -558,7 +581,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular', data: 'Verilerim'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -638,6 +661,8 @@ function bind() {
   document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => saveTheme(b.dataset.theme, null)));
   $('menuBtn').addEventListener('click', () => setSide(!document.body.classList.contains('open')));
   $('scrim').addEventListener('click', () => setSide(false));
+  $('btnExportMyData').addEventListener('click', exportMyData);
+  $('btnImportSettings').addEventListener('click', importAicSettings);
   $('btnLogin').addEventListener('click', login);
   $('btnSignup').addEventListener('click', createBetaAccount);
   $('btnBetaLogout').addEventListener('click', logout);
@@ -2051,6 +2076,78 @@ function go(id) {
   if (id === 'servers') loadAicServers();
   if (id === 'workspace') loadAiModels();
   if (id === 'beta-admin') loadGuardianReports();
+  if (id === 'data') $('dataExportStatus').textContent = session ? 'Hesap verilerini dışa aktarabilirsin.' : 'Önce giriş yapmalısın.';
+  if (id === 'workspace' && document.querySelector('[data-anchor="projectStudio"]')?.dataset.anchor) {
+    const anchorButton = document.querySelector('[data-anchor="projectStudio"].active');
+    if (anchorButton) setTimeout(() => $('projectStudio').scrollIntoView({behavior:'smooth',block:'start'}), 80);
+  }
+}
+
+async function exportMyData() {
+  if (!session || !betaAccess || !sb) return toast('Dışa aktarma için giriş ve beta erişimi gerekli.');
+  const status = $('dataExportStatus');
+  status.textContent = 'Hesap kayıtları güvenli şekilde okunuyor...';
+  const userId = session.user.id;
+  const result = {format:'aic-user-export',version:1,exported_at:new Date().toISOString(),account:{id:userId,email:session.user.email||null},local_settings:{theme:readTheme(),studio:readStudioProject()},data:{},notes:['API anahtarları, parolalar ve oturum tokenları bu dosyaya dahil edilmez.','Yalnızca bu hesabın Supabase Row Level Security kurallarıyla okuyabildiği kayıtlar dışa aktarılır.']};
+  const jobs = [
+    ['profile', () => sb.from('profiles').select('*').eq('id',userId).maybeSingle()],
+    ['posts', () => sb.from('posts').select('*').eq('user_id',userId).limit(1000)],
+    ['projects', () => sb.from('projects').select('*').eq('owner_id',userId).limit(1000)],
+    ['ai_conversations', () => sb.from('aic_ai_conversations').select('*').eq('user_id',userId).limit(1000)]
+  ];
+  const errors = [];
+  for (const [key,run] of jobs) {
+    try {
+      const {data,error} = await run();
+      if (error) errors.push(key + ': ' + error.message);
+      else result.data[key] = data ?? [];
+    } catch (error) { errors.push(key + ': ' + (error?.message || 'Okuma hatası')); }
+  }
+  if (errors.length) result.export_warnings = errors;
+  const blob = new Blob([JSON.stringify(result,null,2)],{type:'application/json;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'ai-central-verilerim-' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  status.textContent = errors.length ? 'Dosya indirildi; bazı tablolar erişim politikası nedeniyle atlandı: ' + errors.join(' · ') : 'Dışa aktarma tamamlandı. Dosyanı güvenli sakla.';
+  toast('Hesap veri dosyan hazır.');
+}
+
+function importAicSettings() {
+  const file = $('settingsImportFile').files?.[0];
+  const status = $('settingsImportStatus');
+  if (!file) return toast('Önce JSON dosyası seç.');
+  if (file.size > 1024 * 1024) return toast('Ayar dosyası 1 MB sınırını aşamaz.');
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''));
+      if (parsed?.format !== 'aic-user-export' || parsed?.version !== 1 || !parsed.local_settings) throw new Error('Desteklenmeyen dosya biçimi.');
+      const incomingTheme = parsed.local_settings.theme;
+      const incomingStudio = parsed.local_settings.studio;
+      if (!incomingTheme || typeof incomingTheme !== 'object' || !incomingStudio || typeof incomingStudio !== 'object') throw new Error('Ayar verisi eksik.');
+      const themeName = ['forest','violet','ember'].includes(incomingTheme.theme) ? incomingTheme.theme : 'forest';
+      const accent = typeof incomingTheme.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(incomingTheme.accent) ? incomingTheme.accent : null;
+      const validToolIds = new Set(STUDIO_TOOLS.map(tool => tool.id));
+      const tools = Array.isArray(incomingStudio.tools) ? [...new Set(incomingStudio.tools.filter(id => typeof id === 'string' && validToolIds.has(id)))].slice(0,STUDIO_TOOLS.length) : [];
+      const validPack = STUDIO_PACKS.some(pack => pack.id === incomingStudio.pack) ? incomingStudio.pack : null;
+      const name = typeof incomingStudio.name === 'string' ? incomingStudio.name.slice(0,80) : '';
+      localStorage.setItem(THEME_KEY,JSON.stringify({theme:themeName,accent}));
+      localStorage.setItem(STUDIO_PROJECT_KEY,JSON.stringify({name,tools,pack:validPack}));
+      studioProject = {name,tools,pack:validPack};
+      applyTheme();
+      $('studioProjectName').value = name;
+      renderStudioSelected();
+      status.textContent = 'Tema ve Proje Stüdyosu ayarları içe aktarıldı. Hesap verilerine dokunulmadı.';
+      toast('Ayarlar içe aktarıldı.');
+    } catch (error) {
+      status.textContent = 'Dosya içe aktarılamadı: ' + (error?.message || 'Geçersiz JSON');
+      toast('Ayar dosyası geçersiz.');
+    }
+  };
+  reader.onerror = () => { status.textContent = 'Dosya okunamadı.'; };
+  reader.readAsText(file);
 }
 
 function showSoon(name) {
