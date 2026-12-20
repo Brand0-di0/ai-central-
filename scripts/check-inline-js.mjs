@@ -20,6 +20,10 @@ assert.match(html, /projects:\s*'Proje Pazarı'/, 'Project page must be register
 assert.match(html, /workspace:\s*'AI Çalışma Alanı'/, 'AI workspace page must be registered in navigation.');
 assert.match(html, /data-page="data"/, 'Verilerim must be an active beta page, not a placeholder.');
 assert.match(html, /async function exportMyData\(/, 'Users must be able to export their own account data.');
+assert.match(html, /aic_ai_messages/, 'User export must include AI conversation messages.');
+assert.match(html, /aic_direct_messages/, 'User export must include accessible direct messages.');
+assert.match(html, /aic_friendships/, 'User export must include the user's friendship records.');
+
 assert.match(html, /async function importAicSettings\(/, 'Users must be able to import validated local settings.');
 assert.match(html, /format !== 'aic-user-export'/, 'Settings import must validate the export format.');
 assert.match(html, /validToolIds\.has\(id\)/, 'Settings import must allowlist known Studio tool IDs.');
