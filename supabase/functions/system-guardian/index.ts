@@ -143,6 +143,9 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
   const criticalCount = findings.filter((x) => x.severity === "critical").length;
   const warningCount = findings.filter((x) => x.severity === "warning").length;
   const insertedFindings: string[] = [];
+  let createdProposals = 0;
+  let deduplicatedProposals = 0;
+  let proposalLookupFailures = 0;
   for (const finding of findings) {
     const { data, error } = await admin.from("aic_guardian_findings")
       .insert({ run_id: run.id, ...finding })
@@ -150,13 +153,50 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
       .single();
     if (error || !data) continue;
     insertedFindings.push(data.id);
-    await admin.from("aic_guardian_proposals").insert({
+
+    // Keep one pending review item per recurring finding fingerprint.
+    // Historical findings remain intact; reviewed/rejected proposals may be proposed again.
+    const { data: matchingFindings, error: findingLookupError } = await admin
+      .from("aic_guardian_findings")
+      .select("id")
+      .eq("fingerprint", finding.fingerprint)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (findingLookupError) {
+      proposalLookupFailures++;
+      continue;
+    }
+
+    const matchingFindingIds = (matchingFindings ?? []).map((row: { id: string }) => row.id);
+    let hasPendingProposal = false;
+    if (matchingFindingIds.length > 0) {
+      const { data: pendingProposal, error: proposalLookupError } = await admin
+        .from("aic_guardian_proposals")
+        .select("id")
+        .in("finding_id", matchingFindingIds)
+        .eq("status", "proposed")
+        .limit(1)
+        .maybeSingle();
+      if (proposalLookupError) {
+        proposalLookupFailures++;
+        continue;
+      }
+      hasPendingProposal = !!pendingProposal;
+    }
+
+    if (hasPendingProposal) {
+      deduplicatedProposals++;
+      continue;
+    }
+
+    const { error: proposalInsertError } = await admin.from("aic_guardian_proposals").insert({
       finding_id: data.id,
       title: `İnceleme: ${finding.title}`,
       description: finding.recommendation,
       proposed_action: { kind: "manual_review", automated_apply: false },
       status: "proposed",
     });
+    if (!proposalInsertError) createdProposals++;
   }
 
   const status = criticalCount > 0 ? "failed" : warningCount > 0 ? "warning" : "completed";
@@ -165,7 +205,9 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     finding_count: findings.length,
     critical_count: criticalCount,
     warning_count: warningCount,
-    proposal_count: insertedFindings.length,
+    proposal_count: createdProposals,
+    deduplicated_proposal_count: deduplicatedProposals,
+    proposal_lookup_failure_count: proposalLookupFailures,
   };
   const { error: updateError } = await admin.from("aic_guardian_runs")
     .update({ status, summary, completed_at: new Date().toISOString() })
