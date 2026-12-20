@@ -88,4 +88,8 @@ assert.match(html, /async function loadAiModels\(/, 'AI workspace must load prov
 assert.match(html, /async function sendAiMessage\(/, 'AI workspace must send chat requests.');
 assert.match(html, /20 istek/, 'AI workspace must disclose the hourly beta limit.');
 
+const gateway = readFileSync('supabase/functions/ai-gateway/index.ts', 'utf8');
+assert.match(gateway, /headers\["x-goog-api-key"\]\s*=\s*key/, 'Gemini API keys must be sent in the authentication header.');
+assert.doesNotMatch(gateway, /generativelanguage\.googleapis\.com\/v1beta\/models[^"'\n]*[?&]key=/, 'Gemini API keys must never be placed in request URLs.');
+
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, AI provider wiring, safe links, and client-key safety.');

@@ -28,7 +28,7 @@ async function models(p:Provider,key:string){
  let url="",headers:Record<string,string>={};
  if(p==="openai"){url="https://api.openai.com/v1/models";headers.Authorization="Bearer "+key;}
  if(p==="anthropic"){url="https://api.anthropic.com/v1/models?limit=100";headers={"x-api-key":key,"anthropic-version":"2023-06-01"};}
- if(p==="gemini")url="https://generativelanguage.googleapis.com/v1beta/models?key="+encodeURIComponent(key);
+ if(p==="gemini"){url="https://generativelanguage.googleapis.com/v1beta/models";headers["x-goog-api-key"]=key;}
  if(p==="openrouter"){url="https://openrouter.ai/api/v1/models";headers.Authorization="Bearer "+key;}
  const r=await fetch(url,{headers,signal:AbortSignal.timeout(20000)}),d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error("provider_auth_or_catalog_error");
@@ -48,7 +48,7 @@ async function runModel(p:Provider,key:string,model:string,msgs:Msg[]){
   url="https://api.anthropic.com/v1/messages";headers["x-api-key"]=key;headers["anthropic-version"]="2023-06-01";
   body={model,max_tokens:1200,system,messages:msgs};
  }else{
-  url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key);
+  url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent";headers["x-goog-api-key"]=key;
   body={systemInstruction:{parts:[{text:system}]},contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:1200,temperature:0.7}};
  }
  const r=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(45000)}),d=await r.json().catch(()=>({}));
