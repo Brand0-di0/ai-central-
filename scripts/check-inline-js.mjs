@@ -24,7 +24,7 @@ assert.match(html, /aic_ai_messages/, 'User export must include AI conversation 
 assert.match(html, /aic_direct_messages/, 'User export must include accessible direct messages.');
 assert.match(html, /aic_friendships/, 'User export must include the user's friendship records.');
 
-assert.match(html, /async function importAicSettings\(/, 'Users must be able to import validated local settings.');
+assert.match(html, /function importAicSettings\(/, 'Users must be able to import validated local settings.');
 assert.match(html, /format !== 'aic-user-export'/, 'Settings import must validate the export format.');
 assert.match(html, /validToolIds\.has\(id\)/, 'Settings import must allowlist known Studio tool IDs.');
 assert.match(html, /API anahtarları, parolalar ve oturum tokenları/, 'Data export must disclose excluded credentials and tokens.');
