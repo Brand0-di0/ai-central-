@@ -5,7 +5,7 @@
 
 ## Executive result
 
-**The closed-beta web app is deployed, and its core backend foundation is substantially present. It is not yet ready to be described as a fully verified, multi-user beta.** The latest frontend checks and GitHub Pages deployment succeeded on the latest verified main commit before this security-migration documentation update.
+**The closed-beta web app is deployed, and its core backend foundation is substantially present. It is not yet ready to be described as a fully verified, multi-user beta.** The latest verified main commit `9dee384a47fc5d0dd8cca0169a69420da4d03a02` passed frontend checks and its GitHub Pages deployment completed successfully.
 
 Do not start AIC implementation until the founder setup and security blockers below are reviewed and the real multi-account flows have been tested.
 
@@ -14,9 +14,10 @@ Do not start AIC implementation until the founder setup and security blockers be
 - GitHub default branch: `main`.
 - GitHub Pages app: https://brand0-di0.github.io/ai-central-/
 - Latest AIC frontend workflow: success.
-- Latest Pages build/deployment workflow: success.
+- Latest Pages build/deployment workflow: success (`50618787018`, commit `9dee384a47fc5d0dd8cca0169a69420da4d03a02`).
+- Latest frontend checks: success (`50618787776`, same commit).
 - Supabase project: `AI Central`, status `ACTIVE_HEALTHY`, region `eu-west-1`.
-- Supabase migration history: 28 migrations present.
+- Supabase migration history: 29 migrations present.
 - Active Edge Functions: `ai-gateway`, `ai-chat`, `beta-admin`, and `system-guardian`.
 - The hourly Guardian cron job is active at `0 * * * *`.
 - Private Storage buckets `aic-avatars` and `aic-dm-files` exist.
@@ -102,9 +103,12 @@ Consumer subscriptions must not be represented as API access unless the provider
 - The beta-safe security migration `20261220112326_security_hardening_preserve_beta_access` was applied and verified. The four post/profile write policies still require `private.has_beta_access()`; the pending migration was corrected before execution because its earlier draft would have introduced permissive policies that omitted the beta gate.
 - The two application Storage buckets are private. The seven inspected service-managed public tables have no direct `anon` or `authenticated` table privileges; their no-policy RLS state is intentional for Edge Function/service-role access and should not be weakened with broad client policies.
 - Security advisor currently reports no critical findings. Remaining warnings are leaked-password protection disabled and `pg_net` in `public`. The ten RLS-enabled/no-policy findings are informational and include service-managed or private tables.
-- Founder setup needs reconciliation: one Auth user exists, `public.aic_owner_identity` is empty, and the one `private.aic_founder_setup` row does not match an existing Auth user. The latest Guardian run is warning-only, with no critical findings. Do not guess or silently assign founder ownership.
+- Founder setup needs reconciliation: one Auth user exists, `public.aic_owner_identity` is empty, and the one `private.aic_founder_setup` row does not match an existing Auth user. The latest Guardian run on 2026-12-20 11:00 UTC is warning-only (one founder-setup warning, zero critical findings). The historical Guardian records include one older critical Auth-health finding from 2026-12-17; it is not present in the latest run. Do not guess or silently assign founder ownership.
 - Migration source-of-truth drift remains: the database now has 29 migration records, while the GitHub migration directory has 26 files. Four database-applied migrations have no matching file in the repository: `aic_identity_foundation_and_creator_archive`, `aic_creator_archive_public_sharing`, `aic_creator_archive_policy_and_index_hardening`, and `enable_realtime_chat_messages`. The GitHub file `20261214000300_owner_private_allowlist.sql` has no matching migration-history record and describes an older private-schema design; the live implementation uses `public.aic_private_viewers` and a different `private.can_view_profile` function. Do not apply that file blindly. Several same-named migrations also have different version timestamps between GitHub and the live history.
 - The live provider request is still untested. Provider secret values were not read or exposed during this audit.
+- Guardian execution is healthy at the transport level: recent scheduled invocations returned HTTP 200, and the latest run checked all 19 required tables. The current founder-setup warning is the sole finding on each hourly scan.
+- Guardian currently creates a new `proposed` review item for every occurrence of a finding. The database contains 65 still-proposed review items, largely repeated founder-setup reminders from hourly scans. This does not apply production changes, but it creates review-queue noise. A safe deduplication change should be implemented and tested before deployment; it has not been deployed.
+- The migration-history discrepancy is not safe to auto-repair: the four database-recorded migration source files are absent from the current GitHub migration directory, and GitHub path history did not provide recoverable copies. The live schema and policies were inspected instead; no guessed migration SQL or migration-history edits were applied.
 
 ## Stop point
 
