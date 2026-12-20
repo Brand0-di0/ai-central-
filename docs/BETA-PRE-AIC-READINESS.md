@@ -5,7 +5,7 @@
 
 ## Executive result
 
-**The closed-beta web app is deployed, and its core backend foundation is substantially present. It is not yet ready to be described as a fully verified, multi-user beta.** The latest verified main commit `9dee384a47fc5d0dd8cca0169a69420da4d03a02` passed frontend checks and its GitHub Pages deployment completed successfully.
+**The closed-beta web app is deployed, and its core backend foundation is substantially present. It is not yet ready to be described as a fully verified, multi-user beta.** The latest verified main commit `2e0178630e9207d954e29339ebf8eebc1b056ad1` passed the frontend workflow. The Pages deployment workflow also succeeded for this main commit.
 
 Do not start AIC implementation until the founder setup and security blockers below are reviewed and the real multi-account flows have been tested.
 
@@ -24,6 +24,7 @@ Do not start AIC implementation until the founder setup and security blockers be
 - Private Storage buckets `aic-avatars` and `aic-dm-files` exist.
 - The deployed database contains beta access/entitlement, profile, post, feedback, project, friendship, direct-message, server/channel, AI conversation, provider-connection, and Guardian tables.
 - The deployed AI gateway contains adapters for OpenAI, Anthropic, Gemini, and OpenRouter, supports user-managed provider keys stored through Vault, and enforces a server-side rolling-hour usage reservation. This confirms deployed code, not a successful live provider request.
+- `ai-gateway` was deployed as version 2 on 2026-12-20 after the Gemini API-key transport fix merged to `main`. The live source was retrieved and verified to use `x-goog-api-key` for Gemini model-catalog and generation requests, with no Gemini `?key=` URL. The deployed function SHA is `c4ad210e321c9c2e631b145b65c432d77e4be973a42d766f080af1ff62722384`.
 
 ## Current beta capabilities present in the code/database
 
@@ -61,7 +62,7 @@ The live table `private.profile_name_change_events` now has RLS enabled through 
 
 - Warning: leaked-password protection is disabled in Supabase Auth.
 - Warning: `pg_net` is installed in the `public` schema.
-- Informational: nine RLS-enabled tables have no client policies. Several appear intentionally restricted to service-role/Edge Function access; verify each intended access path and keep them private.
+- Informational: ten RLS-enabled tables have no client policies. Several are intentionally restricted to service-role/Edge Function access; verify each intended access path and keep them private.
 - The two application Storage buckets checked are private.
 
 ### 4. Real multi-user testing is still missing
@@ -117,11 +118,21 @@ Consumer subscriptions must not be represented as API access unless the provider
 - The historical pending proposal set still contains 66 entries with the same `founder-owner-secret` fingerprint. These are legacy records; the latest runs did not create additional proposals. They have not been deleted or rewritten.
 - Supabase's current issue scan reports no critical findings. The remaining warnings are leaked-password protection disabled and `pg_net` installed in `public`; ten RLS-enabled/no-policy findings remain informational and include service-managed/private tables. Do not add broad client policies to silence these findings.
 - Gemini API-key transport hardening has been merged into GitHub `main` (commit `7489731d8cc91fcdc9092dcf82d52f8581ee91ae`): model-catalog and generation requests now use Google's `x-goog-api-key` header, and a regression assertion rejects Gemini API keys in request URLs. The pull-request CI check passed.
-- **Deployment gap:** the live Supabase `ai-gateway` is still version 1 and its deployed source still places Gemini keys in query strings. The GitHub source fix is not live until the Edge Function is deployed. Do not claim this vulnerability is fixed in production yet; deploy and verify it as a separate, controlled step.
-- The two documentation/security pull requests were merged. The resulting `main` frontend and Pages workflows were still queued at the time of this snapshot; confirm their final results before treating the latest main commit as fully validated.
+- **Deployment verified:** the Gemini API-key transport fix is now live in Supabase `ai-gateway` version 2. A fresh `get_edge_function` read confirmed the deployed source contains `x-goog-api-key` and no Gemini `?key=` URL. The live function hash is recorded above.
+- PRs #5, #6, and #7 are merged. The latest `main` commit `2e0178630e9207d954e29339ebf8eebc1b056ad1` has a successful frontend workflow, and its Pages deployment workflow completed successfully.
 
 ## Stop point
 
 The requested stop point is immediately before AIC implementation. Do not begin the AIC brain, personality, agent network, avatar runtime, or autonomous capabilities until the founder and product-design review is complete.
 
 The beta foundation is deployed; the outstanding tasks are security review, founder configuration, provider verification, and multi-account end-to-end testing. A successful GitHub build alone does not clear these blockers.
+
+
+## Final technical verification (2026-12-20)
+
+- Re-read the live Supabase Edge Function inventory: `ai-gateway` is ACTIVE at version 2; `ai-chat` is ACTIVE at version 5; `beta-admin` is ACTIVE at version 4; `system-guardian` is ACTIVE at version 6.
+- Re-deployed and then re-read `ai-gateway` version 2. Its deployed source hash is `c4ad210e321c9c2e631b145b65c432d77e4be973a42d766f080af1ff62722384`. Gemini model discovery and generation both pass the API key in the `x-goog-api-key` header; the Gemini URL contains no API-key query parameter.
+- The latest `main` frontend workflow for commit `2e0178630e9207d954e29339ebf8eebc1b056ad1` completed with `success`.
+- Live Supabase migration history still contains 29 records. The repository contains 26 migration SQL files. Four applied migrations have no corresponding source file in the repository, while `20261214000300_owner_private_allowlist.sql` is an orphaned historical file whose design does not match the live implementation. This remains intentionally unrepaired: inventing historical SQL or editing migration history would risk schema drift and is not a safe automated action.
+- A fresh Supabase security-advisor scan reports no critical findings. The current warnings remain leaked-password protection disabled and `pg_net` in `public`; ten RLS-enabled/no-policy findings are informational. These settings and schema changes were not altered because they require careful owner-side configuration or a separately reviewed migration.
+- The live provider call and two-account end-to-end tests remain unverified. The connected tools do not provide a safe substitute for a second independently authenticated tester session or a valid, eligible provider credential.
