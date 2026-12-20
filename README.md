@@ -4,6 +4,13 @@
 
 AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
+## Current deployment snapshot — 2026-12-20
+
+The closed-beta app and its backend foundations are deployed. The latest frontend checks and GitHub Pages deployment both passed on the current `main` commit. The beta is **not yet cleared for a wider tester cohort**: founder identity setup is incomplete, Supabase has a critical RLS-disabled finding on `private.profile_name_change_events`, and two-account end-to-end tests are still outstanding.
+
+See [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md) for the live verification results, blockers, and exact stop point. AIC's actual intelligence/personality implementation has deliberately not started.
+
+
 ## Multi-provider AI gateway
 
 The Supabase `ai-gateway` Edge Function supports direct OpenAI, Anthropic Claude, Google Gemini, and OpenRouter adapters. It exposes a unified model catalog, chat and up-to-three-model parallel requests, while retaining the atomic rolling-hour request reservation.
@@ -105,20 +112,21 @@ Friendship and direct-message tables have RLS enabled. Public RPCs for friend re
 
 Never put a password, service-role key, or provider secret in this repository or in browser storage. Do not send credentials in chat. Follow the account provider's age and guardian-consent requirements.
 
-## Not yet implemented
+## Remaining beta readiness gaps
 
-- The hourly Guardian cron job is active (`0 * * * *`). A manual scheduled-path invocation returned HTTP 200 and completed a scan with no critical findings. The remaining warning is founder setup: `AIC_OWNER_USER_ID` is not configured, so owner-only Guardian administration is not fully initialized.
-- Live AIC provider requests require `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; no provider key is stored in the repository.
+- Founder setup is incomplete: the live database has no initialized `aic_owner_identity` row, and the latest Guardian scan reports that `AIC_OWNER_USER_ID` is missing or invalid. Owner-only operations must not be treated as ready until the correct founder Auth UUID is configured server-side.
+- The live Supabase security advisor marks `private.profile_name_change_events` as critical because RLS is disabled. Review the table's intended access paths and policies before applying the advisor's suggested RLS enablement; see the readiness report. Do not add broad client policies.
+- Supabase Auth leaked-password protection is disabled, and the database advisor also warns about `pg_net` in the `public` schema. Review both before wider onboarding.
+- Only one Auth account currently exists, so friendship, direct messages, attachments, server membership, realtime messaging, beta grants/revocations, and privacy boundaries still need authenticated two-account end-to-end tests.
+- The multi-provider AI gateway is deployed, but a successful live provider request has not been verified in this readiness pass. Configure provider credentials only through approved server-side secrets or the secure user BYOK flow; never commit keys or put them in browser storage.
+- Attachments in public posts and server chat are not implemented. Private direct-message attachments exist in code and storage but still need a two-account authorization test.
+- Automated owner notifications and repair execution are not implemented. System Guardian performs read-only checks and records proposals; proposal review does not apply production changes.
+- Online presence and typing indicators need end-to-end verification. Full Design Studio and data import/export remain incomplete.
+- Marketplace checkout, refunds, seller payouts, and real-money transactions are intentionally disabled.
+- Per-task context consent and a complete scoped/revocable permission ledger remain future work.
+- AIC's actual intelligence, personality, orchestration, specialist agents, and companion/avatar runtime have deliberately not started. The AI gateway is infrastructure, not the finished AIC assistant.
 
-- Per-task context consent and independent provider adapters beyond the current OpenRouter-compatible free-model path. The provider key is handled server-side through Supabase Edge Function Secrets.
-- File/media attachments in posts and server chat are not implemented. Private direct-message attachments are implemented in the backend and frontend, but still need an authenticated two-account end-to-end test.
-- Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes.
-- Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
-- Complete premium feature gating and entitlement management.
-- Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test.
-- Design Studio and data import/export.
-
-The AI Workspace intentionally does not generate fake model responses. A provider runtime must be configured securely before it can send requests to a real model. Consumer subscriptions do not automatically provide API access.
+The AI Workspace must never generate fake model responses. Treat it as operational only after a real authorized provider request succeeds. Consumer subscriptions do not automatically provide API access.
 
 ## Deployment and verification
 
