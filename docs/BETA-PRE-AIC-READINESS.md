@@ -138,6 +138,16 @@ The beta foundation is deployed; the outstanding tasks are security review, foun
 - The live provider call and two-account end-to-end tests remain unverified. The connected tools do not provide a safe substitute for a second independently authenticated tester session or a valid, eligible provider credential.
 
 
+## Incremental beta feature delivery (2026-12-20)
+
+- PR #11, `feat: add beta data portability and activate Design Studio entry`, is merged at `879f43d3ff188168f926fb7d13e9f54c5d277a13`.
+- The `Verilerim` beta page now exports the signed-in user's profile, own posts/projects, AI conversations and messages, friendship records, and RLS-accessible direct conversations/messages. Any table read that is denied is reported in the export instead of silently omitted.
+- The same page imports only validated local theme and Project Studio settings. It does not import database records, credentials, passwords, or auth tokens.
+- The Design Studio navigation entry now opens the existing Project Studio and AI tool catalog instead of the generic placeholder.
+- PR #11 frontend JavaScript/beta safeguards and all four Deno Edge Function typechecks passed in workflow run `50682415836`.
+- Main-branch frontend and GitHub Pages deployment workflows for the merge commit were started; deployment is not considered verified until both runs finish successfully.
+- This is a first incremental delivery, not a claim that the remaining beta feature set is complete.
+
 ## Maintainer follow-up after founder checklist merge (2026-12-20)
 
 - PR #9, `docs: prepare founder setup and closed-beta handoff`, is merged. The mobile-friendly owner checklist is now in `docs/FOUNDER-SETUP-CLOSED-BETA-CHECKLIST.md`.
