@@ -5,7 +5,7 @@
 
 ## Executive result
 
-**The closed-beta web app is deployed, and its core backend foundation is substantially present. It is not yet ready to be described as a fully verified, multi-user beta.** The latest frontend checks and GitHub Pages deployment both succeeded for commit `37b91546da5c79e5c8b59a21eb465801811fcedc`.
+**The closed-beta web app is deployed, and its core backend foundation is substantially present. It is not yet ready to be described as a fully verified, multi-user beta.** The latest frontend checks and GitHub Pages deployment succeeded on the latest verified main commit before this security-migration documentation update.
 
 Do not start AIC implementation until the founder setup and security blockers below are reviewed and the real multi-account flows have been tested.
 
@@ -16,7 +16,7 @@ Do not start AIC implementation until the founder setup and security blockers be
 - Latest AIC frontend workflow: success.
 - Latest Pages build/deployment workflow: success.
 - Supabase project: `AI Central`, status `ACTIVE_HEALTHY`, region `eu-west-1`.
-- Supabase migration history: 27 migrations present.
+- Supabase migration history: 28 migrations present.
 - Active Edge Functions: `ai-gateway`, `ai-chat`, `beta-admin`, and `system-guardian`.
 - The hourly Guardian cron job is active at `0 * * * *`.
 - Private Storage buckets `aic-avatars` and `aic-dm-files` exist.
@@ -51,17 +51,11 @@ Live database checks found:
 
 Until the correct founder Auth UUID is configured as the server-side Supabase Edge Function secret `AIC_OWNER_USER_ID`, the owner-only beta administration and Guardian report controls cannot be considered fully initialized. Do not send passwords, service-role keys, or provider keys in chat or commit them to Git.
 
-### 2. Critical Supabase security-advisor finding
+### 2. Resolved Supabase RLS finding
 
-Supabase's security advisor marks `private.profile_name_change_events` as **critical: RLS disabled**. The advisor's suggested statement is:
+The live table `private.profile_name_change_events` now has RLS enabled through migration `20261220110246_enable_rls_profile_name_change_events`. Inspection confirmed that the table has no client-role grants, no RLS policies, and no user-facing trigger. It remains inaccessible to direct client roles; no broad client policy was added. The post-change database check confirms `relrowsecurity = true`.
 
-```sql
-ALTER TABLE "private"."profile_name_change_events" ENABLE ROW LEVEL SECURITY;
-```
-
-**This statement has not been run.** Enabling RLS without policies blocks direct access to the table. Review its actual access paths and choose the intended policies before applying the change; do not blindly add broad client policies. This report records the finding rather than changing production security behavior automatically.
-
-### 3. Additional Supabase advisor findings
+### 3. Remaining Supabase advisor findings
 
 - Warning: leaked-password protection is disabled in Supabase Auth.
 - Warning: `pg_net` is installed in the `public` schema.
