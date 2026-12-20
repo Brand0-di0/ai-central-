@@ -6,7 +6,7 @@ AI Central is a mobile-first web application in a closed-beta stage. It currentl
 
 ## Current deployment snapshot — 2026-12-20
 
-The closed-beta app and its backend foundations are deployed. The latest frontend checks and GitHub Pages deployment both passed on the current `main` commit. The beta is **not yet cleared for a wider tester cohort**: founder identity setup is incomplete, Supabase has a critical RLS-disabled finding on `private.profile_name_change_events`, and two-account end-to-end tests are still outstanding.
+The closed-beta app and its backend foundations are deployed. The latest frontend checks and GitHub Pages deployment both passed on the current `main` commit. The beta is **not yet cleared for a wider tester cohort**: founder identity setup is incomplete and two-account end-to-end tests are still outstanding. The previously reported RLS-disabled finding on `private.profile_name_change_events` has since been resolved and verified; the table remains inaccessible to direct client roles.
 
 See [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md) for the live verification results, blockers, and exact stop point. AIC's actual intelligence/personality implementation has deliberately not started.
 
