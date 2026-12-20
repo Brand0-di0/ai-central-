@@ -115,7 +115,7 @@ Never put a password, service-role key, or provider secret in this repository or
 ## Remaining beta readiness gaps
 
 - Founder setup is incomplete: the live database has no initialized `aic_owner_identity` row, and the latest Guardian scan reports that `AIC_OWNER_USER_ID` is missing or invalid. Owner-only operations must not be treated as ready until the correct founder Auth UUID is configured server-side.
-- The live Supabase security advisor marks `private.profile_name_change_events` as critical because RLS is disabled. Review the table's intended access paths and policies before applying the advisor's suggested RLS enablement; see the readiness report. Do not add broad client policies.
+- The `private.profile_name_change_events` table now has RLS enabled. It has no client-role grants or policies, so direct client access remains blocked; no broad client policy was added. The remaining security warnings are leaked-password protection being disabled and `pg_net` residing in the `public` schema.
 - Supabase Auth leaked-password protection is disabled, and the database advisor also warns about `pg_net` in the `public` schema. Review both before wider onboarding.
 - Only one Auth account currently exists, so friendship, direct messages, attachments, server membership, realtime messaging, beta grants/revocations, and privacy boundaries still need authenticated two-account end-to-end tests.
 - The multi-provider AI gateway is deployed, but a successful live provider request has not been verified in this readiness pass. Configure provider credentials only through approved server-side secrets or the secure user BYOK flow; never commit keys or put them in browser storage.
