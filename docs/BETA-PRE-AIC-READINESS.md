@@ -136,3 +136,15 @@ The beta foundation is deployed; the outstanding tasks are security review, foun
 - Live Supabase migration history still contains 29 records. The repository contains 26 migration SQL files. Four applied migrations have no corresponding source file in the repository, while `20261214000300_owner_private_allowlist.sql` is an orphaned historical file whose design does not match the live implementation. This remains intentionally unrepaired: inventing historical SQL or editing migration history would risk schema drift and is not a safe automated action.
 - A fresh Supabase security-advisor scan reports no critical findings. The current warnings remain leaked-password protection disabled and `pg_net` in `public`; ten RLS-enabled/no-policy findings are informational. These settings and schema changes were not altered because they require careful owner-side configuration or a separately reviewed migration.
 - The live provider call and two-account end-to-end tests remain unverified. The connected tools do not provide a safe substitute for a second independently authenticated tester session or a valid, eligible provider credential.
+
+
+## Maintainer follow-up after founder checklist merge (2026-12-20)
+
+- PR #9, `docs: prepare founder setup and closed-beta handoff`, is merged. The mobile-friendly owner checklist is now in `docs/FOUNDER-SETUP-CLOSED-BETA-CHECKLIST.md`.
+- PR #9's GitHub Actions run `50681691689` completed successfully. Its frontend-checks job passed inline JavaScript/beta safeguards and Deno type-checks for beta-admin, System Guardian, AI chat, and AI gateway.
+- Merge commit: `796d3a2fa9a7effc531e1b43dcc597bbc5551919`.
+- A fresh Supabase security-advisor scan at 2026-12-20 21:23 UTC still reports no critical findings. It reports the same two warnings (Auth leaked-password protection disabled; `pg_net` in `public`) and ten informational RLS-enabled/no-policy findings. No production database or Auth settings were changed during this follow-up.
+- A fresh live Edge Function inventory confirms `ai-gateway` ACTIVE v2, `ai-chat` ACTIVE v5, `beta-admin` ACTIVE v4, and `system-guardian` ACTIVE v6.
+- The PR #9 merge did not create a push-triggered workflow run in the first immediate query. The PR workflow itself is verified successful. Pages deployment for the merge commit has not yet been verified and must not be inferred from the earlier main commit.
+- The exact founder-only steps and two-account/provider verification are in `docs/FOUNDER-SETUP-CLOSED-BETA-CHECKLIST.md`. The detailed pass/fail matrix is in `docs/CLOSED-BETA-TEST-MATRIX.md`.
+- No AIC intelligence/persona/agent runtime was started. The agreed stage boundary remains immediately before AIC implementation.
