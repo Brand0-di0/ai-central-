@@ -111,6 +111,15 @@ Consumer subscriptions must not be represented as API access unless the provider
 - Guardian previously created a new `proposed` review item for every occurrence of a recurring finding. This was fixed in commit `eb9eb07afa4fd7e96090eac18a1d4ae052acf6ec`, passed the frontend/Edge Function type-check workflow, and was deployed to Supabase as `system-guardian` version 6. New hourly scans now keep one pending review item per recurring finding fingerprint; historical findings and the 67 existing pending proposals were intentionally left untouched. The next scheduled hourly scan is needed to verify the deduplication behavior against live execution.
 - The migration-history discrepancy is not safe to auto-repair: the four database-recorded migration source files are absent from the current GitHub migration directory, and GitHub path history did not provide recoverable copies. The live schema and policies were inspected instead; no guessed migration SQL or migration-history edits were applied.
 
+## Follow-up verification (2026-12-20)
+
+- The recurring Guardian proposal-deduplication behavior has now been observed in live hourly runs. The latest five hourly runs completed with one warning, zero critical findings, 19 checked tables, zero new proposals, and one deduplicated proposal each. The founder-identity warning remains the only finding.
+- The historical pending proposal set still contains 66 entries with the same `founder-owner-secret` fingerprint. These are legacy records; the latest runs did not create additional proposals. They have not been deleted or rewritten.
+- Supabase's current issue scan reports no critical findings. The remaining warnings are leaked-password protection disabled and `pg_net` installed in `public`; ten RLS-enabled/no-policy findings remain informational and include service-managed/private tables. Do not add broad client policies to silence these findings.
+- Gemini API-key transport hardening has been merged into GitHub `main` (commit `7489731d8cc91fcdc9092dcf82d52f8581ee91ae`): model-catalog and generation requests now use Google's `x-goog-api-key` header, and a regression assertion rejects Gemini API keys in request URLs. The pull-request CI check passed.
+- **Deployment gap:** the live Supabase `ai-gateway` is still version 1 and its deployed source still places Gemini keys in query strings. The GitHub source fix is not live until the Edge Function is deployed. Do not claim this vulnerability is fixed in production yet; deploy and verify it as a separate, controlled step.
+- The two documentation/security pull requests were merged. The resulting `main` frontend and Pages workflows were still queued at the time of this snapshot; confirm their final results before treating the latest main commit as fully validated.
+
 ## Stop point
 
 The requested stop point is immediately before AIC implementation. Do not begin the AIC brain, personality, agent network, avatar runtime, or autonomous capabilities until the founder and product-design review is complete.
