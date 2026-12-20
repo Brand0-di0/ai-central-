@@ -22,7 +22,7 @@ assert.match(html, /data-page="data"/, 'Verilerim must be an active beta page, n
 assert.match(html, /async function exportMyData\(/, 'Users must be able to export their own account data.');
 assert.match(html, /aic_ai_messages/, 'User export must include AI conversation messages.');
 assert.match(html, /aic_direct_messages/, 'User export must include accessible direct messages.');
-assert.match(html, /aic_friendships/, 'User export must include the user's friendship records.');
+assert.match(html, /aic_friendships/, 'User export must include friendship records.');
 
 assert.match(html, /function importAicSettings\(/, 'Users must be able to import validated local settings.');
 assert.match(html, /format !== 'aic-user-export'/, 'Settings import must validate the export format.');
