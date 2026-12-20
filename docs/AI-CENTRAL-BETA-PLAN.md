@@ -131,3 +131,42 @@ A beta release must be tested end-to-end before being described as working. Do n
 - Proactive assistance defaults and notification frequency.
 
 These are open decisions, not settled commitments.
+
+
+## 11. AIC avatar, movable presence, and quick actions
+
+AIC should have a recognizable on-screen presence, not only a large fixed chat panel. Users should be able to choose between:
+- A compact, distinctive animated AIC symbol / orb.
+- A small character-like physical avatar / mascot.
+
+The final visual identity is not yet selected and should be designed as an original AI Central asset.
+
+### Placement and interaction
+- The AIC presence should be compact and unobtrusive while the user works.
+- Users can drag it to a preferred position on the screen.
+- Save the user's chosen position and restore it on later visits.
+- Provide safe screen-edge handling so it remains reachable and does not cover important controls; allow the user to reposition it at any time.
+- A single tap opens the AIC conversation panel.
+- The panel can be closed using a clear close control or by tapping the avatar again where appropriate.
+- Press-and-hold opens a customizable quick-action menu.
+- AIC should not speak or interrupt constantly. Voice interaction begins when the user chooses it, except for separately configured and consented notifications.
+
+### Customizable quick actions
+Users should be able to assign, reorder, and remove shortcuts. Initial suggested actions:
+1. Start voice conversation.
+2. Analyze the current AI Central page or explicitly shared screen context.
+3. Start a new chat.
+4. Open the main chat workspace / conversation history.
+5. Ask AIC for help with the current task.
+
+The menu should support additional actions later, such as explain this page, summarize selected content, open community help, or run an approved workflow.
+
+### Privacy and safety
+- Screen/page analysis must be explicit: AIC may inspect only the AI Central page or screen content the user intentionally shares and authorizes.
+- Show a visible indication while screen analysis or voice capture is active.
+- Provide immediate stop/pause controls.
+- Do not record or continuously monitor microphone, camera, or unrelated apps in the background.
+- Quick actions must respect the same scoped permission and approval rules as all other AIC actions.
+- User preferences for avatar style, position, shortcuts, and voice behavior should be saved.
+
+This feature is part of the beta experience; the avatar may be introduced before the full AIC intelligence is complete, but its status must be labeled honestly. A decorative avatar must never be presented as a fully functioning AI.
