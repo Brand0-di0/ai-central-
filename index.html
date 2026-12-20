@@ -2090,10 +2090,13 @@ async function exportMyData() {
   const userId = session.user.id;
   const result = {format:'aic-user-export',version:1,exported_at:new Date().toISOString(),account:{id:userId,email:session.user.email||null},local_settings:{theme:readTheme(),studio:readStudioProject()},data:{},notes:['API anahtarları, parolalar ve oturum tokenları bu dosyaya dahil edilmez.','Yalnızca bu hesabın Supabase Row Level Security kurallarıyla okuyabildiği kayıtlar dışa aktarılır.']};
   const jobs = [
-    ['profile', () => sb.from('profiles').select('*').eq('id',userId).maybeSingle()],
+    ['profile', () => sb.from('profiles').select('id,username,display_name,avatar_url,visibility,created_at,welcome_seen_at').eq('id',userId).maybeSingle()],
     ['posts', () => sb.from('posts').select('*').eq('user_id',userId).limit(1000)],
     ['projects', () => sb.from('projects').select('*').eq('owner_id',userId).limit(1000)],
-    ['ai_conversations', () => sb.from('aic_ai_conversations').select('*').eq('user_id',userId).limit(1000)]
+    ['ai_conversations', () => sb.from('aic_ai_conversations').select('*').eq('user_id',userId).limit(1000)],
+    ['ai_messages', () => sb.from('aic_ai_messages').select('*').eq('user_id',userId).limit(5000)],
+    ['friendships', () => sb.from('aic_friendships').select('*').or('user_low.eq.' + userId + ',user_high.eq.' + userId).limit(1000)],
+    ['direct_conversations', () => sb.from('aic_direct_conversations').select('*').or('user_low.eq.' + userId + ',user_high.eq.' + userId).limit(1000)]
   ];
   const errors = [];
   for (const [key,run] of jobs) {
@@ -2103,6 +2106,14 @@ async function exportMyData() {
       else result.data[key] = data ?? [];
     } catch (error) { errors.push(key + ': ' + (error?.message || 'Okuma hatası')); }
   }
+  const dmIds = (result.data.direct_conversations || []).map(row => row.id).filter(Boolean);
+  if (dmIds.length) {
+    try {
+      const {data,error} = await sb.from('aic_direct_messages').select('*').in('conversation_id',dmIds).limit(5000);
+      if (error) errors.push('direct_messages: ' + error.message);
+      else result.data.direct_messages = data ?? [];
+    } catch (error) { errors.push('direct_messages: ' + (error?.message || 'Okuma hatası')); }
+  } else result.data.direct_messages = [];
   if (errors.length) result.export_warnings = errors;
   const blob = new Blob([JSON.stringify(result,null,2)],{type:'application/json;charset=utf-8'});
   const url = URL.createObjectURL(blob);
