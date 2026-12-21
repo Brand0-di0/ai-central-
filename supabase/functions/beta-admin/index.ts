@@ -32,9 +32,7 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const ownerUserId = Deno.env.get("AIC_OWNER_USER_ID");
-
-  if (!supabaseUrl || !anonKey || !serviceRoleKey || !ownerUserId || !uuidPattern.test(ownerUserId)) {
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return json({ error: "server_not_configured" }, 503);
   }
 
@@ -48,6 +46,21 @@ Deno.serve(async (req: Request) => {
   });
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
   if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  // The owner identity is stored in a locked table: RLS is enabled and
+  // anon/authenticated have no table privileges. Only service-role can read it.
+  const { data: identity, error: identityError } = await admin
+    .from("aic_owner_identity")
+    .select("owner_user_id")
+    .eq("singleton", true)
+    .maybeSingle();
+  const ownerUserId = identity?.owner_user_id;
+  if (identityError || typeof ownerUserId !== "string" || !uuidPattern.test(ownerUserId)) {
+    return json({ error: "owner_identity_not_configured" }, 503);
+  }
   if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
 
   const rawBody = await req.text();
@@ -63,28 +76,7 @@ Deno.serve(async (req: Request) => {
   if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
-  const admin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  // Bootstrap once only. Never let a later secret change silently transfer root ownership.
-  // The table has RLS enabled and no client grants; only this verified service-role path can write it.
   if (action === "check_owner") {
-    const { error: insertError } = await admin.from("aic_owner_identity").insert({
-      singleton: true,
-      owner_user_id: ownerUserId,
-    });
-    if (insertError && insertError.code !== "23505") {
-      return json({ error: "owner_identity_setup_failed" }, 503);
-    }
-    const { data: identity, error: identityError } = await admin
-      .from("aic_owner_identity")
-      .select("owner_user_id")
-      .eq("singleton", true)
-      .maybeSingle();
-    if (identityError || identity?.owner_user_id !== ownerUserId) {
-      return json({ error: "owner_identity_mismatch" }, 503);
-    }
     return json({ ok: true, is_owner: true });
   }
 
