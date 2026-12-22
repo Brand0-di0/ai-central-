@@ -106,6 +106,10 @@ for (const table of ['post_comments', 'post_likes', 'aic_follows', 'aic_notifica
 }
 assert.match(guardian, /community-media/, 'System Guardian must verify the community media bucket.');
 
+assert.match(guardian, /aic_guardian_rls_status/, 'System Guardian must verify database RLS posture.');
+assert.match(guardian, /checked_rls_tables/, 'Guardian reports must include the number of RLS-checked tables.');
+
+
 const gateway = readFileSync('supabase/functions/ai-gateway/index.ts', 'utf8');
 assert.match(gateway, /headers\["x-goog-api-key"\]\s*=\s*key/, 'Gemini API keys must be sent in the authentication header.');
 assert.doesNotMatch(gateway, /generativelanguage\.googleapis\.com\/v1beta\/models[^"'\n]*[?&]key=/, 'Gemini API keys must never be placed in request URLs.');
