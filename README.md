@@ -6,7 +6,7 @@ AI Central is a mobile-first web application in a closed-beta stage. It currentl
 
 ## Current deployment snapshot — 2026-12-23
 
-The closed-beta app and its backend foundations are deployed. The community social schema and frontend have now been added: likes, comments, follows, notifications, and private image/video uploads. The AI Gateway and legacy AI Chat Edge Function now resolve founder authorization through the locked `aic_owner_identity` row instead of the obsolete `AIC_OWNER_USER_ID` secret. GitHub Actions frontend checks were running for the latest community UI commit at the time of this update; the final result still needs confirmation. The beta is **not yet cleared for a wider tester cohort**: runtime owner smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding. The previously reported RLS-disabled finding on `private.profile_name_change_events` has been resolved and verified; the table remains inaccessible to direct client roles.
+The closed-beta app and its backend foundations are deployed. The community social schema and frontend have now been added: likes, comments, follows, notifications, and private image/video uploads. The AI Gateway and legacy AI Chat Edge Function now resolve founder authorization through the locked `aic_owner_identity` row instead of the obsolete `AIC_OWNER_USER_ID` secret. System Guardian v10 now monitors the social tables and verifies that the community media bucket remains private. The first GitHub Actions run covering the new community UI passed; the later Guardian-source synchronization and expanded test assertions have not yet been confirmed by a fresh workflow run. The beta is **not yet cleared for a wider tester cohort**: runtime owner smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding. The previously reported RLS-disabled finding on `private.profile_name_change_events` has been resolved and verified; the table remains inaccessible to direct client roles.
 
 See [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md) for the live verification results, blockers, and exact stop point. AIC's actual intelligence/personality implementation has deliberately not started.
 
@@ -73,7 +73,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - Generated Supabase database types committed at `supabase/database.types.ts`.
-- System Guardian read-only health scans, owner report dashboard, and approval/rejection records for review proposals.
+- System Guardian v10 read-only health scans, owner report dashboard, and approval/rejection records for review proposals; it now checks the community social tables and private media bucket.
 
 ## Production database
 
