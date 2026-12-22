@@ -131,7 +131,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
       category: "database-security",
       title: "RLS güvenlik duruşu doğrulanamadı",
       detail: "Guardian, beklenen public tabloların Row Level Security durumunu doğrulayamadı.",
-      recommendation: "private.aic_guardian_rls_status fonksiyonunun migration durumunu ve yalnızca service_role için EXECUTE yetkisini kontrol et.",
+      recommendation: "public.aic_guardian_rls_status fonksiyonunun migration durumunu ve yalnızca service_role için EXECUTE yetkisini kontrol et.",
       fingerprint: "database-rls-check-unavailable",
     });
   } else {
