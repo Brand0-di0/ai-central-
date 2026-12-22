@@ -100,6 +100,12 @@ assert.match(html, /async function loadAiModels\(/, 'AI workspace must load prov
 assert.match(html, /async function sendAiMessage\(/, 'AI workspace must send chat requests.');
 assert.match(html, /20 istek/, 'AI workspace must disclose the hourly beta limit.');
 
+const guardian = readFileSync('supabase/functions/system-guardian/index.ts', 'utf8');
+for (const table of ['post_comments', 'post_likes', 'aic_follows', 'aic_notifications']) {
+  assert.match(guardian, new RegExp('"'+table+'"'), 'System Guardian must monitor '+table+'.');
+}
+assert.match(guardian, /community-media/, 'System Guardian must verify the community media bucket.');
+
 const gateway = readFileSync('supabase/functions/ai-gateway/index.ts', 'utf8');
 assert.match(gateway, /headers\["x-goog-api-key"\]\s*=\s*key/, 'Gemini API keys must be sent in the authentication header.');
 assert.doesNotMatch(gateway, /generativelanguage\.googleapis\.com\/v1beta\/models[^"'\n]*[?&]key=/, 'Gemini API keys must never be placed in request URLs.');
