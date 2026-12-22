@@ -123,7 +123,7 @@ assert.match(socialMigration, /alter table public\.aic_follows enable row level 
 assert.match(socialMigration, /alter table public\.aic_notifications enable row level security/, 'Notification data must have RLS enabled.');
 assert.match(socialMigration, /community-media/, 'Community media must use a dedicated private bucket.');
 
-const hardeningMigration = readFileSync('supabase/migrations/20261223230000_community_media_and_social_index_hardening.sql', 'utf8');
+const hardeningMigration = readFileSync('supabase/migrations/20261222224405_community_media_and_social_index_hardening.sql', 'utf8');
 assert.match(hardeningMigration, /posts_media_metadata_pair_check/, 'Post media path and media type must be stored together.');
 assert.match(hardeningMigration, /aic_notifications_actor_idx/, 'Notification actor foreign keys must be indexed.');
 assert.match(hardeningMigration, /aic_notifications_comment_idx/, 'Notification comment foreign keys must be indexed.');
