@@ -4,9 +4,9 @@
 
 AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
-## Current deployment snapshot — 2026-12-20
+## Current deployment snapshot — 2026-12-23
 
-The closed-beta app and its backend foundations are deployed. The latest frontend checks and GitHub Pages deployment both passed on the current `main` commit. The beta is **not yet cleared for a wider tester cohort**: founder identity setup is incomplete and two-account end-to-end tests are still outstanding. The previously reported RLS-disabled finding on `private.profile_name_change_events` has since been resolved and verified; the table remains inaccessible to direct client roles.
+The closed-beta app and its backend foundations are deployed. GitHub Actions frontend checks passed on the latest inspected `main` commit (`3ee54e29e48bdad264ac8e14dd9eee5375a1faeb`, 2026-12-22). The Pages deployment status for that exact commit has not yet been re-verified. The beta is **not yet cleared for a wider tester cohort**: founder identity is now configured, but runtime owner smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding. The previously reported RLS-disabled finding on `private.profile_name_change_events` has been resolved and verified; the table remains inaccessible to direct client roles.
 
 See [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md) for the live verification results, blockers, and exact stop point. AIC's actual intelligence/personality implementation has deliberately not started.
 
@@ -101,20 +101,20 @@ The following migrations have been applied to the linked Supabase project:
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
-## Founder account setup still required
+## Founder identity setup — completed
 
-1. Create the separate founder account through the AIC signup screen.
-2. Confirm the email if Supabase Auth requires it.
-3. Find that account's Auth UUID in Supabase Dashboard → Authentication → Users.
-4. In Supabase Dashboard → Edge Functions → Secrets, set `AIC_OWNER_USER_ID` to that UUID.
-5. Sign into AIC with that founder account so the server can initialize the immutable owner identity.
-6. Configure `OPENROUTER_API_KEY` only if live AI provider requests are to be enabled. The hourly Guardian schedule uses a separate token generated and stored inside Supabase Vault; it does not require a GitHub Actions secret. Do not share credentials in chat.
+The founder account is already verified and bound to the single locked row in `public.aic_owner_identity`. The deployed `beta-admin` v5 and `system-guardian` v8 functions use this canonical database identity.
+
+- Do not create or set an `AIC_OWNER_USER_ID` secret; it is no longer required.
+- Do not edit `public.aic_owner_identity` manually.
+- The founder account already has permanent beta access.
+- The remaining founder-side check is to sign in and confirm the owner-only admin screen loads.
 
 Never put a password, service-role key, or provider secret in this repository or in browser storage. Do not send credentials in chat. Follow the account provider's age and guardian-consent requirements.
 
 ## Remaining beta readiness gaps
 
-- Founder setup is incomplete: the live database has no initialized `aic_owner_identity` row, and the latest Guardian scan reports that `AIC_OWNER_USER_ID` is missing or invalid. Owner-only operations must not be treated as ready until the correct founder Auth UUID is configured server-side.
+- Founder identity is configured: the live database has one locked `aic_owner_identity` row and deployed `beta-admin` v5 / `system-guardian` v8 use it. Owner-only UI still needs a founder-session runtime smoke test; do not add an `AIC_OWNER_USER_ID` secret.
 - The `private.profile_name_change_events` table now has RLS enabled. It has no client-role grants or policies, so direct client access remains blocked; no broad client policy was added. The remaining security warnings are leaked-password protection being disabled and `pg_net` residing in the `public` schema.
 - Supabase Auth leaked-password protection is disabled, and the database advisor also warns about `pg_net` in the `public` schema. Review both before wider onboarding.
 - Only one Auth account currently exists, so friendship, direct messages, attachments, server membership, realtime messaging, beta grants/revocations, and privacy boundaries still need authenticated two-account end-to-end tests.
