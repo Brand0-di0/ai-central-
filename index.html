@@ -1554,7 +1554,7 @@ async function loadGuardianReports() {
     ).join('') : '<div class="empty">Şu ana kadar bulgu yok.</div>';
     $('guardianProposals').innerHTML = data.proposals && data.proposals.length ? data.proposals.map(p =>
       '<article class="post"><b>' + esc(p.title) + '</b><div class="small muted">' +
-      esc(p.status.toUpperCase()) + ' · ' + esc(new Date(p.created_at).toLocaleString('tr-TR')) +
+      esc(({proposed:'BEKLİYOR',approved:'ONAYLANDI',rejected:'REDDEDİLDİ',resolved:'ÇÖZÜLDÜ'}[p.status] || p.status.toUpperCase())) + ' · ' + esc(new Date(p.created_at).toLocaleString('tr-TR')) +
       '</div><p>' + esc(p.description) + '</p>' +
       (p.status === 'proposed' ? '<div class="row"><button data-guardian-review="approved" data-proposal-id="' + esc(p.id) + '">İncelemeyi onayla</button><button class="danger" data-guardian-review="rejected" data-proposal-id="' + esc(p.id) + '">Reddet</button></div>' : '') +
       '</article>'
