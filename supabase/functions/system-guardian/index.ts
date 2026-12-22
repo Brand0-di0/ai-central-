@@ -124,6 +124,31 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     }
   }
 
+  const { data: rlsStatus, error: rlsStatusError } = await admin.rpc("aic_guardian_rls_status");
+  if (rlsStatusError || !Array.isArray(rlsStatus)) {
+    add({
+      severity: "critical",
+      category: "database-security",
+      title: "RLS güvenlik duruşu doğrulanamadı",
+      detail: "Guardian, beklenen public tabloların Row Level Security durumunu doğrulayamadı.",
+      recommendation: "private.aic_guardian_rls_status fonksiyonunun migration durumunu ve yalnızca service_role için EXECUTE yetkisini kontrol et.",
+      fingerprint: "database-rls-check-unavailable",
+    });
+  } else {
+    for (const row of rlsStatus as Array<{ table_name: string; rls_enabled: boolean }>) {
+      if (!row.rls_enabled) {
+        add({
+          severity: "critical",
+          category: "database-security",
+          title: `RLS kapalı: ${row.table_name}`,
+          detail: `public.${row.table_name} tablosunda Row Level Security etkin değil.`,
+          recommendation: "Tablonun istemci erişim gereksinimini incele; uygun RLS politikalarını hazırlayıp ayrı onayla uygula. Guardian otomatik politika oluşturmaz.",
+          fingerprint: `rls-disabled-${row.table_name}`,
+        });
+      }
+    }
+  }
+
   const { data: bucket, error: bucketError } = await admin.storage.getBucket("aic-avatars");
   if (bucketError || !bucket || bucket.public) {
     add({
@@ -221,6 +246,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
   const status = criticalCount > 0 ? "failed" : warningCount > 0 ? "warning" : "completed";
   const summary = {
     checked_tables: requiredTables.length,
+    checked_rls_tables: Array.isArray(rlsStatus) ? rlsStatus.length : 0,
     finding_count: findings.length,
     critical_count: criticalCount,
     warning_count: warningCount,
