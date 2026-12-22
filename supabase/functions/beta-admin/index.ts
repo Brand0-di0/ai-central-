@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
+  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro", "review_report"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (action === "check_owner") {
@@ -128,6 +128,24 @@ Deno.serve(async (req: Request) => {
       .delete().eq("owner_id", ownerUserId).eq("viewer_id", matchedUser.id);
     if (error) return json({ error: "private_viewer_remove_failed" }, 500);
     return json({ ok: true, action, viewer: { user_id: matchedUser.id, email: matchedUser.email } });
+  }
+
+  if (action === "review_report") {
+    const reportId = typeof body.report_id === "string" ? body.report_id : "";
+    const status = typeof body.status === "string" ? body.status : "";
+    const reason = typeof body.reason === "string" ? body.reason.slice(0, 1500) : "";
+    if (!uuidPattern.test(reportId)) return json({ error: "valid_report_id_required" }, 400);
+    if (!["reviewing", "actioned", "dismissed"].includes(status)) {
+      return json({ error: "invalid_report_status" }, 400);
+    }
+    const { data, error } = await admin.rpc("aic_review_content_report", {
+      p_report_id: reportId,
+      p_moderator_id: ownerUserId,
+      p_status: status,
+      p_reason: reason,
+    });
+    if (error) return json({ error: "moderation_review_failed" }, 500);
+    return json({ ok: true, result: data });
   }
 
   if (action === "list_feedback") {
