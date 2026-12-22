@@ -243,6 +243,41 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     if (!proposalInsertError) createdProposals++;
   }
 
+  // Automatically close stale review items after a complete scan confirms that their finding is gone.
+  // This only updates Guardian bookkeeping; it never applies a production repair.
+  let resolvedProposals = 0;
+  if (criticalCount === 0) {
+    const { data: pendingItems, error: pendingItemsError } = await admin
+      .from("aic_guardian_proposals")
+      .select("id,finding_id")
+      .eq("status", "proposed")
+      .limit(500);
+    if (!pendingItemsError && pendingItems?.length) {
+      const findingIds = [...new Set(pendingItems.map((item: { finding_id: string }) => item.finding_id))];
+      const { data: sourceFindings, error: sourceFindingsError } = await admin
+        .from("aic_guardian_findings")
+        .select("id,fingerprint")
+        .in("id", findingIds)
+        .limit(500);
+      if (!sourceFindingsError) {
+        const fingerprintByFinding = new Map(
+          (sourceFindings ?? []).map((item: { id: string; fingerprint: string }) => [item.id, item.fingerprint]),
+        );
+        for (const item of pendingItems as Array<{ id: string; finding_id: string }>) {
+          const fingerprint = fingerprintByFinding.get(item.finding_id);
+          if (fingerprint && !findings.some((current) => current.fingerprint === fingerprint)) {
+            const { error: resolveError } = await admin
+              .from("aic_guardian_proposals")
+              .update({ status: "resolved", resolved_at: new Date().toISOString() })
+              .eq("id", item.id)
+              .eq("status", "proposed");
+            if (!resolveError) resolvedProposals++;
+          }
+        }
+      }
+    }
+  }
+
   const status = criticalCount > 0 ? "failed" : warningCount > 0 ? "warning" : "completed";
   const summary = {
     checked_tables: requiredTables.length,
@@ -251,6 +286,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     critical_count: criticalCount,
     warning_count: warningCount,
     proposal_count: createdProposals,
+    resolved_proposal_count: resolvedProposals,
     deduplicated_proposal_count: deduplicatedProposals,
     proposal_lookup_failure_count: proposalLookupFailures,
   };
