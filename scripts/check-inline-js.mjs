@@ -159,6 +159,8 @@ assert.match(workflowMigration, /create table if not exists public\.aic_workflow
 assert.match(workflowMigration, /create table if not exists public\.aic_workflow_installs/i, 'Workflow installs must be persisted per user.');
 assert.match(workflowMigration, /owner_id=\(select auth\.uid\(\)\)/i, 'Only workflow owners may publish or edit their own workflows.');
 assert.match(workflowMigration, /user_id=\(select auth\.uid\(\)\)/i, 'Workflow installs must be private to the installing user.');
+assert.match(workflowMigration, /grant update\(enabled,user_config\) on public\.aic_workflow_installs to authenticated/i, 'Users may update only their own workflow install settings, not reassign install ownership or workflow IDs.');
+assert.match(workflowMigration, /users remove own workflow installs/i, 'Users must be able to remove an install even after its workflow is archived.');
 assert.match(html, /manga_projects:mangaProjects,manga_pages:mangaPages/, 'Account backups must include Manga Studio records.');
 assert.match(html, /workflows,workflow_installs:workflowInstalls/, 'Account backups must include owned workflows and installs.');
 assert.match(html, /upsert\(mangaProjects,\{onConflict:'id'\}\)/, 'Manga project restore must merge same-account records.');
