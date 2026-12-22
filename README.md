@@ -6,7 +6,7 @@ AI Central is a mobile-first web application in a closed-beta stage. It currentl
 
 ## Current deployment snapshot — 2026-12-23
 
-The closed-beta app and its backend foundations are deployed. GitHub Actions frontend checks passed on the latest inspected `main` commit (`3ee54e29e48bdad264ac8e14dd9eee5375a1faeb`, 2026-12-22). The Pages deployment status for that exact commit has not yet been re-verified. The beta is **not yet cleared for a wider tester cohort**: founder identity is now configured, but runtime owner smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding. The previously reported RLS-disabled finding on `private.profile_name_change_events` has been resolved and verified; the table remains inaccessible to direct client roles.
+The closed-beta app and its backend foundations are deployed. The community social schema and frontend have now been added: likes, comments, follows, notifications, and private image/video uploads. The AI Gateway and legacy AI Chat Edge Function now resolve founder authorization through the locked `aic_owner_identity` row instead of the obsolete `AIC_OWNER_USER_ID` secret. GitHub Actions frontend checks were running for the latest community UI commit at the time of this update; the final result still needs confirmation. The beta is **not yet cleared for a wider tester cohort**: runtime owner smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding. The previously reported RLS-disabled finding on `private.profile_name_change_events` has been resolved and verified; the table remains inaccessible to direct client roles.
 
 See [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md) for the live verification results, blockers, and exact stop point. AIC's actual intelligence/personality implementation has deliberately not started.
 
@@ -61,7 +61,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Beta access grants/revocations and temporary Pro entitlement records.
 - Profile editing, public/friends/private visibility, founder-only visibility allowlist, and private visibility-aware profile photo uploads.
 - Server-side username and display-name change limits.
-- Community posts and private beta feedback.
+- Community posts with likes, comments, follow actions, activity notifications, and private image/video uploads (50 MB per file; JPEG/PNG/WebP/GIF/MP4/WebM).
 - Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
 - AI Workspace parallel responses from up to three verified free models, with atomic rolling-hour quota reservations and private persistent conversation history.
 - Private direct-message file attachments in a non-public Storage bucket, limited to 8 MB and JPEG/PNG/WebP/GIF/PDF/plain text.
@@ -72,6 +72,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Public beta community servers, self-join membership, owner-created servers, manager-controlled channels, and RLS-protected channel chat.
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
+- Generated Supabase database types committed at `supabase/database.types.ts`.
 - System Guardian read-only health scans, owner report dashboard, and approval/rejection records for review proposals.
 
 ## Production database
