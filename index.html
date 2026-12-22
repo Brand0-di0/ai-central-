@@ -382,8 +382,9 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     </div>
     <div class="row" style="justify-content:space-between;margin-top:18px">
       <h3 style="margin:0">Gönderiler</h3>
-      <span class="small muted" id="postCount">0 gönderi</span>
+      <div class="row"><span class="small muted" id="postCount">0 gönderi</span><button id="btnNotifications">Bildirimler</button></div>
     </div>
+    <div class="card" id="notificationPanel" hidden><div class="small muted">Bildirimler yükleniyor...</div></div>
     <div class="card" id="postList"><div class="empty">Yükleniyor...</div></div>
     <button id="btnReload">Yenile</button>
   </section>
@@ -750,6 +751,7 @@ function bind() {
     else if(del)deletePost(del.dataset.del);
   });
   $('btnReload').addEventListener('click', loadPosts);
+  $('btnNotifications').addEventListener('click', () => { const p=$('notificationPanel'); if(p.hidden)loadNotifications(); else p.hidden=true; });
   $('btnFriendSearch').addEventListener('click', searchAicUsers);
   $('friendSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchAicUsers(); });
   $('btnReloadFriends').addEventListener('click', loadFriends);
@@ -2029,6 +2031,22 @@ async function enrichPosts(list) {
     _followerCount:followerCounts[p.user_id]||0,_mediaUrl:mediaRows[i]}));
 }
 
+async function loadNotifications(){
+  const panel=$('notificationPanel');panel.hidden=false;panel.innerHTML='<div class="small muted">Bildirimler yükleniyor...</div>';
+  if(!session){panel.innerHTML='<div class="small muted">Bildirimler için giriş yapmalısın.</div>';return;}
+  const {data,error}=await sb.from('aic_notifications').select('id,actor_id,kind,post_id,created_at,read_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(30);
+  if(error){panel.innerHTML='<div class="small muted">Bildirimler yüklenemedi.</div>';return;}
+  if(!data?.length){panel.innerHTML='<div class="small muted">Henüz bildirim yok.</div>';return;}
+  const actorIds=[...new Set(data.map(x=>x.actor_id).filter(Boolean))],names={};
+  if(actorIds.length){const r=await sb.from('profiles').select('id,username,display_name').in('id',actorIds);(r.data||[]).forEach(x=>names[x.id]=x);}
+  panel.innerHTML=data.map(x=>{
+    const actor=names[x.actor_id]?.display_name||('@'+(names[x.actor_id]?.username||'bir kullanıcı'));
+    const msg=x.kind==='post_like'?'gönderini beğendi.':x.kind==='post_comment'?'gönderine yorum yaptı.':'seni takip etmeye başladı.';
+    return '<div class="small" style="padding:8px 0;border-bottom:1px solid var(--border)"><b>'+esc(actor)+'</b> '+msg+' <span class="muted">'+esc(new Date(x.created_at).toLocaleString('tr-TR'))+'</span></div>';
+  }).join('');
+  const unread=data.filter(x=>!x.read_at).map(x=>x.id);
+  if(unread.length)await sb.from('aic_notifications').update({read_at:new Date().toISOString()}).in('id',unread);
+}
 async function loadPosts() {
   const {list,names,err}=await fetchPosts(50);
   if(err){$('postList').innerHTML='<div class="empty">Gönderiler yüklenemedi: '+esc(err)+'</div>';return;}
