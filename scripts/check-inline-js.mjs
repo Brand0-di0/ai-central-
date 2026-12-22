@@ -123,4 +123,16 @@ assert.match(socialMigration, /alter table public\.aic_follows enable row level 
 assert.match(socialMigration, /alter table public\.aic_notifications enable row level security/, 'Notification data must have RLS enabled.');
 assert.match(socialMigration, /community-media/, 'Community media must use a dedicated private bucket.');
 
+const hardeningMigration = readFileSync('supabase/migrations/20261223230000_community_media_and_social_index_hardening.sql', 'utf8');
+assert.match(hardeningMigration, /posts_media_metadata_pair_check/, 'Post media path and media type must be stored together.');
+assert.match(hardeningMigration, /aic_notifications_actor_idx/, 'Notification actor foreign keys must be indexed.');
+assert.match(hardeningMigration, /aic_notifications_comment_idx/, 'Notification comment foreign keys must be indexed.');
+assert.match(hardeningMigration, /aic_notifications_post_idx/, 'Notification post foreign keys must be indexed.');
+assert.match(hardeningMigration, /posts_media_path_idx/, 'Private media policy lookups must have a media path index.');
+for (const table of ['aic_ai_usage_events', 'aic_user_provider_connections', 'aic_owner_identity']) {
+  assert.match(guardian, new RegExp('"'+table+'"'), 'System Guardian must monitor '+table+'.');
+}
+assert.match(guardian, /appHtml\.includes\("<title>AI Central"/, 'Guardian must accept the current app title and its descriptive suffix.');
+
+
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, social features, friend requests, direct messages, AI provider wiring, safe links, and client-key safety.');
