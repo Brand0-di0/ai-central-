@@ -30,7 +30,9 @@ alter table public.aic_workflows enable row level security;
 alter table public.aic_workflow_installs enable row level security;
 revoke all on public.aic_workflows,public.aic_workflow_installs from anon;
 grant select,insert,update,delete on public.aic_workflows to authenticated;
-grant select,insert,update,delete on public.aic_workflow_installs to authenticated;
+grant select,insert,delete on public.aic_workflow_installs to authenticated;
+revoke update on public.aic_workflow_installs from authenticated;
+grant update(enabled,user_config) on public.aic_workflow_installs to authenticated;
 
 drop policy if exists "published workflows are visible and owners manage own" on public.aic_workflows;
 create policy "published workflows are visible and owners manage own" on public.aic_workflows
