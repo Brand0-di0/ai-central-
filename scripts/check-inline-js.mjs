@@ -109,6 +109,13 @@ assert.match(guardian, /community-media/, 'System Guardian must verify the commu
 assert.match(guardian, /aic_guardian_rls_status/, 'System Guardian must verify database RLS posture.');
 assert.match(guardian, /checked_rls_tables/, 'Guardian reports must include the number of RLS-checked tables.');
 
+assert.match(guardian, /resolved_proposal_count/, 'Guardian reports must count automatically resolved stale proposals.');
+assert.match(guardian, /status: "resolved"/, 'Guardian must close stale proposals only after a clean scan.');
+const guardianResolutionMigration = readFileSync('supabase/migrations/20261222225254_guardian_auto_resolve_stale_proposals.sql', 'utf8');
+assert.match(guardianResolutionMigration, /'resolved'/, 'Guardian proposal schema must support resolved status.');
+assert.match(guardianResolutionMigration, /resolved_at/, 'Guardian resolved proposals must retain their resolution timestamp.');
+
+
 
 const gateway = readFileSync('supabase/functions/ai-gateway/index.ts', 'utf8');
 assert.match(gateway, /headers\["x-goog-api-key"\]\s*=\s*key/, 'Gemini API keys must be sent in the authentication header.');
