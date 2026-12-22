@@ -102,13 +102,6 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_guardian_runs",
     "aic_guardian_findings",
     "aic_guardian_proposals",
-    "aic_notifications",
-    "aic_content_reports",
-    "aic_moderation_audit",
-    "aic_manga_projects",
-    "aic_manga_pages",
-    "aic_workflows",
-    "aic_workflow_installs",
   ];
   for (const table of requiredTables) {
     const { error } = await admin.from(table).select("*", { head: true, count: "exact" }).limit(1);
@@ -136,32 +129,23 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     });
   }
 
-  const { data: userFilesBucket, error: userFilesBucketError } = await admin.storage.getBucket("aic-user-files");
-  if (userFilesBucketError || !userFilesBucket || userFilesBucket.public) {
-    add({
-      severity: "warning",
-      category: "storage",
-      title: "Kişisel dosya deposu özel erişimde doğrulanamadı",
-      detail: "aic-user-files deposu bulunamadı veya private ayarı doğrulanamadı.",
-      recommendation: "Özel dosya deposunun varlığını, 20 MB sınırını ve kullanıcı klasörü RLS politikalarını elle doğrula. Guardian depoyu otomatik açmaz veya değiştirmez.",
-      fingerprint: "user-files-bucket-private",
-    });
-  }
-
   if (!ownerConfigured) {
     add({
       severity: "warning",
       category: "founder-setup",
-      title: "Kurucu hesabı henüz yapılandırılmamış",
-      detail: "AIC_OWNER_USER_ID Edge Function secret bulunamadı veya geçerli bir UUID değil.",
-      recommendation: "Kurucu Auth UUID bilgisini Supabase Edge Function Secrets bölümünde AIC_OWNER_USER_ID olarak yapılandır. Kimlik bilgisini sohbetlerde paylaşma.",
-      fingerprint: "founder-owner-secret",
+      title: "Kurucu kimliği doğrulanamadı",
+      detail: "Kilitli aic_owner_identity kaydı okunamadı veya geçerli bir kurucu UUID içermiyor.",
+      recommendation: "public.aic_owner_identity tablosundaki tekil kurucu bağını ve service-role erişimini incele. Guardian otomatik olarak kimlik kaydı oluşturmaz veya değiştirmez.",
+      fingerprint: "founder-owner-identity",
     });
   }
 
   const criticalCount = findings.filter((x) => x.severity === "critical").length;
   const warningCount = findings.filter((x) => x.severity === "warning").length;
   const insertedFindings: string[] = [];
+  let createdProposals = 0;
+  let deduplicatedProposals = 0;
+  let proposalLookupFailures = 0;
   for (const finding of findings) {
     const { data, error } = await admin.from("aic_guardian_findings")
       .insert({ run_id: run.id, ...finding })
@@ -169,13 +153,50 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
       .single();
     if (error || !data) continue;
     insertedFindings.push(data.id);
-    await admin.from("aic_guardian_proposals").insert({
+
+    // Keep one pending review item per recurring finding fingerprint.
+    // Historical findings remain intact; reviewed/rejected proposals may be proposed again.
+    const { data: matchingFindings, error: findingLookupError } = await admin
+      .from("aic_guardian_findings")
+      .select("id")
+      .eq("fingerprint", finding.fingerprint)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (findingLookupError) {
+      proposalLookupFailures++;
+      continue;
+    }
+
+    const matchingFindingIds = (matchingFindings ?? []).map((row: { id: string }) => row.id);
+    let hasPendingProposal = false;
+    if (matchingFindingIds.length > 0) {
+      const { data: pendingProposal, error: proposalLookupError } = await admin
+        .from("aic_guardian_proposals")
+        .select("id")
+        .in("finding_id", matchingFindingIds)
+        .eq("status", "proposed")
+        .limit(1)
+        .maybeSingle();
+      if (proposalLookupError) {
+        proposalLookupFailures++;
+        continue;
+      }
+      hasPendingProposal = !!pendingProposal;
+    }
+
+    if (hasPendingProposal) {
+      deduplicatedProposals++;
+      continue;
+    }
+
+    const { error: proposalInsertError } = await admin.from("aic_guardian_proposals").insert({
       finding_id: data.id,
       title: `İnceleme: ${finding.title}`,
       description: finding.recommendation,
       proposed_action: { kind: "manual_review", automated_apply: false },
       status: "proposed",
     });
+    if (!proposalInsertError) createdProposals++;
   }
 
   const status = criticalCount > 0 ? "failed" : warningCount > 0 ? "warning" : "completed";
@@ -184,7 +205,9 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     finding_count: findings.length,
     critical_count: criticalCount,
     warning_count: warningCount,
-    proposal_count: insertedFindings.length,
+    proposal_count: createdProposals,
+    deduplicated_proposal_count: deduplicatedProposals,
+    proposal_lookup_failure_count: proposalLookupFailures,
   };
   const { error: updateError } = await admin.from("aic_guardian_runs")
     .update({ status, summary, completed_at: new Date().toISOString() })
@@ -205,9 +228,6 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const ownerUserId = Deno.env.get("AIC_OWNER_USER_ID") || "";
-  const ownerConfigured = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerUserId);
-
   if (!supabaseUrl || !serviceRoleKey) return json({ error: "server_not_configured" }, 503);
   const rawBody = await req.text();
   if (rawBody.length > 4096) return json({ error: "request_too_large" }, 413);
@@ -219,6 +239,15 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Use the same locked owner identity as beta-admin. No mutable Edge Function secret.
+  const { data: ownerIdentity, error: ownerIdentityError } = await admin
+    .from("aic_owner_identity")
+    .select("owner_user_id")
+    .eq("singleton", true)
+    .maybeSingle();
+  const ownerUserId = ownerIdentity?.owner_user_id ?? "";
+  const ownerConfigured = !ownerIdentityError &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerUserId);
 
   if (action === "scheduled_scan") {
     const suppliedSecret = req.headers.get("x-aic-guardian-secret") || "";
