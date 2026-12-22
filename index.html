@@ -2002,7 +2002,7 @@ function postHtml(p,names,withDelete) {
     '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">'+
     '<button data-like="'+esc(p.id)+'" aria-pressed="'+liked+'">'+(liked?'♥ Beğendin':'♡ Beğen')+' · '+(p._likeCount||0)+'</button>'+
     '<button data-comments="'+esc(p.id)+'">Yorumlar · '+(p._commentCount||0)+'</button>'+
-    (!mine&&session?'<button data-follow="'+esc(p.user_id)+'">'+(followed?'Takiptesin':'Takip et')+' · '+(p._followerCount||0)+'</button>':'')+del+
+    (!mine&&session?'<button data-follow="'+esc(p.user_id)+'">'+(followed?'Takiptesin':'Takip et')+' · '+'</button>':'')+del+
     '</div><div class="post-comments" id="comments-'+esc(p.id)+'" hidden></div></article>';
 }
 
@@ -2012,11 +2012,11 @@ async function enrichPosts(list) {
   const [likes,comments,follows,mine]=await Promise.all([
     sb.from('post_likes').select('post_id,user_id').in('post_id',ids),
     sb.from('post_comments').select('post_id').in('post_id',ids),
-    sb.from('aic_follows').select('followed_id').in('followed_id',users),
+    session?sb.from('aic_follows').select('follower_id,followed_id').eq('follower_id',session.user.id).in('followed_id',users):Promise.resolve({data:[]}),
     session?sb.from('post_likes').select('post_id').eq('user_id',session.user.id).in('post_id',ids):Promise.resolve({data:[]})
   ]);
   const likeRows=likes.data||[], commentRows=comments.data||[], followRows=follows.data||[], mineRows=mine.data||[];
-  const followedSet=new Set(followRows.filter(x=>session&&x.follower_id===session.user.id).map(x=>x.followed_id));
+  const followedSet=new Set(followRows.map(x=>x.followed_id));
   const mineLikes=new Set(mineRows.map(x=>x.post_id));
   const followerCounts={};followRows.forEach(x=>followerCounts[x.followed_id]=(followerCounts[x.followed_id]||0)+1);
   const mediaRows=await Promise.all(list.map(async p=>{
@@ -2094,9 +2094,11 @@ async function sendPostComment(id){
 }
 async function deletePost(id){
   if(!confirm('Bu gönderi silinsin mi?'))return;
+  const {data:post}=await sb.from('posts').select('media_path').eq('id',id).maybeSingle();
   const {data,error}=await sb.from('posts').delete().eq('id',id).select('id');
   if(error)return toast('Silinemedi: '+error.message);
   if(!data?.length)return toast('Bu gönderiyi silemezsin.');
+  if(post?.media_path)await sb.storage.from('community-media').remove([post.media_path]);
   toast('Gönderi silindi.');loadPosts();loadHomePosts();
 }
 
