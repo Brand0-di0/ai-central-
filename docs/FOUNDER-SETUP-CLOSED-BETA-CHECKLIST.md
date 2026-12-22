@@ -11,13 +11,13 @@ This guide contains only steps that require the founder's own Supabase account, 
 
 ## 1. Founder identity — already configured
 
-The founder Auth account has already been verified and bound to the single locked row in `public.aic_owner_identity`. The deployed `beta-admin` v5 and `system-guardian` v8 functions read this canonical database identity using the service role.
+The founder Auth account has already been verified and bound to the single locked row in `public.aic_owner_identity`. The deployed `beta-admin` v5 and `system-guardian` v14 functions read this canonical database identity using the service role.
 
 - Do not create or set an `AIC_OWNER_USER_ID` secret; it is no longer required by the deployed functions.
 - Do not edit `public.aic_owner_identity` manually.
-- The founder account already has permanent beta access.
+- The founder account already has permanent beta access. There is currently one Auth account and no saved user-provider connections.
 
-**Verification performed by the maintainer:** the owner row matches the existing confirmed founder Auth user; client roles cannot read the owner identity table; beta-admin v5 and Guardian v8 are active.
+**Verification performed by the maintainer:** the owner row matches the existing confirmed founder Auth user; client roles cannot read the owner identity table; beta-admin v5 and Guardian v14 are active. The latest live Guardian scan checked 26 tables and all 26 had RLS enabled. It completed with zero findings and resolved 68 stale review proposals without changing production settings.
 
 ## 2. Founder admin verification
 
@@ -53,6 +53,8 @@ Cross-account privacy, friend requests, DM isolation, and server membership test
 
 ## 5. Prepare a provider connection test
 
+Current state: the provider gateway is deployed, but there are zero saved user-provider connections and no platform provider API keys in Vault. The only Vault secret is the Guardian cron secret. A real generation test remains blocked until an eligible provider credential is added through the secure in-app flow.
+
 Purpose: verify a real AI request through the AI Gateway after a provider key is configured.
 
 1. Use a provider account you are eligible to hold under that provider's terms. If adult account ownership is required, ask a parent or guardian to handle it.
@@ -66,7 +68,7 @@ Purpose: verify a real AI request through the AI Gateway after a provider key is
 
 ## What the maintainer will verify after you finish
 
-- Guardian's next v8 scheduled run is checked for the founder-identity warning; older historical runs are not rewritten.
+- Guardian's next scheduled run is checked for new findings; the current live scan is clean and stale proposals have been resolved.
 - Auth security advisor no longer reports leaked-password protection disabled.
 - Cross-account results are reviewed only when an independent tester session becomes available.
 - A real provider generation request is verified without exposing the provider key.
