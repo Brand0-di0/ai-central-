@@ -375,8 +375,9 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <h3>Gönderi paylaş</h3>
       <textarea id="postInput" maxlength="800" placeholder="Aklındaki fikri paylaş..." disabled></textarea>
       <div class="row" style="margin-top:8px">
+        <input id="postMediaInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" disabled aria-label="Gönderiye fotoğraf veya video ekle">
         <button class="primary" id="btnPost" disabled>Paylaş</button>
-        <span class="small muted" id="postHint"></span>
+        <span class="small muted" id="postHint">Fotoğraf veya video ekleyebilirsin (50 MB sınırı).</span>
       </div>
     </div>
     <div class="row" style="justify-content:space-between;margin-top:18px">
@@ -740,6 +741,14 @@ function bind() {
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnUploadAvatar').addEventListener('click', uploadProfileAvatar);
   $('btnPost').addEventListener('click', addPost);
+  $('postList').addEventListener('click', e => {
+    const like=e.target.closest('[data-like]'), follow=e.target.closest('[data-follow]'), comments=e.target.closest('[data-comments]'), send=e.target.closest('[data-send-comment]'), del=e.target.closest('[data-del]');
+    if(like)togglePostLike(like.dataset.like);
+    else if(follow)toggleFollow(follow.dataset.follow);
+    else if(comments)loadPostComments(comments.dataset.comments);
+    else if(send)sendPostComment(send.dataset.sendComment);
+    else if(del)deletePost(del.dataset.del);
+  });
   $('btnReload').addEventListener('click', loadPosts);
   $('btnFriendSearch').addEventListener('click', searchAicUsers);
   $('friendSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchAicUsers(); });
@@ -1964,72 +1973,131 @@ async function sendDirectFile() {
   }
 }
 
-/* ---------- Topluluk gönderileri ---------- */
+/* ---------- Topluluk gönderileri ve sosyal etkileşim ---------- */
 
 async function fetchPosts(limit) {
   if (!sb) return {list: [], names: {}, err: 'Bağlantı ayarlı değil.'};
-  const {data, error} = await sb.from('posts')
-    .select('id,user_id,content,created_at')
-    .order('created_at', {ascending: false})
-    .limit(limit);
+  const {data, error} = await sb.from('posts').select('id,user_id,content,created_at,media_path,media_type').order('created_at', {ascending:false}).limit(limit);
   if (error) return {list: [], names: {}, err: error.message};
-  const ids = [...new Set(data.map(p => p.user_id))];
+  const ids = [...new Set((data||[]).map(p => p.user_id))];
   const names = {};
   if (ids.length) {
     const r = await sb.from('profiles').select('id,username,display_name,visibility').in('id', ids);
     (r.data || []).forEach(p => { names[p.id] = p; });
   }
-  return {list: data, names: names, err: null};
+  return {list:data||[],names,err:null};
 }
 
-function postHtml(p, names, withDelete) {
-  const n = names[p.user_id];
-  const who = n ? (n.display_name || ('@' + n.username)) : 'Kullanıcı';
-  const mine = session && session.user.id === p.user_id;
-  const del = (withDelete && mine) ? '<button class="danger" data-del="' + esc(p.id) + '">Sil</button>' : '';
-  return '<article class="post"><b>' + esc(who) + '</b>' +
-    '<div class="small muted">' + esc(new Date(p.created_at).toLocaleString('tr-TR')) + '</div>' +
-    '<p>' + esc(p.content) + '</p>' + del + '</article>';
+function postHtml(p,names,withDelete) {
+  const n=names[p.user_id], who=n?(n.display_name||('@'+n.username)):'Kullanıcı';
+  const mine=session&&session.user.id===p.user_id;
+  const del=(withDelete&&mine)?'<button class="danger" data-del="'+esc(p.id)+'">Sil</button>':'';
+  const liked=!!p._liked, followed=!!p._followed;
+  const media=p._mediaUrl?(p.media_type==='video'
+    ?'<video controls playsinline preload="metadata" style="width:100%;max-height:360px;border-radius:12px;margin-top:8px" src="'+esc(p._mediaUrl)+'"></video>'
+    :'<img loading="lazy" alt="Gönderi görseli" style="width:100%;max-height:360px;object-fit:contain;border-radius:12px;margin-top:8px" src="'+esc(p._mediaUrl)+'">'):'';
+  return '<article class="post" data-post-id="'+esc(p.id)+'"><b>'+esc(who)+'</b>'+
+    '<div class="small muted">'+esc(new Date(p.created_at).toLocaleString('tr-TR'))+'</div>'+
+    (p.content?'<p>'+esc(p.content)+'</p>':'')+media+
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">'+
+    '<button data-like="'+esc(p.id)+'" aria-pressed="'+liked+'">'+(liked?'♥ Beğendin':'♡ Beğen')+' · '+(p._likeCount||0)+'</button>'+
+    '<button data-comments="'+esc(p.id)+'">Yorumlar · '+(p._commentCount||0)+'</button>'+
+    (!mine&&session?'<button data-follow="'+esc(p.user_id)+'">'+(followed?'Takiptesin':'Takip et')+' · '+(p._followerCount||0)+'</button>':'')+del+
+    '</div><div class="post-comments" id="comments-'+esc(p.id)+'" hidden></div></article>';
+}
+
+async function enrichPosts(list) {
+  if(!list.length)return list;
+  const ids=list.map(p=>p.id), users=[...new Set(list.map(p=>p.user_id))];
+  const [likes,comments,follows,mine]=await Promise.all([
+    sb.from('post_likes').select('post_id,user_id').in('post_id',ids),
+    sb.from('post_comments').select('post_id').in('post_id',ids),
+    sb.from('aic_follows').select('followed_id').in('followed_id',users),
+    session?sb.from('post_likes').select('post_id').eq('user_id',session.user.id).in('post_id',ids):Promise.resolve({data:[]})
+  ]);
+  const likeRows=likes.data||[], commentRows=comments.data||[], followRows=follows.data||[], mineRows=mine.data||[];
+  const followedSet=new Set(followRows.filter(x=>session&&x.follower_id===session.user.id).map(x=>x.followed_id));
+  const mineLikes=new Set(mineRows.map(x=>x.post_id));
+  const followerCounts={};followRows.forEach(x=>followerCounts[x.followed_id]=(followerCounts[x.followed_id]||0)+1);
+  const mediaRows=await Promise.all(list.map(async p=>{
+    if(!p.media_path)return null;
+    const {data}=await sb.storage.from('community-media').createSignedUrl(p.media_path,1800);
+    return data?.signedUrl||null;
+  }));
+  return list.map((p,i)=>({...p,_liked:mineLikes.has(p.id),_likeCount:likeRows.filter(x=>x.post_id===p.id).length,
+    _commentCount:commentRows.filter(x=>x.post_id===p.id).length,_followed:followedSet.has(p.user_id),
+    _followerCount:followerCounts[p.user_id]||0,_mediaUrl:mediaRows[i]}));
 }
 
 async function loadPosts() {
-  const {list, names, err} = await fetchPosts(50);
-  if (err) { $('postList').innerHTML = '<div class="empty">Gönderiler yüklenemedi: ' + esc(err) + '</div>'; return; }
-  $('postCount').textContent = list.length + ' gönderi';
-  $('postList').innerHTML = list.length
-    ? list.map(p => postHtml(p, names, true)).join('')
-    : '<div class="empty">Henüz gönderi yok.</div>';
-  $('postList').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => deletePost(b.dataset.del)));
+  const {list,names,err}=await fetchPosts(50);
+  if(err){$('postList').innerHTML='<div class="empty">Gönderiler yüklenemedi: '+esc(err)+'</div>';return;}
+  const enriched=await enrichPosts(list);
+  $('postCount').textContent=enriched.length+' gönderi';
+  $('postList').innerHTML=enriched.length?enriched.map(p=>postHtml(p,names,true)).join(''):'<div class="empty">Henüz gönderi yok.</div>';
 }
-
-async function loadHomePosts() {
-  const {list, names, err} = await fetchPosts(3);
-  $('homePosts').innerHTML = err
-    ? '<div class="empty">' + esc(err) + '</div>'
-    : (list.length ? list.map(p => postHtml(p, names, false)).join('') : '<div class="empty">Henüz gönderi yok.</div>');
+async function loadHomePosts(){
+  const {list,names,err}=await fetchPosts(3);
+  $('homePosts').innerHTML=err?'<div class="empty">'+esc(err)+'</div>':(list.length?list.map(p=>postHtml(p,names,false)).join(''):'<div class="empty">Henüz gönderi yok.</div>');
 }
-
-async function addPost() {
-  if (!session || !betaAccess) return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
-  const text = $('postInput').value.trim().slice(0, 800);
-  if (!text) return toast('Önce bir şey yaz.');
-  const {error} = await sb.from('posts').insert({user_id: session.user.id, content: text});
-  if (error) return toast('Paylaşılamadı: ' + error.message);
-  $('postInput').value = '';
-  toast('Gönderi paylaşıldı.');
-  loadPosts();
-  loadHomePosts();
+async function addPost(){
+  if(!session||!betaAccess)return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
+  const content=$('postInput').value.trim().slice(0,800),file=$('postMediaInput').files?.[0];
+  if(!content&&!file)return toast('Bir metin veya medya ekle.');
+  if(file&&file.size>50*1024*1024)return toast('Dosya 50 MB sınırını aşıyor.');
+  let media_path=null,media_type=null;
+  if(file){
+    if(!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm'].includes(file.type))return toast('Bu dosya türü desteklenmiyor.');
+    media_type=file.type.startsWith('video/')?'video':'image';
+    const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)||'bin';
+    media_path=session.user.id+'/'+crypto.randomUUID()+'.'+ext;
+    const {error:uploadError}=await sb.storage.from('community-media').upload(media_path,file,{contentType:file.type,upsert:false});
+    if(uploadError)return toast('Medya yüklenemedi: '+uploadError.message);
+  }
+  const {error}=await sb.from('posts').insert({user_id:session.user.id,content,media_path,media_type});
+  if(error){if(media_path)await sb.storage.from('community-media').remove([media_path]);return toast('Paylaşılamadı: '+error.message);}
+  $('postInput').value='';$('postMediaInput').value='';
+  toast('Gönderi paylaşıldı.');await loadPosts();loadHomePosts();
 }
-
-async function deletePost(id) {
-  if (!confirm('Bu gönderi silinsin mi?')) return;
-  // RLS yetkisiz silmede hata vermez, 0 satır döndürür; bu yüzden dönen satırı kontrol ediyoruz.
-  const {data, error} = await sb.from('posts').delete().eq('id', id).select('id');
-  if (error) return toast('Silinemedi: ' + error.message);
-  if (!data || !data.length) return toast('Silinemedi: bu gönderi sana ait değil.');
-  toast('Gönderi silindi.');
-  loadPosts();
-  loadHomePosts();
+async function togglePostLike(id){
+  if(!session||!betaAccess)return toast('Beğenmek için giriş yapmalısın.');
+  const {data:existing,error:readError}=await sb.from('post_likes').select('post_id').eq('post_id',id).eq('user_id',session.user.id).maybeSingle();
+  if(readError)return toast('Beğeni durumu okunamadı.');
+  const result=existing?await sb.from('post_likes').delete().eq('post_id',id).eq('user_id',session.user.id):await sb.from('post_likes').insert({post_id:id,user_id:session.user.id});
+  if(result.error)return toast('Beğeni kaydedilemedi.');
+  await loadPosts();
+}
+async function toggleFollow(id){
+  if(!session||id===session.user.id)return;
+  const {data:existing,error}=await sb.from('aic_follows').select('followed_id').eq('follower_id',session.user.id).eq('followed_id',id).maybeSingle();
+  if(error)return toast('Takip durumu okunamadı.');
+  const result=existing?await sb.from('aic_follows').delete().eq('follower_id',session.user.id).eq('followed_id',id):await sb.from('aic_follows').insert({follower_id:session.user.id,followed_id:id});
+  if(result.error)return toast('Takip işlemi başarısız. Profil gizlilik ayarını kontrol et.');
+  await loadPosts();
+}
+async function loadPostComments(id){
+  const box=$('comments-'+id);if(!box)return;
+  box.hidden=false;box.innerHTML='<div class="small muted">Yorumlar yükleniyor...</div>';
+  const {data,error}=await sb.from('post_comments').select('id,user_id,content,created_at').eq('post_id',id).order('created_at',{ascending:true}).limit(100);
+  if(error){box.innerHTML='<div class="small muted">Yorumlar yüklenemedi.</div>';return;}
+  const ids=[...new Set((data||[]).map(x=>x.user_id))], names={};
+  if(ids.length){const r=await sb.from('profiles').select('id,username,display_name').in('id',ids);(r.data||[]).forEach(x=>names[x.id]=x);}
+  box.innerHTML=(data||[]).map(c=>'<div class="small" style="padding:6px 0"><b>'+esc(names[c.user_id]?.display_name||('@'+(names[c.user_id]?.username||'kullanıcı')))+':</b> '+esc(c.content)+'</div>').join('')+
+    '<div class="row" style="margin-top:8px"><input maxlength="800" placeholder="Yorum yaz..." data-comment-input="'+esc(id)+'" style="flex:1;min-width:130px"><button data-send-comment="'+esc(id)+'">Gönder</button></div>';
+}
+async function sendPostComment(id){
+  const input=$('comments-'+id)?.querySelector('[data-comment-input]'),content=input?.value.trim();
+  if(!content)return;
+  const {error}=await sb.from('post_comments').insert({post_id:id,user_id:session.user.id,content});
+  if(error)return toast('Yorum gönderilemedi.');
+  await loadPostComments(id);await loadPosts();
+}
+async function deletePost(id){
+  if(!confirm('Bu gönderi silinsin mi?'))return;
+  const {data,error}=await sb.from('posts').delete().eq('id',id).select('id');
+  if(error)return toast('Silinemedi: '+error.message);
+  if(!data?.length)return toast('Bu gönderiyi silemezsin.');
+  toast('Gönderi silindi.');loadPosts();loadHomePosts();
 }
 
 /* ---------- Tema (yalnızca bu cihazda) ---------- */
