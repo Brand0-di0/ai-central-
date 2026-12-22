@@ -46,11 +46,27 @@ create policy "owners delete own workflows" on public.aic_workflows
 for delete to authenticated using (owner_id=(select auth.uid()));
 
 drop policy if exists "users manage own workflow installs" on public.aic_workflow_installs;
-create policy "users manage own workflow installs" on public.aic_workflow_installs
-for all to authenticated using (user_id=(select auth.uid())) with check (
+drop policy if exists "users read own workflow installs" on public.aic_workflow_installs;
+drop policy if exists "users install published workflows" on public.aic_workflow_installs;
+drop policy if exists "users update own workflow installs" on public.aic_workflow_installs;
+drop policy if exists "users remove own workflow installs" on public.aic_workflow_installs;
+
+create policy "users read own workflow installs" on public.aic_workflow_installs
+for select to authenticated using (user_id=(select auth.uid()));
+
+create policy "users install published workflows" on public.aic_workflow_installs
+for insert to authenticated with check (
   user_id=(select auth.uid()) and exists(
     select 1 from public.aic_workflows w where w.id=workflow_id and w.status='published'
   )
 );
+
+-- Existing installs remain manageable if their publisher later archives a workflow.
+create policy "users update own workflow installs" on public.aic_workflow_installs
+for update to authenticated using (user_id=(select auth.uid()))
+with check (user_id=(select auth.uid()));
+
+create policy "users remove own workflow installs" on public.aic_workflow_installs
+for delete to authenticated using (user_id=(select auth.uid()));
 
 commit;
