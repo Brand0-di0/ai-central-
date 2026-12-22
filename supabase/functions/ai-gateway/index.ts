@@ -13,7 +13,8 @@ async function identify(req:Request){
  const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data,error}=await auth.auth.getUser(token); if(error||!data.user)return {error:"unauthorized" as const};
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
- let allowed=data.user.id===(Deno.env.get("AIC_OWNER_USER_ID")||"");
+ const {data:ownerIdentity,error:ownerIdentityError}=await admin.from("aic_owner_identity").select("owner_user_id").eq("singleton",true).maybeSingle();
+ let allowed=!ownerIdentityError&&typeof ownerIdentity?.owner_user_id==="string"&&data.user.id===ownerIdentity.owner_user_id;
  if(!allowed){const {data:g,error:e}=await admin.from("beta_access").select("user_id,expires_at,revoked_at").eq("user_id",data.user.id).maybeSingle();allowed=!e&&!!g&&!g.revoked_at&&(!g.expires_at||new Date(g.expires_at).getTime()>Date.now());}
  if(!allowed)return {error:"beta_access_required" as const};
  return {admin,userId:data.user.id};
@@ -54,8 +55,8 @@ async function runModel(p:Provider,key:string,model:string,msgs:Msg[]){
  const r=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(45000)}),d=await r.json().catch(()=>({}));
  if(!r.ok)return {ok:false,error:r.status===429?"provider_rate_limit":"provider_request_failed"};
  let answer="";
- if(p==="anthropic")answer=(d.content||[]).filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\\n");
- else if(p==="gemini")answer=(d.candidates?.[0]?.content?.parts||[]).map((x:any)=>x.text||"").join("\\n");
+ if(p==="anthropic")answer=(d.content||[]).filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\n");
+ else if(p==="gemini")answer=(d.candidates?.[0]?.content?.parts||[]).map((x:any)=>x.text||"").join("\n");
  else answer=d.choices?.[0]?.message?.content||"";
  if(typeof answer!=="string"||!answer.trim())return {ok:false,error:"empty_provider_response"};
  return {ok:true,answer:answer.slice(0,12000),usage:d.usage||d.usageMetadata||null};
