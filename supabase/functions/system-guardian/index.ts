@@ -228,9 +228,6 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const ownerUserId = Deno.env.get("AIC_OWNER_USER_ID") || "";
-  const ownerConfigured = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerUserId);
-
   if (!supabaseUrl || !serviceRoleKey) return json({ error: "server_not_configured" }, 503);
   const rawBody = await req.text();
   if (rawBody.length > 4096) return json({ error: "request_too_large" }, 413);
@@ -242,6 +239,15 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Use the same locked owner identity as beta-admin. No mutable Edge Function secret.
+  const { data: ownerIdentity, error: ownerIdentityError } = await admin
+    .from("aic_owner_identity")
+    .select("owner_user_id")
+    .eq("singleton", true)
+    .maybeSingle();
+  const ownerUserId = ownerIdentity?.owner_user_id ?? "";
+  const ownerConfigured = !ownerIdentityError &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerUserId);
 
   if (action === "scheduled_scan") {
     const suppliedSecret = req.headers.get("x-aic-guardian-secret") || "";
