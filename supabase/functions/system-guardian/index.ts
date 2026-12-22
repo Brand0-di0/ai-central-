@@ -36,7 +36,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
   try {
     const appResponse = await fetch("https://brand0-di0.github.io/ai-central-/", { redirect: "follow" });
     const appHtml = await appResponse.text();
-    if (!appResponse.ok || !appHtml.includes("<title>AI Central</title>")) {
+    if (!appResponse.ok || !appHtml.includes("<title>AI Central")) {
       add({
         severity: "critical",
         category: "frontend",
@@ -103,6 +103,9 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_server_messages",
     "aic_ai_conversations",
     "aic_ai_messages",
+    "aic_ai_usage_events",
+    "aic_user_provider_connections",
+    "aic_owner_identity",
     "aic_guardian_runs",
     "aic_guardian_findings",
     "aic_guardian_proposals",
