@@ -73,7 +73,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - Generated Supabase database types committed at `supabase/database.types.ts`.
-- System Guardian v11 read-only health scans, owner report dashboard, and approval/rejection records for review proposals; it checks core AI/provider tables, community social tables, and private media buckets.
+- System Guardian v13 read-only health scans, owner report dashboard, and approval/rejection records for review proposals; it checks core AI/provider tables, community social tables, and private media buckets.
 
 ## Production database
 
