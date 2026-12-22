@@ -18,10 +18,11 @@
 | ID | Check | Expected result | Status |
 |---|---|---|---|
 | G0.1 | Founder identity binding | Existing confirmed founder Auth user matches the locked `public.aic_owner_identity` row; client roles cannot read it | Verified by maintainer |
-| G0.2 | Owner verification functions | `beta-admin` v5 and `system-guardian` v8 use the canonical owner table; no `AIC_OWNER_USER_ID` secret required | Verified deployment; runtime follow-up pending |
+| G0.2 | Owner verification functions | `beta-admin` v5 and `system-guardian` v14 use the canonical owner table; Guardian verifies RLS on 26 public tables | Verified deployment and live clean scan; runtime owner UI follow-up pending |
 | G0.3 | Leaked-password protection | Enabled in Supabase Auth settings, or exact plan limitation recorded | Owner action |
 | G0.4 | Founder-only admin UI | Visible only to verified founder; ordinary testers cannot invoke admin actions | Pending runtime test |
 | G0.5 | Beta access state | Founder and selected testers have intended active grants; no accidental admin grant | Owner action |
+| G0.6 | Guardian live scan | 26 public tables checked, all 26 RLS-enabled, zero current findings; stale proposals resolved without production repairs | Verified by maintainer |
 
 ## Gate 1 — authentication and beta gate
 
