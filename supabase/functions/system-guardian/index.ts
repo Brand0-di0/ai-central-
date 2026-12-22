@@ -134,7 +134,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
   }
 
   const { data: communityBucket, error: communityBucketError } = await admin.storage.getBucket("community-media");
-  if (communityBucketError || !communityBucket || communityBucket.public || communityBucket.fileSizeLimit !== 52428800) {
+  if (communityBucketError || !communityBucket || communityBucket.public) {
     add({
       severity: "warning",
       category: "storage",
