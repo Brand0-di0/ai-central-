@@ -108,26 +108,25 @@ The following migrations have been applied to the linked Supabase project:
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
-## Founder account setup still required
+## Founder account identity
 
-1. Create the separate founder account through the AIC signup screen.
-2. Confirm the email if Supabase Auth requires it.
-3. Find that account's Auth UUID in Supabase Dashboard → Authentication → Users.
-4. In Supabase Dashboard → Edge Functions → Secrets, set `AIC_OWNER_USER_ID` to that UUID.
-5. Sign into AIC with that founder account so the server can initialize the immutable owner identity.
-6. Configure `OPENROUTER_API_KEY` only if live AI provider requests are to be enabled. The hourly Guardian schedule uses a separate token generated and stored inside Supabase Vault; it does not require a GitHub Actions secret. Do not share credentials in chat.
+The founder account `isimsizronin@gmail.com` is already bound to the locked `public.aic_owner_identity` row. The deployed `beta-admin` v5 and `system-guardian` v8 read the founder UUID from that table using the service role; no `AIC_OWNER_USER_ID` Edge Function secret or first-login bootstrap is required. The table has RLS enabled and no client-role read grants.
+
+For the founder smoke test, sign in with the existing founder account and verify that the owner panel opens. A second test account is not required for the initial single-account checks; cross-account privacy, friend, and DM tests need an independent tester later.
+
+Configure `OPENROUTER_API_KEY` only if live AI provider requests are to be enabled. The hourly Guardian schedule uses a separate token generated and stored inside Supabase Vault; it does not require a GitHub Actions secret. Do not share credentials in chat.
 
 Never put a password, service-role key, or provider secret in this repository or in browser storage. Do not send credentials in chat. Follow the account provider's age and guardian-consent requirements.
 
 ## Not yet implemented
 
-- The hourly Guardian cron job is active (`0 * * * *`). A manual scheduled-path invocation returned HTTP 200 and completed a scan with no critical findings. The remaining warning is founder setup: `AIC_OWNER_USER_ID` is not configured, so owner-only Guardian administration is not fully initialized.
+- The hourly Guardian cron job is active (`0 * * * *`). The latest verified run (2026-12-22 14:00 UTC) completed successfully: 19 tables checked, zero findings, zero warnings, and zero critical findings. Guardian v8 reads the locked founder identity from `public.aic_owner_identity`.
 - Live AIC provider requests require `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; no provider key is stored in the repository.
 
 - Per-task context consent and official OAuth-based provider-account linking remain unimplemented. The current multi-provider gateway uses API credentials (user-managed keys in Supabase Vault or platform-managed Edge Function Secrets); this is not the same as connecting a consumer ChatGPT/Claude/Gemini subscription.
 - File/media attachments in posts and server chat are not implemented. Private direct-message attachments are implemented in the backend and frontend, but still need an authenticated two-account end-to-end test.
 - Automated owner notifications and execution of approved repair actions. Guardian currently performs read-only health checks and records findings/proposals; proposal approval records review only and never applies production changes. In-app notifications for friendship requests/acceptances, direct messages, and server messages are implemented in the feature branch and require the new `20261218000100_aic_in_app_notifications.sql` migration to be applied before use.
-- User reporting actions for community posts and project listings are wired in the feature branch. The private `aic_content_reports` queue and `aic_moderation_audit` foundation are defined in `20261218000200_aic_reporting_moderation.sql`; this migration is not applied to the live database. The server member-management migration `20261218000500_aic_server_member_management.sql` is also pending deployment. Founder moderation review/actions still need a server-side admin workflow before moderation is complete.
+- User reporting actions for community posts and project listings are wired in the feature branch. The private `aic_content_reports` queue and `aic_moderation_audit` foundation are defined in `20261218000200_aic_reporting_moderation.sql`; this migration is not applied to the live database. The server member-management migration `20261218000500_aic_server_member_management.sql` is also pending deployment. Founder moderation list and review actions are now wired through the owner-verified `beta-admin` Edge Function in this feature branch; they remain untested against production until the moderation migration is reviewed and applied.
 - Marketplace checkout, refunds, seller payouts, and any real-money transaction flow.
 - Complete premium feature gating and entitlement management.
 - Online presence and typing indicators. Realtime INSERT subscriptions are wired for direct and server chat; live end-to-end behavior still needs an authenticated two-account test. The notification inbox now subscribes to recipient-filtered Supabase Realtime inserts; the migration adds its table to `supabase_realtime`. Browser push notifications are not implemented.
