@@ -133,10 +133,10 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     add({
       severity: "warning",
       category: "founder-setup",
-      title: "Kurucu hesabı henüz yapılandırılmamış",
-      detail: "AIC_OWNER_USER_ID Edge Function secret bulunamadı veya geçerli bir UUID değil.",
-      recommendation: "Kurucu Auth UUID bilgisini Supabase Edge Function Secrets bölümünde AIC_OWNER_USER_ID olarak yapılandır. Kimlik bilgisini sohbetlerde paylaşma.",
-      fingerprint: "founder-owner-secret",
+      title: "Kurucu kimliği doğrulanamadı",
+      detail: "Kilitli aic_owner_identity kaydı okunamadı veya geçerli bir kurucu UUID içermiyor.",
+      recommendation: "public.aic_owner_identity tablosundaki tekil kurucu bağını ve service-role erişimini incele. Guardian otomatik olarak kimlik kaydı oluşturmaz veya değiştirmez.",
+      fingerprint: "founder-owner-identity",
     });
   }
 
