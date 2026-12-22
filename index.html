@@ -941,8 +941,9 @@ function renderAuth() {
   $('profileGuest').classList.toggle('hide', !on);
   $('profileForm').classList.toggle('hide', !on);
   $('postInput').disabled = !on;
+  $('postMediaInput').disabled = !on;
   $('btnPost').disabled = !on;
-  $('postHint').textContent = on ? '' : 'Gönderi paylaşmak için beta erişimi gerekli.';
+  $('postHint').textContent = on ? 'Fotoğraf veya video ekleyebilirsin (50 MB sınırı).' : 'Gönderi paylaşmak için beta erişimi gerekli.';
 }
 
 async function checkAicOwner() {
