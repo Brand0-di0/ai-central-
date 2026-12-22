@@ -205,6 +205,6 @@ assert.match(serverManagementMigration, /revoke all on function public\.aic_mana
 assert.match(serverManagementMigration, /grant execute on function public\.aic_manage_server_member\\(uuid,uuid,text\\) to authenticated/i, 'Only authenticated users may invoke the guarded member-management RPC.');
 
 
-assert.match(html, /async function editMangaProject\\(/, 'Manga projects must be editable.');
-assert.match(html, /async function deleteMangaProject\\(/, 'Manga projects must be deletable.');
-assert.match(html, /async function deleteMangaPage\\(/, 'Manga pages must be individually deletable.');
+assert.match(html, /async function editMangaProject\(/, 'Manga projects must be editable.');
+assert.match(html, /async function deleteMangaProject\(/, 'Manga projects must be deletable.');
+assert.match(html, /async function deleteMangaPage\(/, 'Manga pages must be individually deletable.');
