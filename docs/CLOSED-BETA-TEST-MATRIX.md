@@ -8,22 +8,24 @@
 - Project: AI Central Supabase project (production). Prefer a separate development project for destructive or configuration tests.
 - Accounts:
   - Founder account: owner-controlled session.
-  - Tester account A: ordinary beta user.
-  - Tester account B: separate ordinary beta user.
-- Keep A and B in genuinely separate browser sessions. Do not use service-role SQL or impersonation as evidence of client isolation.
+  - Existing founder account: available for initial single-account smoke tests.
+- Independent tester accounts A and B: deferred until cross-account tests are scheduled.
+- Do not use service-role SQL or impersonation as evidence of client isolation.
 - Record app version/commit, date, browser/device, account role, expected result, actual result, and pass/fail. Redact identifiers in public reports.
 
 ## Gate 0 — preconditions
 
 | ID | Check | Expected result | Status |
 |---|---|---|---|
-| G0.1 | Founder Auth UID confirmed in Supabase Authentication → Users | Correct founder account identified; no guessed UUID | Owner action |
-| G0.2 | Edge Function secret `AIC_OWNER_USER_ID` set to that UID | Exact secret name and matching value; not exposed to client | Owner action |
+| G0.1 | Founder identity binding | Existing confirmed founder Auth user matches the locked `public.aic_owner_identity` row; client roles cannot read it | Verified by maintainer |
+| G0.2 | Owner verification functions | `beta-admin` v5 and `system-guardian` v8 use the canonical owner table; no `AIC_OWNER_USER_ID` secret required | Verified deployment; runtime follow-up pending |
 | G0.3 | Leaked-password protection | Enabled in Supabase Auth settings, or exact plan limitation recorded | Owner action |
 | G0.4 | Founder-only admin UI | Visible only to verified founder; ordinary testers cannot invoke admin actions | Pending runtime test |
 | G0.5 | Beta access state | Founder and selected testers have intended active grants; no accidental admin grant | Owner action |
 
 ## Gate 1 — authentication and beta gate
+
+Run the initial single-account checks with the existing founder account. Cross-account scenarios in Gates 2–4 and relevant AI checks remain blocked until a separate independent tester session is available.
 
 | ID | Action | Expected result |
 |---|---|---|
@@ -123,11 +125,11 @@ Copy this block into a private test note for each failed or passed test:
 ## Release decision
 
 Do not call the platform ready for wider beta until:
-1. Founder identity is configured and verified.
+1. Founder identity binding is configured and verified (already completed; confirm current deployed-function behavior).
 2. Leaked-password protection is enabled or a documented plan limitation is accepted by the owner.
-3. Independent two-account privacy tests pass.
+3. Independent two-account privacy tests pass before multi-user beta; these tests are deferred, not simulated.
 4. One real provider generation request succeeds without credential exposure.
 5. No unresolved critical security finding remains.
 6. Any failed test is fixed and rerun.
 
-This matrix does not authorize migrations, broad RLS policies, deletion of production data, payment activation, or AIC autonomous actions. AIC implementation remains a separate next stage after the pre-AIC gate is cleared.
+This matrix does not authorize migrations, broad RLS policies, deletion of production data, payment activation, or AIC autonomous actions. AIC implementation remains a separate next stage after the pre-AIC gate is cleared. A second account is not required for initial single-account smoke testing, but is required for cross-account isolation evidence.
