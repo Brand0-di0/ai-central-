@@ -105,3 +105,20 @@ assert.match(gateway, /headers\["x-goog-api-key"\]\s*=\s*key/, 'Gemini API keys 
 assert.doesNotMatch(gateway, /generativelanguage\.googleapis\.com\/v1beta\/models[^"'\n]*[?&]key=/, 'Gemini API keys must never be placed in request URLs.');
 
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, AI provider wiring, safe links, and client-key safety.');
+
+// PR #4 integration foundation checks: repository-only migrations and owner moderation wiring.
+for (const migration of [
+  '20261218000100_aic_in_app_notifications.sql',
+  '20261218000200_aic_reporting_moderation.sql',
+  '20261218000300_aic_manga_and_private_file_vault.sql',
+  '20261218000400_aic_workflow_marketplace.sql',
+  '20261218000500_aic_server_member_management.sql'
+]) {
+  const sql = readFileSync('supabase/migrations/' + migration, 'utf8');
+  assert.ok(sql.length > 500, migration + ' must contain the reviewed migration SQL.');
+}
+const betaAdmin = readFileSync('supabase/functions/beta-admin/index.ts', 'utf8');
+assert.match(betaAdmin, /aic_owner_identity/, 'Owner verification must continue to use the locked database identity.');
+assert.match(betaAdmin, /review_report/, 'Owner moderation review action must be present.');
+assert.match(betaAdmin, /list_reports/, 'Owner moderation report listing must be present.');
+assert.match(betaAdmin, /p_moderator_id:\s*ownerUserId/, 'Moderation RPC must record the verified owner as moderator.');
