@@ -22,8 +22,9 @@ async function identify(req: Request) {
   const { data, error } = await auth.auth.getUser(token);
   if (error || !data.user) return { error: "unauthorized" as const };
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-  const ownerId = Deno.env.get("AIC_OWNER_USER_ID") || "";
-  let allowed = !!ownerId && uuid.test(ownerId) && data.user.id === ownerId;
+  const { data: ownerIdentity, error: ownerIdentityError } = await admin.from("aic_owner_identity").select("owner_user_id").eq("singleton", true).maybeSingle();
+  const ownerId = ownerIdentity?.owner_user_id || "";
+  let allowed = !ownerIdentityError && uuid.test(ownerId) && data.user.id === ownerId;
   if (!allowed) {
     const { data: grant, error: grantError } = await admin.from("beta_access")
       .select("user_id,expires_at,revoked_at").eq("user_id", data.user.id).maybeSingle();
