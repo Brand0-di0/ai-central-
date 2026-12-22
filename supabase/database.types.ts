@@ -361,6 +361,7 @@ export type Database = {
           finding_id: string
           id: string
           proposed_action: NonNullable<Json>
+          resolved_at: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           status: string
@@ -373,6 +374,7 @@ export type Database = {
           finding_id: string
           id?: string
           proposed_action?: NonNullable<Json>
+          resolved_at?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
@@ -384,6 +386,7 @@ export type Database = {
           finding_id?: string
           id?: string
           proposed_action?: NonNullable<Json>
+          resolved_at?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
@@ -933,6 +936,14 @@ export type Database = {
       aic_get_user_provider_secret: {
         Args: { p_provider: string; p_user_id: string }
         Returns: string
+      }
+      aic_guardian_rls_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          policy_count: number
+          rls_enabled: boolean
+          table_name: string
+        }[]
       }
       aic_store_user_provider_secret: {
         Args: {
