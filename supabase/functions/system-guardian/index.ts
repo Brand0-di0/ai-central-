@@ -85,6 +85,10 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
   const requiredTables = [
     "profiles",
     "posts",
+    "post_comments",
+    "post_likes",
+    "aic_follows",
+    "aic_notifications",
     "beta_access",
     "beta_entitlements",
     "beta_feedback",
@@ -126,6 +130,18 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
       detail: "aic-avatars deposu bulunamadı veya özel erişim ayarı doğrulanamadı.",
       recommendation: "Supabase Storage bölümünde aic-avatars deposunun private olduğunu ve RLS politikalarının etkin olduğunu elle kontrol et.",
       fingerprint: "avatar-bucket-private",
+    });
+  }
+
+  const { data: communityBucket, error: communityBucketError } = await admin.storage.getBucket("community-media");
+  if (communityBucketError || !communityBucket || communityBucket.public || communityBucket.fileSizeLimit !== 52428800) {
+    add({
+      severity: "warning",
+      category: "storage",
+      title: "Topluluk medya deposu beklenen özel ayarda değil",
+      detail: "community-media deposu bulunamadı veya private/50 MB ayarı doğrulanamadı.",
+      recommendation: "Supabase Storage bölümünde community-media deposunun private olduğunu, dosya boyutu sınırını ve nesne RLS politikalarını elle kontrol et.",
+      fingerprint: "community-media-bucket-private",
     });
   }
 
