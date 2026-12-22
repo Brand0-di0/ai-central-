@@ -104,4 +104,17 @@ const gateway = readFileSync('supabase/functions/ai-gateway/index.ts', 'utf8');
 assert.match(gateway, /headers\["x-goog-api-key"\]\s*=\s*key/, 'Gemini API keys must be sent in the authentication header.');
 assert.doesNotMatch(gateway, /generativelanguage\.googleapis\.com\/v1beta\/models[^"'\n]*[?&]key=/, 'Gemini API keys must never be placed in request URLs.');
 
-console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, friend requests, direct messages, AI provider wiring, safe links, and client-key safety.');
+const socialMigration = readFileSync('supabase/migrations/20261222223811_community_social_features_v1.sql', 'utf8');
+assert.match(html, /id="postMediaInput"/, 'Community composer must accept image/video attachments.');
+assert.match(html, /async function togglePostLike\(/, 'Community posts must support likes.');
+assert.match(html, /async function sendPostComment\(/, 'Community posts must support comments.');
+assert.match(html, /async function toggleFollow\(/, 'Community profiles must support follow/unfollow.');
+assert.match(html, /async function loadNotifications\(/, 'Community must expose user activity notifications.');
+assert.match(html, /createSignedUrl\(p\.media_path,1800\)/, 'Private community media must use signed URLs.');
+assert.match(socialMigration, /alter table public\.post_comments enable row level security/, 'Comment data must have RLS enabled.');
+assert.match(socialMigration, /alter table public\.post_likes enable row level security/, 'Like data must have RLS enabled.');
+assert.match(socialMigration, /alter table public\.aic_follows enable row level security/, 'Follow data must have RLS enabled.');
+assert.match(socialMigration, /alter table public\.aic_notifications enable row level security/, 'Notification data must have RLS enabled.');
+assert.match(socialMigration, /community-media/, 'Community media must use a dedicated private bucket.');
+
+console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, social features, friend requests, direct messages, AI provider wiring, safe links, and client-key safety.');
