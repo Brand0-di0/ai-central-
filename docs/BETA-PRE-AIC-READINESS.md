@@ -1,5 +1,17 @@
 # AI Central — Pre-AIC Beta Readiness Report
 
+> **Current verified snapshot — 2026-12-23 (supersedes older dated notes below)**
+> - GitHub `main` contains the current Guardian v14, RLS monitoring, stale-proposal resolution, database-type, UI, and regression-test changes. The latest frontend CI run is successful; the latest Pages deployment is still being checked.
+> - Supabase Edge Functions are active: `ai-gateway` v3, `ai-chat` v6, `beta-admin` v5, `system-guardian` v14.
+> - The latest live Guardian scan completed successfully: 26 tables checked, RLS verified on all 26, zero findings, zero criticals, zero warnings. It resolved 68 stale proposals; no production repair was applied.
+> - The database now enforces paired post-media metadata and has the missing social indexes. Guardian's RLS inspection RPC is executable only by `service_role`.
+> - Supabase's current security scan reports no critical findings. Two warnings remain: Auth leaked-password protection is disabled, and `pg_net` is in `public`. `pg_net` is non-relocatable and is used by the hourly Guardian job; do not move it blindly.
+> - There is one Auth account and zero saved user-provider connections. Vault currently contains only the Guardian cron secret. A real provider generation request and two-account tests therefore remain unverified.
+> - The owner identity row is configured. The founder must still sign in to verify the owner-only UI; leaked-password protection must be enabled in Auth settings.
+> - AIC's actual intelligence/personality/orchestration has not started. The current work remains the pre-AIC foundation.
+>
+> The historical notes below are retained as an audit trail; any earlier function versions, account counts, proposal counts, or founder-identity warnings are superseded by this snapshot.
+>
 **Snapshot:** 2026-12-20  
 **Scope:** Complete and verify the platform foundation up to the point immediately before AIC's actual intelligence/persona implementation. AIC's autonomous orchestration, personality, companion/avatar behavior, and specialist-agent runtime are deliberately out of scope for this stage.
 
