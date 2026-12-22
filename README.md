@@ -73,7 +73,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - Generated Supabase database types committed at `supabase/database.types.ts`.
-- System Guardian v10 read-only health scans, owner report dashboard, and approval/rejection records for review proposals; it now checks the community social tables and private media bucket.
+- System Guardian v11 read-only health scans, owner report dashboard, and approval/rejection records for review proposals; it checks core AI/provider tables, community social tables, and private media buckets.
 
 ## Production database
 
@@ -99,6 +99,9 @@ The following migrations have been applied to the linked Supabase project:
 - `secure_dm_attachment_message_creation`
 - `index_dm_attachment_sender_fk`
 - `aic_multi_provider_user_connections`
+- `community_social_features_v1`
+- `community_media_access_tightening_v1`
+- `community_media_and_social_index_hardening`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
@@ -116,7 +119,7 @@ Never put a password, service-role key, or provider secret in this repository or
 ## Remaining beta readiness gaps
 
 - Founder identity is configured: the live database has one locked `aic_owner_identity` row and deployed `beta-admin` v5 / `system-guardian` v8 use it. Owner-only UI still needs a founder-session runtime smoke test; do not add an `AIC_OWNER_USER_ID` secret.
-- The `private.profile_name_change_events` table now has RLS enabled. It has no client-role grants or policies, so direct client access remains blocked; no broad client policy was added. The remaining security warnings are leaked-password protection being disabled and `pg_net` residing in the `public` schema.
+- The community media metadata pair is now enforced by a database constraint, and missing social foreign-key/media-path indexes have been added. The `private.profile_name_change_events` table now has RLS enabled. It has no client-role grants or policies, so direct client access remains blocked; no broad client policy was added. The remaining security warnings are leaked-password protection being disabled and `pg_net` residing in the `public` schema. `pg_net` is currently marked non-relocatable in this project, so it must not be moved with a blind `ALTER EXTENSION`; the hourly Guardian cron job depends on `net.http_post`.
 - Supabase Auth leaked-password protection is disabled, and the database advisor also warns about `pg_net` in the `public` schema. Review both before wider onboarding.
 - Only one Auth account currently exists, so friendship, direct messages, attachments, server membership, realtime messaging, beta grants/revocations, and privacy boundaries still need authenticated two-account end-to-end tests.
 - The multi-provider AI gateway is deployed, but a successful live provider request has not been verified in this readiness pass. Configure provider credentials only through approved server-side secrets or the secure user BYOK flow; never commit keys or put them in browser storage.
