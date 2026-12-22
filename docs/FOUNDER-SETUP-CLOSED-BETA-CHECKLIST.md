@@ -9,30 +9,24 @@ This guide contains only steps that require the founder's own Supabase account, 
 - Use a password manager for secrets.
 - If a provider's terms require an adult account holder, have a parent or guardian handle that provider account. Do not falsify age or bypass eligibility rules.
 
-## 1. Confirm the founder Auth user
+## 1. Founder identity — already configured
 
-Purpose: set the Guardian owner identity to the correct Supabase Auth account. The owner UUID must never be guessed.
+The founder Auth account has already been verified and bound to the single locked row in `public.aic_owner_identity`. The deployed `beta-admin` v5 and `system-guardian` v8 functions read this canonical database identity using the service role.
 
-1. In Supabase Dashboard, open the AI Central project.
-2. Open **Authentication → Users**.
-3. Find the account that should own AI Central.
-4. Open its details and copy the **User UID** (UUID) locally. Do not send it in chat or publish it.
-5. Confirm that this is the intended founder account, not a test or secondary account.
-6. Keep the UUID ready for the next step.
+- Do not create or set an `AIC_OWNER_USER_ID` secret; it is no longer required by the deployed functions.
+- Do not edit `public.aic_owner_identity` manually.
+- The founder account already has permanent beta access.
 
-**Verification:** the UUID belongs to the intended founder login and is visible in the Auth user details.
+**Verification performed by the maintainer:** the owner row matches the existing confirmed founder Auth user; client roles cannot read the owner identity table; beta-admin v5 and Guardian v8 are active.
 
-## 2. Set the Guardian owner secret
+## 2. Founder admin verification
 
-Purpose: let System Guardian recognize the founder identity. This is a server-side Edge Function secret, not a frontend variable.
+1. Sign in to AI Central using the existing founder account.
+2. Open the beta/admin area, if visible.
+3. Confirm owner-only controls load.
+4. Do not grant owner/admin access to any other account.
 
-1. In Supabase Dashboard, open **Edge Functions → Secrets** (the menu wording may vary).
-2. Add or update the secret named exactly `AIC_OWNER_USER_ID`.
-3. Set its value to the founder **User UID** from step 1.
-4. Save the secret. Do not add it to GitHub, source code, app settings, or a `VITE_*` variable.
-5. Do not change other secrets.
-
-**Verification:** the secret exists under the exact name `AIC_OWNER_USER_ID`. The value must match the intended founder Auth UID exactly. After this is saved, the technical maintainer can run a read-only Guardian verification; no UUID needs to be shared in chat.
+**Verification:** maintainer will review server-side owner checks and any safe test result. Do not send passwords, tokens, or UUIDs.
 
 ## 3. Enable leaked-password protection
 
@@ -45,25 +39,17 @@ Purpose: improve password security for Supabase Auth.
 
 **Verification:** return to the setting and confirm leaked-password protection is enabled. If the setting is unavailable on the current plan, stop and report the exact message; do not change plans or enable unrelated options.
 
-## 4. Prepare an independent second test account
+## 4. Use the existing founder account for initial smoke tests
 
-Purpose: verify real client-side isolation, friend requests, DMs, server membership, and beta access.
+A second account is not required for the initial single-account checks. Use the existing founder account to verify:
 
-1. Use a second email address you control and are allowed to use, or ask a trusted tester to create their own account.
-2. Register through the AI Central beta flow. Do not share passwords.
-3. Keep the founder and second accounts in separate browser sessions (for example, normal browser and private/incognito window). Do not sign both into the same session.
-4. Confirm both accounts can sign in and reach only the pages allowed by their beta access.
-5. Do not grant admin/owner privileges to the second account.
+- Sign-in, sign-out, beta gate, and mobile navigation.
+- Profile editing and appearance preferences.
+- AI workspace screens and saved conversation UI (without claiming a live provider test).
+- Community, project, server, and messaging screens where the founder account has access.
+- Owner-only beta administration.
 
-**Tests to run after both accounts exist:**
-- Send and accept a friend request in both directions.
-- Confirm a non-friend cannot open private DM content.
-- Confirm each account can see only its own private profile data and private files.
-- Confirm a server/channel is visible only to members with the intended access.
-- Confirm beta access can be granted/revoked by the authorized owner flow only.
-- Record pass/fail and the exact visible error; never include passwords, tokens, or private message contents.
-
-**Verification:** two genuinely separate user sessions exist. Service-role or SQL impersonation is not a substitute for this client isolation test.
+Cross-account privacy, friend requests, DM isolation, and server membership tests remain **deferred** until a genuinely separate tester session is available. A SQL/service-role simulation is not a substitute for independent client sessions. Do not create a second account solely to complete the initial smoke test.
 
 ## 5. Prepare a provider connection test
 
@@ -80,9 +66,9 @@ Purpose: verify a real AI request through the AI Gateway after a provider key is
 
 ## What the maintainer will verify after you finish
 
-- Guardian recognizes the founder identity and no longer reports the missing-owner warning.
+- Guardian's next v8 scheduled run is checked for the founder-identity warning; older historical runs are not rewritten.
 - Auth security advisor no longer reports leaked-password protection disabled.
-- Two-account results are reviewed against the actual RLS and application flows.
+- Cross-account results are reviewed only when an independent tester session becomes available.
 - A real provider generation request is verified without exposing the provider key.
 - Any failure is documented before making code or database changes.
 
