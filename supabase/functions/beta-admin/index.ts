@@ -32,9 +32,7 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const ownerUserId = Deno.env.get("AIC_OWNER_USER_ID");
-
-  if (!supabaseUrl || !anonKey || !serviceRoleKey || !ownerUserId || !uuidPattern.test(ownerUserId)) {
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return json({ error: "server_not_configured" }, 503);
   }
 
@@ -48,6 +46,21 @@ Deno.serve(async (req: Request) => {
   });
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
   if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  // The owner identity is stored in a locked table: RLS is enabled and
+  // anon/authenticated have no table privileges. Only service-role can read it.
+  const { data: identity, error: identityError } = await admin
+    .from("aic_owner_identity")
+    .select("owner_user_id")
+    .eq("singleton", true)
+    .maybeSingle();
+  const ownerUserId = identity?.owner_user_id;
+  if (identityError || typeof ownerUserId !== "string" || !uuidPattern.test(ownerUserId)) {
+    return json({ error: "owner_identity_not_configured" }, 503);
+  }
   if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
 
   const rawBody = await req.text();
@@ -60,31 +73,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro", "list_reports", "review_report"].includes(String(action))) {
+  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
-  const admin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  // Bootstrap once only. Never let a later secret change silently transfer root ownership.
-  // The table has RLS enabled and no client grants; only this verified service-role path can write it.
   if (action === "check_owner") {
-    const { error: insertError } = await admin.from("aic_owner_identity").insert({
-      singleton: true,
-      owner_user_id: ownerUserId,
-    });
-    if (insertError && insertError.code !== "23505") {
-      return json({ error: "owner_identity_setup_failed" }, 503);
-    }
-    const { data: identity, error: identityError } = await admin
-      .from("aic_owner_identity")
-      .select("owner_user_id")
-      .eq("singleton", true)
-      .maybeSingle();
-    if (identityError || identity?.owner_user_id !== ownerUserId) {
-      return json({ error: "owner_identity_mismatch" }, 503);
-    }
     return json({ ok: true, is_owner: true });
   }
 
@@ -146,39 +138,6 @@ Deno.serve(async (req: Request) => {
       .limit(100);
     if (error) return json({ error: "feedback_read_failed" }, 500);
     return json({ ok: true, items: data ?? [] });
-  }
-
-  if (action === "list_reports") {
-    const { data, error } = await admin
-      .from("aic_content_reports")
-      .select("id,reporter_id,target_type,target_id,reason,details,status,created_at,updated_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) return json({ error: "moderation_reports_read_failed" }, 500);
-    return json({ ok: true, items: data ?? [] });
-  }
-
-  if (action === "review_report") {
-    const reportId = typeof body.report_id === "string" ? body.report_id : "";
-    const status = body.status;
-    const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 1500) : "";
-    if (!uuidPattern.test(reportId)) return json({ error: "valid_report_id_required" }, 400);
-    if (!["reviewing", "actioned", "dismissed"].includes(String(status))) {
-      return json({ error: "invalid_report_status" }, 400);
-    }
-    const { data: reviewResult, error: reviewError } = await admin.rpc("aic_review_content_report", {
-      p_report_id: reportId,
-      p_moderator_id: ownerUserId,
-      p_status: status,
-      p_reason: reason,
-    });
-    if (reviewError) {
-      const message = reviewError.message || "";
-      if (message.includes("report_not_found")) return json({ error: "report_not_found" }, 404);
-      if (message.includes("invalid_report_status")) return json({ error: "invalid_report_status" }, 400);
-      return json({ error: "moderation_report_review_failed" }, 500);
-    }
-    return json({ ok: true, ...reviewResult });
   }
 
   let targetUser = null;
