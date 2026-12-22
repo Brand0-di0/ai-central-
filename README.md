@@ -6,7 +6,7 @@ AI Central is a mobile-first web application in a closed-beta stage. It currentl
 
 ## Current deployment snapshot — 2026-12-23
 
-The closed-beta app and its backend foundations are deployed. The community social schema and frontend have now been added: likes, comments, follows, notifications, and private image/video uploads. The AI Gateway and legacy AI Chat Edge Function now resolve founder authorization through the locked `aic_owner_identity` row instead of the obsolete `AIC_OWNER_USER_ID` secret. System Guardian v10 now monitors the social tables and verifies that the community media bucket remains private. The first GitHub Actions run covering the new community UI passed; the later Guardian-source synchronization and expanded test assertions have not yet been confirmed by a fresh workflow run. The beta is **not yet cleared for a wider tester cohort**: runtime owner smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding. The previously reported RLS-disabled finding on `private.profile_name_change_events` has been resolved and verified; the table remains inaccessible to direct client roles.
+The closed-beta app and backend foundations are deployed. The community supports likes, comments, follows, notifications, and private image/video uploads. The AI Gateway and AI Chat functions use the locked `aic_owner_identity` row for founder authorization. System Guardian v14 checks 26 core public tables and their RLS posture; its latest live scan completed with zero findings and automatically resolved 68 stale review proposals without applying production changes. The latest frontend CI run passed. The beta is **not yet cleared for a wider tester cohort**: owner-session smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding.
 
 See [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md) for the live verification results, blockers, and exact stop point. AIC's actual intelligence/personality implementation has deliberately not started.
 
@@ -73,7 +73,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - Generated Supabase database types committed at `supabase/database.types.ts`.
-- System Guardian v14 read-only health scans, owner report dashboard, and approval/rejection records for review proposals; it checks core AI/provider tables, community social tables, and private media buckets.
+- System Guardian v14 read-only health scans, owner report dashboard, RLS checks across 26 public tables, and automatic resolution of stale proposals after clean scans.
 
 ## Production database
 
@@ -102,12 +102,15 @@ The following migrations have been applied to the linked Supabase project:
 - `community_social_features_v1`
 - `community_media_access_tightening_v1`
 - `community_media_and_social_index_hardening`
+- `guardian_rls_posture_check`
+- `guardian_rls_rpc_api_exposure_fix`
+- `guardian_auto_resolve_stale_proposals`
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
 ## Founder identity setup — completed
 
-The founder account is already verified and bound to the single locked row in `public.aic_owner_identity`. The deployed `beta-admin` v5 and `system-guardian` v8 functions use this canonical database identity.
+The founder account is already verified and bound to the single locked row in `public.aic_owner_identity`. The deployed `beta-admin` v5 and `system-guardian` v14 functions use this canonical database identity.
 
 - Do not create or set an `AIC_OWNER_USER_ID` secret; it is no longer required.
 - Do not edit `public.aic_owner_identity` manually.
@@ -118,13 +121,13 @@ Never put a password, service-role key, or provider secret in this repository or
 
 ## Remaining beta readiness gaps
 
-- Founder identity is configured: the live database has one locked `aic_owner_identity` row and deployed `beta-admin` v5 / `system-guardian` v8 use it. Owner-only UI still needs a founder-session runtime smoke test; do not add an `AIC_OWNER_USER_ID` secret.
-- The community media metadata pair is now enforced by a database constraint, and missing social foreign-key/media-path indexes have been added. The `private.profile_name_change_events` table now has RLS enabled. It has no client-role grants or policies, so direct client access remains blocked; no broad client policy was added. The remaining security warnings are leaked-password protection being disabled and `pg_net` residing in the `public` schema. `pg_net` is currently marked non-relocatable in this project, so it must not be moved with a blind `ALTER EXTENSION`; the hourly Guardian cron job depends on `net.http_post`.
+- Founder identity is configured: the live database has one locked `aic_owner_identity` row and deployed `beta-admin` v5 / `system-guardian` v14 use it. Owner-only UI still needs a founder-session runtime smoke test; do not add an `AIC_OWNER_USER_ID` secret.
+- The community media metadata pair is enforced by a database constraint, missing social foreign-key/media-path indexes are present, and Guardian now verifies RLS across all 26 monitored public tables. The latest scan completed with zero findings. The remaining security warnings are leaked-password protection being disabled and `pg_net` residing in the `public` schema. `pg_net` is non-relocatable in this project; do not attempt a blind move because the hourly Guardian cron job depends on `net.http_post`.
 - Supabase Auth leaked-password protection is disabled, and the database advisor also warns about `pg_net` in the `public` schema. Review both before wider onboarding.
 - Only one Auth account currently exists, so friendship, direct messages, attachments, server membership, realtime messaging, beta grants/revocations, and privacy boundaries still need authenticated two-account end-to-end tests.
-- The multi-provider AI gateway is deployed, but a successful live provider request has not been verified in this readiness pass. Configure provider credentials only through approved server-side secrets or the secure user BYOK flow; never commit keys or put them in browser storage.
+- The multi-provider AI gateway is deployed, but there are currently zero saved user-provider connections and no platform provider keys configured in Vault. A successful live provider request has not been verified. Configure provider credentials only through approved server-side secrets or the secure user BYOK flow; never commit keys or put them in browser storage.
 - Attachments in public posts and server chat are not implemented. Private direct-message attachments exist in code and storage but still need a two-account authorization test.
-- Automated owner notifications and repair execution are not implemented. System Guardian performs read-only checks and records proposals; proposal review does not apply production changes.
+- Automated owner notifications and repair execution are not implemented. System Guardian performs read-only checks, records proposals, and marks stale proposals resolved after a clean scan; it never applies production changes.
 - Online presence and typing indicators need end-to-end verification. Full Design Studio and data import/export remain incomplete.
 - Marketplace checkout, refunds, seller payouts, and real-money transactions are intentionally disabled.
 - Per-task context consent and a complete scoped/revocable permission ledger remain future work.
