@@ -1,14 +1,13 @@
 # AI Central — Pre-AIC Beta Readiness Report
 
 > **Current verified snapshot — 2026-12-23 (supersedes older dated notes below)**
-> - GitHub `main` contains the current Guardian v14, RLS monitoring, stale-proposal resolution, database-type, UI, and regression-test changes. The latest frontend CI run is successful; the latest Pages deployment is still being checked.
-> - Supabase Edge Functions are active: `ai-gateway` v3, `ai-chat` v6, `beta-admin` v5, `system-guardian` v14.
-> - The latest live Guardian scan completed successfully: 26 tables checked, RLS verified on all 26, zero findings, zero criticals, zero warnings. It resolved 68 stale proposals; no production repair was applied.
-> - The database now enforces paired post-media metadata and has the missing social indexes. Guardian's RLS inspection RPC is executable only by `service_role`.
-> - Supabase's current security scan reports no critical findings. Two warnings remain: Auth leaked-password protection is disabled, and `pg_net` is in `public`. `pg_net` is non-relocatable and is used by the hourly Guardian job; do not move it blindly.
-> - There is one Auth account and zero saved user-provider connections. Vault currently contains only the Guardian cron secret. A real provider generation request and two-account tests therefore remain unverified.
-> - The owner identity row is configured. The founder must still sign in to verify the owner-only UI; leaked-password protection must be enabled in Auth settings.
-> - AIC's actual intelligence/personality/orchestration has not started. The current work remains the pre-AIC foundation.
+> - GitHub `main` now includes the Guardian v15 timestamp/reporting and scheduler corrections, plus README updates. The preceding frontend CI run passed; this latest documentation-only commit is awaiting its own workflow result.
+> - Supabase Edge Functions are active: `ai-gateway` v3, `ai-chat` v6, `beta-admin` v5, `system-guardian` v15.
+> - The hourly Guardian schedule is active through Supabase pg_cron + Vault. GitHub Actions is manual-only to avoid duplicate hourly scans.
+> - The latest live security scan reports no critical findings. Two warnings remain: leaked-password protection is disabled because Supabase Free cannot enable HaveIBeenPwned checks, and `pg_net` is in `public`. `pg_net` is non-relocatable in this project and is required by the Guardian schedule; do not move it blindly.
+> - A live SQL privilege audit confirmed that all ten RLS-enabled/no-policy founder, Guardian, provider-secret, and usage tables have no `PUBLIC`, `anon`, or `authenticated` table grants. Their no-policy findings are intentional service-managed/private tables, not client-accessible tables.
+> - The owner identity is configured. One Auth account exists, so owner-session confirmation, two-account end-to-end tests, and provider-generation tests remain outstanding.
+> - AIC's actual intelligence/personality/orchestration has not started. This remains the pre-AIC foundation stage.
 >
 > The historical notes below are retained as an audit trail; any earlier function versions, account counts, proposal counts, or founder-identity warnings are superseded by this snapshot.
 >
