@@ -1,21 +1,19 @@
-name: AIC System Guardian hourly scan
+name: AIC System Guardian manual fallback
+
+# Supabase pg_cron + Vault is the canonical hourly scheduler.
+# Keep this workflow manual-only to avoid skipped duplicate hourly scans.
 
 on:
-  push:
-    paths:
-      - ".github/workflows/aic-guardian-hourly.yml"
-  schedule:
-    - cron: '0 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  hourly-scan:
+  manual-scan:
     runs-on: ubuntu-latest
     steps:
-      - name: Check whether the Guardian secret is configured
+      - name: Check whether the optional fallback secret is configured
         id: guardian-secret
         env:
           GUARDIAN_SECRET: ${{ secrets.AIC_GUARDIAN_CRON_SECRET }}
@@ -26,9 +24,9 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Explain skipped scan
+      - name: Explain skipped manual fallback
         if: steps.guardian-secret.outputs.configured == 'false'
-        run: echo "Guardian secret is not configured; hourly scan skipped."
+        run: echo "Optional GitHub fallback secret is not configured; the Supabase pg_cron schedule remains the canonical hourly scanner."
 
       - name: Run read-only AIC health scan
         if: steps.guardian-secret.outputs.configured == 'true'
