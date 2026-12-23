@@ -1542,7 +1542,7 @@ async function loadGuardianReports() {
       '<article class="post"><b>' + esc(r.status.toUpperCase()) + '</b><div class="small muted">' +
       esc(r.trigger_source) + ' · ' + esc(new Date(r.started_at).toLocaleString('tr-TR')) +
       '</div><div class="small muted">Kontrol: ' + esc(r.summary && r.summary.checked_tables || 0) +
-      ' tablo · Bulgu: ' + esc(r.summary && r.summary.finding_count || 0) +
+      ' tablo · RLS kontrolü: ' + esc(r.summary && r.summary.checked_rls_tables || 0) + ' tablo · Bulgu: ' + esc(r.summary && r.summary.finding_count || 0) +
       ' · Kritik: ' + esc(r.summary && r.summary.critical_count || 0) +
       ' · Uyarı: ' + esc(r.summary && r.summary.warning_count || 0) + '</div></article>'
     ).join('') : '<div class="empty">Henüz tarama yapılmadı.</div>';
