@@ -6,7 +6,7 @@ AI Central is a mobile-first web application in a closed-beta stage. It currentl
 
 ## Current deployment snapshot — 2026-12-23
 
-The closed-beta app and backend foundations are deployed. The canonical hourly System Guardian schedule runs through Supabase pg_cron with a Vault-held secret; GitHub Actions is retained as a manual-only fallback. The community supports likes, comments, follows, notifications, and private image/video uploads. The AI Gateway and AI Chat functions use the locked `aic_owner_identity` row for founder authorization. System Guardian v14 checks 26 core public tables and their RLS posture; its latest live scan completed with zero findings and automatically resolved 68 stale review proposals without applying production changes. The latest frontend CI run passed. The beta is **not yet cleared for a wider tester cohort**: owner-session smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding.
+The closed-beta app and backend foundations are deployed. The canonical hourly System Guardian schedule runs through Supabase pg_cron with a Vault-held secret; GitHub Actions is retained as a manual-only fallback. The community supports likes, comments, follows, notifications, and private image/video uploads. The AI Gateway and AI Chat functions use the locked `aic_owner_identity` row for founder authorization. System Guardian v15 checks 26 core public tables and their RLS posture; its latest live scan completed with zero findings and automatically resolved 68 stale review proposals without applying production changes. The latest frontend CI run passed. The beta is **not yet cleared for a wider tester cohort**: owner-session smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding.
 
 See [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md) for the live verification results, blockers, and exact stop point. AIC's actual intelligence/personality implementation has deliberately not started.
 
@@ -73,7 +73,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - Generated Supabase database types committed at `supabase/database.types.ts`.
-- System Guardian v14 read-only health scans, owner report dashboard, RLS checks across 26 public tables, and automatic resolution of stale proposals after clean scans.
+- System Guardian v15 read-only health scans, owner report dashboard, RLS checks across 26 public tables, and automatic resolution of stale proposals after clean scans.
 
 ## Production database
 
@@ -122,7 +122,7 @@ Never put a password, service-role key, or provider secret in this repository or
 ## Remaining beta readiness gaps
 
 - Founder identity is configured: the live database has one locked `aic_owner_identity` row and deployed `beta-admin` v5 / `system-guardian` v14 use it. Owner-only UI still needs a founder-session runtime smoke test; do not add an `AIC_OWNER_USER_ID` secret.
-- The community media metadata pair is enforced by a database constraint, missing social foreign-key/media-path indexes are present, and Guardian now verifies RLS across all 26 monitored public tables. The latest scan completed with zero findings. The remaining security warnings are leaked-password protection being disabled and `pg_net` residing in the `public` schema. `pg_net` is non-relocatable in this project; do not attempt a blind move because the hourly Guardian cron job depends on `net.http_post`.
+- The community media metadata pair is enforced by a database constraint, missing social foreign-key/media-path indexes are present, and Guardian now verifies RLS across all 26 monitored public tables. The latest scan completed with zero findings. The remaining security warnings are leaked-password protection being disabled (the Supabase Free plan cannot enable HaveIBeenPwned checks) and `pg_net` residing in the `public` schema. `pg_net` is non-relocatable in this project; do not attempt a blind move because the hourly Guardian cron job depends on `net.http_post`. A live privilege audit confirmed that the ten RLS-protected founder, Guardian, provider-secret, and usage tables have no `PUBLIC`, `anon`, or `authenticated` table grants; their no-policy lint findings are intentional and do not expose them to client roles.
 - Supabase Auth leaked-password protection is disabled, and the database advisor also warns about `pg_net` in the `public` schema. Review both before wider onboarding.
 - Only one Auth account currently exists, so friendship, direct messages, attachments, server membership, realtime messaging, beta grants/revocations, and privacy boundaries still need authenticated two-account end-to-end tests.
 - The multi-provider AI gateway is deployed, but there are currently zero saved user-provider connections and no platform provider keys configured in Vault. A successful live provider request has not been verified. Configure provider credentials only through approved server-side secrets or the secure user BYOK flow; never commit keys or put them in browser storage.
