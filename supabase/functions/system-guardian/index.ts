@@ -363,7 +363,7 @@ Deno.serve(async (req: Request) => {
     const [runs, findings, proposals] = await Promise.all([
       admin.from("aic_guardian_runs").select("id,trigger_source,status,summary,started_at,completed_at").order("started_at", { ascending: false }).limit(10),
       admin.from("aic_guardian_findings").select("id,run_id,severity,category,title,detail,recommendation,created_at").order("created_at", { ascending: false }).limit(100),
-      admin.from("aic_guardian_proposals").select("id,finding_id,title,description,status,created_at,reviewed_at").order("created_at", { ascending: false }).limit(100),
+      admin.from("aic_guardian_proposals").select("id,finding_id,title,description,status,created_at,reviewed_at,resolved_at").order("created_at", { ascending: false }).limit(100),
     ]);
     if (runs.error || findings.error || proposals.error) return json({ error: "guardian_reports_read_failed" }, 500);
     return json({ ok: true, runs: runs.data ?? [], findings: findings.data ?? [], proposals: proposals.data ?? [] });
