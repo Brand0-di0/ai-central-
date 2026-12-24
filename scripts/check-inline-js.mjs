@@ -60,6 +60,11 @@ assert.match(html, /7 günde 1 kez değiştirilebilir/, 'Username changes must s
 assert.match(html, /3 gün içinde en fazla 2 kez değiştirilebilir/, 'Display-name changes must show the rolling three-day limit.');
 assert.match(html, /AIC_USERNAME_COOLDOWN/, 'Username cooldown database errors must be explained.');
 assert.match(html, /AIC_DISPLAY_NAME_LIMIT/, 'Display-name limit database errors must be explained.');
+assert.match(html, /checkPasswordAgainstBreachDatabase/, 'Beta signup must screen passwords against the Pwned Passwords range API.');
+assert.match(html, /api\\.pwnedpasswords\\.com\\/range\\//, 'Breach screening must use the k-anonymity range endpoint.');
+assert.match(html, /Add-Padding/, 'Breach screening must request padded responses.');
+assert.match(html, /password.length < 12/, 'Beta signup must require at least 12 characters.');
+assert.match(html, /Parola büyük\\/küçük harf, rakam ve sembol içermeli/, 'Beta signup must enforce mixed character classes.');
 assert.match(html, /createBetaAccount/, 'Beta users must be able to create accounts before owner approval.');
 assert.match(html, /beta onayı gerekir/, 'New accounts must remain gated pending owner approval.');
 assert.match(html, /isEmail/, 'Owner beta admin must accept a tester email as the target.');
