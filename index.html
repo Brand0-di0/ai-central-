@@ -93,6 +93,16 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);
 body.beta-locked #side,body.beta-locked #scrim,body.beta-locked #menuBtn{display:none!important}
 body.beta-locked main{max-width:520px;padding-top:12px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20382f;border:1px solid #477965;color:#d9ffed;padding:10px 14px;border-radius:12px;display:none;z-index:30;max-width:92%;text-align:center}
+
+#aicOrbWrap{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9999;display:flex;flex-direction:column;align-items:flex-end;gap:10px;touch-action:none}
+#aicOrb{width:62px;height:62px;border:1px solid rgba(160,190,255,.55);border-radius:50%;background:radial-gradient(circle at 34% 28%,#d8e7ff 0 5%,#6686b5 9%,#263b60 35%,#0a1020 72%);box-shadow:0 0 22px rgba(95,135,220,.35),inset 0 0 18px rgba(255,255,255,.14);position:relative;display:grid;place-items:center;cursor:grab;user-select:none}
+#aicOrb:active{cursor:grabbing}
+.aic-orb-core{width:18px;height:18px;border-radius:50%;background:#f4f7ff;box-shadow:0 0 18px #a9c8ff,0 0 36px rgba(145,180,255,.8);display:block}
+.aic-orb-label{position:absolute;bottom:7px;font-size:9px;font-weight:800;letter-spacing:2px;color:#f4f7ff}
+.aic-orb-menu{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--panel,#151a25);box-shadow:0 12px 34px rgba(0,0,0,.35)}
+.aic-orb-menu[hidden]{display:none}
+.aic-orb-menu button{white-space:nowrap;text-align:left}
+@media(prefers-reduced-motion:no-preference){#aicOrb .aic-orb-core{animation:aicPulse 3.5s ease-in-out infinite}@keyframes aicPulse{50%{transform:scale(1.2);opacity:.78}}}
 </style>
 </head>
 <body>
@@ -235,7 +245,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <span class="small muted" id="aiUsageNote">Her beta hesabı için saatlik kullanım sınırı uygulanır.</span>
         <div class="row">
           <button id="btnAiNewChat" type="button">Yeni sohbet</button>
-          <button class="primary" id="btnAiSend" disabled>Gönder</button>
+          <button type="button" id="btnAicVoice" title="Sesli konuş">🎙️ Ses</button><button class="primary" id="btnAiSend" disabled>Gönder</button>
         </div>
       </div>
       <p class="small muted">Tekli modda bir AI, çoklu modda en fazla 3 AI aynı mesajı eş zamanlı yanıtlar. Kişisel bağlantıların otomatik olarak platform bağlantılarından önce kullanılır. OpenRouter kataloğunda yalnızca ücretsiz fiyatlı modeller gösterilir; diğer sağlayıcılarda API ücretleri ve kotaları uygulanabilir. Sohbetlerin hesabına kaydedilir ve diğer cihazlarından da açılabilir.</p>
@@ -2718,5 +2728,15 @@ async function publishProject() {
 
 init();
 </script>
+  <div id="aicOrbWrap" aria-label="AIC hızlı erişim">
+    <div id="aicOrbMenu" class="aic-orb-menu" hidden>
+      <button type="button" id="aicOrbVoice">🎙️ Sesli konuş</button>
+      <button type="button" id="aicOrbScreen">▣ Ekranımı analiz et</button>
+      <button type="button" id="aicOrbNewChat">＋ Yeni sohbet</button>
+    </div>
+    <button type="button" id="aicOrb" aria-label="AIC'yi aç; sürükle veya basılı tut">
+      <span class="aic-orb-core"></span><span class="aic-orb-label">AIC</span>
+    </button>
+  </div>
 </body>
 </html>
