@@ -1644,7 +1644,8 @@ async function loadAicCorePanel() {
     renderAicTasks(tasks.tasks||[]);
     renderAicAgents(agents.agents||[]);
     renderAicTools(tools.tools||[]);
-    renderAicApprovals(approvals.approvals||[]);\n    renderAicAutomations(automation.automations||[]);
+    renderAicApprovals(approvals.approvals||[]);
+    renderAicAutomations(automation.automations||[]);
     const agentSelect=$('aicTaskAgent'),prev=agentSelect.value;
     agentSelect.innerHTML='<option value="">Genel AIC</option>'+(agents.agents||[]).map(a=>'<option value="'+esc(a.slug)+'" '+(a.status==='disabled'?'disabled':'')+'>'+esc(a.name)+' · '+esc(aicStatusLabel(a.status))+'</option>').join('');
     if(prev)agentSelect.value=prev;
@@ -1927,7 +1928,8 @@ async function saveGuardianSettings() {
 }
 async function loadGuardianReports() {
   if (!session || !isAicOwner) return;
-  $('guardianStatus').textContent = 'Guardian raporları yükleniyor...';\n  await loadGuardianSettings();
+  $('guardianStatus').textContent = 'Guardian raporları yükleniyor...';
+  await loadGuardianSettings();
   try {
     const data = await guardianCall({action:'list_reports'});
     $('guardianStatus').textContent = 'Son tarama: ' + (data.runs && data.runs[0] ? new Date(data.runs[0].started_at).toLocaleString('tr-TR') : 'henüz yok');
