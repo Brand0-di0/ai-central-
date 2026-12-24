@@ -263,7 +263,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <p class="small muted">Varsayılan olarak kapalıdır. Açarsan yalnızca burada açıkça kaydettiğin notlar sonraki AIC sohbetlerine eklenir. İstediğin notu silebilir veya hafızayı kapatabilirsin.</p>
         <label class="field">Hafıza türü<select id="aicMemoryType"><option value="preference">Tercih</option><option value="project">Proje</option><option value="workflow">Çalışma şekli</option><option value="context">Bağlam</option></select></label>
         <label class="field">AIC'nin hatırlamasını istediğin not<textarea id="aicMemoryInput" maxlength="1200" rows="2" placeholder="Örn. AI-Central'da önce güvenli ve ücretsiz çözümleri araştır."></textarea></label>
-        <button type="button" id="btnAicMemorySave">Hafızaya kaydet</button>
+        <button type="button" id="btnAicMemorySave">Hafızaya kaydet</button> <button type="button" id="btnAicMemoryClear">Tüm notları sil</button>
         <div id="aicMemoryList" class="studio-selected-tools"><div class="empty">Hafıza ayarları yükleniyor…</div></div>
       </div>
       <div class="studio-pack">
@@ -810,6 +810,11 @@ function bind() {
     catch(err){e.target.checked=!e.target.checked;toast('Hafıza ayarı değiştirilemedi: '+err.message);}
   });
   $('btnAicMemorySave').addEventListener('click', saveAicMemory);
+  $('btnAicMemoryClear').addEventListener('click', async () => {
+    if(!confirm('AIC hafızandaki bütün notları kalıcı olarak silmek istiyor musun?'))return;
+    try{await aicCoreCall('memory.clear');await loadAicCorePanel();toast('AIC hafıza notları silindi.');}catch(err){toast('Hafıza temizlenemedi: '+err.message);}
+  });
+
   $('btnAicTaskCreate').addEventListener('click', createAicTask);
   $('btnAicApprovalRequest').addEventListener('click', requestAicApproval);
   $('btnAicBotCreate').addEventListener('click', createAicBotBlueprint);
