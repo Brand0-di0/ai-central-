@@ -2279,7 +2279,8 @@ async function saveAdminPlan(code) {
   toast(code.toUpperCase()+' planı kaydedildi. Satış hâlâ kapalı.');
   await loadAdminPlanCatalog();await loadPlanCatalog();
 }
-\nasync function loadPlanCatalog() {
+
+async function loadPlanCatalog() {
   const host = $('planCatalog');
   if (!host) return;
   host.innerHTML = '<div class="empty">Planlar yükleniyor...</div>';
