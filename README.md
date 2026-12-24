@@ -169,3 +169,13 @@ GitHub Actions is configured to run the AIC checks on pushes to `main` and on pu
 - The owner-only beta-admin function serves and updates the plan catalogue; service-role credentials never reach the browser.
 - The creator/publishing login `isimsizronin@gmail.com` is already the verified root owner identity in Supabase. The app can save its email/alias in a device-local account switcher. Passwords are never stored; switching requires the account password.
 - Draft plan limits are design targets only until server-side quota enforcement is implemented and tested.
+
+
+## Papara payment foundation — disabled by default
+
+- Added a server-only payment order ledger, provider notification idempotency ledger, and provider activation state under the non-exposed `private` schema.
+- RLS is enabled and direct table privileges are revoked from `PUBLIC`, `anon`, and `authenticated`; only `service_role` can access these records.
+- Papara provider state is explicitly `enabled=false` and `environment=disabled`. This migration does not create a checkout, collect funds, or grant entitlements.
+- Founder admin UI now shows the real integration status and the requirements still pending.
+- Papara's published merchant integration guide says merchants create a payment first, receive an IPN, and must verify the payment with the provider API before acknowledging the notification. The eventual adapter must also implement idempotency, amount/currency/reference matching, expiry, cancellation/refund handling, and server-side entitlement activation.
+- Do not enable live payments until the merchant account is approved, current API specifications and credentials are provided through secure server-side secrets, callback verification is implemented, and sandbox plus production smoke tests pass.
