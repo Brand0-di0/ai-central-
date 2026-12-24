@@ -961,6 +961,13 @@ function renderAuth() {
     : (isAicOwner ? 'Plan: Süresiz kurucu erişimi ve tekil ana yönetici yetkisi.' : 'Plan: Beta erişimi');
   $('btnOwnerAdmin').classList.toggle('hide', !isAicOwner);
   $('btnOwnerAdminAccount').classList.toggle('hide', !isAicOwner);
+  if (session?.user?.email?.toLowerCase()==='isimsizronin@gmail.com') {
+    const list=getSavedAccounts();
+    if(!list.some(x=>x.email.toLowerCase()==='isimsizronin@gmail.com')) {
+      list.unshift({email:'isimsizronin@gmail.com',alias:'Ronin · Seri yayın hesabı',lastUsed:new Date().toISOString()});
+      localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(list.slice(0,8)));
+    }
+  }
   renderSavedAccounts();
   $('profileGuest').classList.toggle('hide', !on);
   $('profileForm').classList.toggle('hide', !on);
@@ -2223,7 +2230,7 @@ function saveCurrentAccount() {
 function renderSavedAccounts() {
   const host=$('savedAccountList'); if(!host)return;
   const list=getSavedAccounts();
-  host.innerHTML=list.length?list.map((a,i)=>'<label class="row" style="padding:9px;border:1px solid var(--line);border-radius:10px;margin:6px 0"><input style="width:auto" type="radio" name="savedAccount" value="'+i+'" '+(session?.user?.email?.toLowerCase()===a.email.toLowerCase()?'checked':'')+'><span><b>'+esc(a.alias)+'</b><span class="small muted" style="display:block">'+esc(a.email)+'</span></span><button type="button" data-forget-account="'+i+'">Kaldır</button></label>').join(''):'<p class="small muted">Henüz kaydedilmiş hesap yok.</p>';
+  host.innerHTML=list.length?list.map((a,i)=>'<div class="row" style="padding:9px;border:1px solid var(--line);border-radius:10px;margin:6px 0"><label class="row" style="flex:1"><input style="width:auto" type="radio" name="savedAccount" value="'+i+'" '+(session?.user?.email?.toLowerCase()===a.email.toLowerCase()?'checked':'')+'><span><b>'+esc(a.alias)+'</b><span class="small muted" style="display:block">'+esc(a.email)+'</span></span></label><button type="button" data-forget-account="'+i+'">Kaldır</button></div>').join(''):'<p class="small muted">Henüz kaydedilmiş hesap yok.</p>';
   host.querySelectorAll('[data-forget-account]').forEach(b=>b.addEventListener('click',()=>{
     const next=getSavedAccounts();next.splice(Number(b.dataset.forgetAccount),1);localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(next));renderSavedAccounts();
   }));
