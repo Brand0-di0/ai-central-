@@ -63,8 +63,8 @@ assert.match(html, /AIC_DISPLAY_NAME_LIMIT/, 'Display-name limit database errors
 assert.match(html, /checkPasswordAgainstBreachDatabase/, 'Beta signup must screen passwords against the Pwned Passwords range API.');
 assert.ok(html.includes('api.pwnedpasswords.com/range/'), 'Breach screening must use the k-anonymity range endpoint.');
 assert.match(html, /Add-Padding/, 'Breach screening must request padded responses.');
-assert.match(html, /password.length < 8/, 'Beta signup must require at least 12 characters.');
-assert.match(html, /Parola büyük\\/küçük harf, rakam ve sembol içermeli/, 'Beta signup must enforce mixed character classes.');
+assert.match(html, /password.length < 8/, 'Beta signup must require at least eight characters.');
+assert.ok(html.includes('Parola büyük/küçük harf, rakam ve sembol içermeli'), 'Beta signup must enforce mixed character classes.');
 assert.match(html, /createBetaAccount/, 'Beta users must be able to create accounts before owner approval.');
 assert.match(html, /beta onayı gerekir/, 'New accounts must remain gated pending owner approval.');
 assert.match(html, /isEmail/, 'Owner beta admin must accept a tester email as the target.');
