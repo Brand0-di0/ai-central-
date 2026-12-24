@@ -1,0 +1,2 @@
+create index if not exists aic_friendship_daily_activity_user_date_idx
+on public.aic_friendship_daily_activity(user_id,activity_date desc);
