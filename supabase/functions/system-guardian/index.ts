@@ -22,6 +22,23 @@ type Finding = {
   fingerprint: string;
 };
 
+async function scheduledScanGate(admin: any) {
+  const { data: settings, error: settingsError } = await admin.from("aic_guardian_settings")
+    .select("enabled,interval_minutes,notify_owner").eq("singleton", true).maybeSingle();
+  if (settingsError) return { run: false, reason: "settings_unavailable" };
+  if (settings && settings.enabled === false) return { run: false, reason: "disabled" };
+  const interval = Number(settings?.interval_minutes || 60);
+  const { data: last, error: lastError } = await admin.from("aic_guardian_runs")
+    .select("started_at").eq("trigger_source", "hourly")
+    .in("status", ["completed","warning","failed"])
+    .order("started_at", { ascending: false }).limit(1).maybeSingle();
+  if (lastError) return { run: false, reason: "schedule_check_failed" };
+  if (last?.started_at && Date.now() - new Date(last.started_at).getTime() < interval * 60000) {
+    return { run: false, reason: "interval_not_elapsed", interval_minutes: interval, last_scan_at: last.started_at };
+  }
+  return { run: true, interval_minutes: interval };
+}
+
 async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConfigured: boolean, anonKey: string) {
   const { data: run, error: runError } = await admin
     .from("aic_guardian_runs")
@@ -109,6 +126,18 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_guardian_runs",
     "aic_guardian_findings",
     "aic_guardian_proposals",
+    "aic_memory_settings",
+    "aic_memory_items",
+    "aic_tasks",
+    "aic_agent_profiles",
+    "aic_tool_catalog",
+    "aic_action_approvals",
+    "aic_audit_events",
+    "aic_server_bot_configs",
+    "aic_automation_blueprints",
+    "aic_change_records",
+    "aic_guardian_settings",
+    "aic_owner_alerts",
   ];
   for (const table of requiredTables) {
     const { error } = await admin.from(table).select("*", { head: true, count: "exact" }).limit(1);
@@ -294,6 +323,20 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     .update({ status, summary, completed_at: new Date().toISOString() })
     .eq("id", run.id);
   if (updateError) return json({ error: "guardian_run_finalize_failed", run_id: run.id }, 500);
+  if (findings.length > 0) {
+    const { data: settings } = await admin.from("aic_guardian_settings")
+      .select("notify_owner").eq("singleton", true).maybeSingle();
+    const { data: owner } = await admin.from("aic_owner_identity")
+      .select("owner_user_id").eq("singleton", true).maybeSingle();
+    if (settings?.notify_owner !== false && owner?.owner_user_id) {
+      const severity = criticalCount > 0 ? "critical" : warningCount > 0 ? "warning" : "info";
+      await admin.from("aic_owner_alerts").upsert({
+        run_id: run.id, owner_id: owner.owner_user_id, severity,
+        title: criticalCount > 0 ? "AI-Central kritik sistem bulgusu" : "AI-Central sistem tarama özeti",
+        message: findings.length + " bulgu bulundu: " + criticalCount + " kritik, " + warningCount + " uyarı. Kurucu panelindeki Guardian raporlarını incele.",
+      }, { onConflict: "run_id", ignoreDuplicates: true });
+    }
+  }
   return json({ ok: true, run_id: run.id, status, summary });
 }
 
@@ -339,10 +382,12 @@ Deno.serve(async (req: Request) => {
     if (secretError || validSecret !== true) {
       return json({ error: "scheduled_scan_unauthorized" }, 401);
     }
+    const gate = await scheduledScanGate(admin);
+    if (!gate.run) return json({ ok: true, skipped: true, reason: gate.reason, interval_minutes: gate.interval_minutes || null, last_scan_at: gate.last_scan_at || null });
     return await runScan(admin, "hourly", ownerConfigured, anonKey || "");
   }
 
-  if (!["run_scan", "list_reports", "review_proposal"].includes(String(action))) {
+  if (!["run_scan", "list_reports", "review_proposal", "settings_get", "settings_update"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (!anonKey || !ownerConfigured) return json({ error: "owner_setup_required" }, 503);
@@ -357,16 +402,38 @@ Deno.serve(async (req: Request) => {
   if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
   if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
 
+  if (action === "settings_get") {
+    const { data, error } = await admin.from("aic_guardian_settings").select("enabled,interval_minutes,notify_owner,updated_at").eq("singleton", true).maybeSingle();
+    if (error) return json({ error: "guardian_settings_read_failed" }, 500);
+    return json({ ok: true, settings: data || { enabled: true, interval_minutes: 60 } });
+  }
+  if (action === "settings_update") {
+    const enabled = body.enabled;
+    const interval = Number(body.interval_minutes);
+    const notifyOwner = typeof body.notify_owner === "boolean" ? body.notify_owner : true;
+    if (typeof enabled !== "boolean" || ![60,120,180,360,720,1440].includes(interval)) {
+      return json({ error: "invalid_guardian_settings" }, 400);
+    }
+    const { data, error } = await admin.from("aic_guardian_settings")
+      .upsert({ singleton: true, enabled, interval_minutes: interval, notify_owner: notifyOwner, updated_at: new Date().toISOString() }, { onConflict: "singleton" })
+      .select("enabled,interval_minutes,notify_owner,updated_at").single();
+    if (error) return json({ error: "guardian_settings_update_failed" }, 500);
+    await admin.from("aic_audit_events").insert({ actor_id: ownerUserId, event_type: "guardian.settings.updated", summary: "Owner updated Guardian scan schedule.", metadata: { enabled, interval_minutes: interval, notify_owner: notifyOwner } });
+    return json({ ok: true, settings: data });
+  }
+
   if (action === "run_scan") return await runScan(admin, "manual", ownerConfigured, anonKey || "");
 
   if (action === "list_reports") {
-    const [runs, findings, proposals] = await Promise.all([
+    const [runs, findings, proposals, alerts] = await Promise.all([
       admin.from("aic_guardian_runs").select("id,trigger_source,status,summary,started_at,completed_at").order("started_at", { ascending: false }).limit(10),
       admin.from("aic_guardian_findings").select("id,run_id,severity,category,title,detail,recommendation,created_at").order("created_at", { ascending: false }).limit(100),
       admin.from("aic_guardian_proposals").select("id,finding_id,title,description,status,created_at,reviewed_at,resolved_at").order("created_at", { ascending: false }).limit(100),
+      admin.from("aic_owner_alerts").select("id,severity,title,message,read_at,created_at").order("created_at", { ascending: false }).limit(50),
     ]);
     if (runs.error || findings.error || proposals.error) return json({ error: "guardian_reports_read_failed" }, 500);
-    return json({ ok: true, runs: runs.data ?? [], findings: findings.data ?? [], proposals: proposals.data ?? [] });
+    if (alerts.error) return json({ error: "guardian_alerts_read_failed" }, 500);
+    return json({ ok: true, runs: runs.data ?? [], findings: findings.data ?? [], proposals: proposals.data ?? [], alerts: alerts.data ?? [] });
   }
 
   const proposalId = typeof body.proposal_id === "string" ? body.proposal_id : "";

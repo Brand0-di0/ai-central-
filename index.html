@@ -93,6 +93,16 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);
 body.beta-locked #side,body.beta-locked #scrim,body.beta-locked #menuBtn{display:none!important}
 body.beta-locked main{max-width:520px;padding-top:12px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20382f;border:1px solid #477965;color:#d9ffed;padding:10px 14px;border-radius:12px;display:none;z-index:30;max-width:92%;text-align:center}
+
+#aicOrbWrap{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9999;display:flex;flex-direction:column;align-items:flex-end;gap:10px;touch-action:none}
+#aicOrb{width:62px;height:62px;border:1px solid rgba(160,190,255,.55);border-radius:50%;background:radial-gradient(circle at 34% 28%,#d8e7ff 0 5%,#6686b5 9%,#263b60 35%,#0a1020 72%);box-shadow:0 0 22px rgba(95,135,220,.35),inset 0 0 18px rgba(255,255,255,.14);position:relative;display:grid;place-items:center;cursor:grab;user-select:none}
+#aicOrb:active{cursor:grabbing}
+.aic-orb-core{width:18px;height:18px;border-radius:50%;background:#f4f7ff;box-shadow:0 0 18px #a9c8ff,0 0 36px rgba(145,180,255,.8);display:block}
+.aic-orb-label{position:absolute;bottom:7px;font-size:9px;font-weight:800;letter-spacing:2px;color:#f4f7ff}
+.aic-orb-menu{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--panel,#151a25);box-shadow:0 12px 34px rgba(0,0,0,.35)}
+.aic-orb-menu[hidden]{display:none}
+.aic-orb-menu button{white-space:nowrap;text-align:left}
+@media(prefers-reduced-motion:no-preference){#aicOrb .aic-orb-core{animation:aicPulse 3.5s ease-in-out infinite}@keyframes aicPulse{50%{transform:scale(1.2);opacity:.78}}}
 </style>
 </head>
 <body>
@@ -235,11 +245,96 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <span class="small muted" id="aiUsageNote">Her beta hesabı için saatlik kullanım sınırı uygulanır.</span>
         <div class="row">
           <button id="btnAiNewChat" type="button">Yeni sohbet</button>
-          <button class="primary" id="btnAiSend" disabled>Gönder</button>
+          <button type="button" id="btnAicVoice" title="Sesli konuş">🎙️ Ses</button><button class="primary" id="btnAiSend" disabled>Gönder</button>
         </div>
       </div>
       <p class="small muted">Tekli modda bir AI, çoklu modda en fazla 3 AI aynı mesajı eş zamanlı yanıtlar. Kişisel bağlantıların otomatik olarak platform bağlantılarından önce kullanılır. OpenRouter kataloğunda yalnızca ücretsiz fiyatlı modeller gösterilir; diğer sağlayıcılarda API ücretleri ve kotaları uygulanabilir. Sohbetlerin hesabına kaydedilir ve diğer cihazlarından da açılabilir.</p>
     </div>
+    <section class="card" id="aicCorePanel">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><h3>✦ AIC Zekâ Merkezi</h3><p class="small muted">AIC'nin kişisel bağlamı, görevleri, uzmanları ve izinli araç kataloğu.</p></div>
+        <button type="button" id="btnAicCoreRefresh">↻ Yenile</button>
+      </div>
+      <div class="studio-pack">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <b>🧠 Kişisel hafıza</b>
+          <label class="row small" style="gap:8px;align-items:center"><input id="aicMemoryEnabled" type="checkbox" style="width:auto"> Hafızayı etkinleştir</label>
+        </div>
+        <p class="small muted">Varsayılan olarak kapalıdır. Açarsan yalnızca burada açıkça kaydettiğin notlar sonraki AIC sohbetlerine eklenir. İstediğin notu silebilir veya hafızayı kapatabilirsin.</p>
+        <label class="field">Hafıza türü<select id="aicMemoryType"><option value="preference">Tercih</option><option value="project">Proje</option><option value="workflow">Çalışma şekli</option><option value="context">Bağlam</option></select></label>
+        <label class="field">AIC'nin hatırlamasını istediğin not<textarea id="aicMemoryInput" maxlength="1200" rows="2" placeholder="Örn. AI-Central'da önce güvenli ve ücretsiz çözümleri araştır."></textarea></label>
+        <button type="button" id="btnAicMemorySave">Hafızaya kaydet</button> <button type="button" id="btnAicMemoryClear">Tüm notları sil</button>
+        <div id="aicMemoryList" class="studio-selected-tools"><div class="empty">Hafıza ayarları yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack">
+        <b>🗂️ Görev ve proje koordinasyonu</b>
+        <p class="small muted">AIC görevleri parçalara ayırabilir ve ilerlemeyi takip edebilir. Bu kayıtlar kendi hesabına özeldir; görev kaydı tek başına otomatik işlem başlatmaz.</p>
+        <label class="field">Görev başlığı<input id="aicTaskTitle" maxlength="120" placeholder="Örn. AI-Central beta test planı"></label>
+        <label class="field">Açıklama<textarea id="aicTaskDescription" maxlength="4000" rows="2" placeholder="Hedefi ve beklenen sonucu yaz."></textarea></label>
+        <label class="field">Plan adımları · her satıra bir adım<textarea id="aicTaskPlan" maxlength="3600" rows="3" placeholder="1. Mevcut durumu incele&#10;2. Eksikleri sırala&#10;3. Test et"></textarea></label>
+        <label class="field">Uzman<select id="aicTaskAgent"><option value="">Genel AIC</option></select></label>
+        <button type="button" id="btnAicTaskCreate">Görev oluştur</button>
+        <div id="aicTaskList" class="studio-selected-tools"><div class="empty">Görevler yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack">
+        <b>🧩 Uzman ajanlar</b>
+        <p class="small muted">Araştırma, yazılım, yaratıcı üretim, proje koordinasyonu ve topluluk uzmanları. Durumu “planlandı” olanlar henüz canlı araçlarla çalışmaz.</p>
+        <div id="aicAgentList" class="studio-selected-tools"><div class="empty">Uzmanlar yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack">
+        <b>🛠️ Araç kataloğu</b>
+        <p class="small muted">AIC yalnızca durumu kullanılabilir olan ve gerçekten bağlanmış araçları çalıştırabilir. Planlanan entegrasyonlar açıkça etiketlenir.</p>
+        <div id="aicToolList" class="studio-selected-tools"><div class="empty">Araçlar yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack">
+        <b>🔐 Onay merkezi</b>
+        <p class="small muted">Hassas veya platform genelini etkileyen işlemler için onay kaydı. Onay vermek tek başına işlemi çalıştırmaz.</p>
+        <label class="field">Onay talebi özeti<input id="aicApprovalSummary" maxlength="240" placeholder="Örn. Beta sitesinde yeni özelliği yayımla"></label>
+        <div class="row">
+          <label class="field" style="flex:1">Kapsam<select id="aicApprovalScope"><option value="user">Kişisel</option><option value="platform">Platform genelinde</option><option value="community">Topluluk</option></select></label>
+          <label class="field" style="flex:1">Risk<select id="aicApprovalRisk"><option value="low">Düşük</option><option value="medium" selected>Orta</option><option value="high">Yüksek</option><option value="critical">Kritik</option></select></label>
+        </div>
+        <button type="button" id="btnAicApprovalRequest">Onay isteği oluştur</button>
+        <div id="aicApprovalList" class="studio-selected-tools"><div class="empty">Onay kayıtları yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack" id="aicWorkshopPanel">
+        <b>⚙️ AIC Atölyesi · Otomasyon taslakları</b>
+        <p class="small muted">AIC iş akışları tasarlayabilir ve adımlarını doğrulayabilir. Otomasyonlar varsayılan olarak kapalıdır; canlı tetikleyici/çalıştırıcı henüz bağlanmadı.</p>
+        <label class="field">Otomasyon adı<input id="aicAutomationName" maxlength="80" placeholder="Örn. Yeni proje kontrol listesi"></label>
+        <label class="field">Açıklama<input id="aicAutomationDescription" maxlength="1200" placeholder="Bu otomasyon ne yapmalı?"></label>
+        <label class="field">Tetikleyici<select id="aicAutomationTrigger"><option value="manual">Elle başlat</option><option value="schedule">Zamanlanmış (taslak)</option><option value="event">Olay gerçekleşince (taslak)</option></select></label>
+        <label class="field">Adımlar · her satıra bir adım<textarea id="aicAutomationSteps" maxlength="3600" rows="3" placeholder="1. Proje bilgilerini kontrol et&#10;2. Eksikleri listele&#10;3. Bana rapor hazırla"></textarea></label>
+        <button type="button" id="btnAicAutomationCreate">Otomasyon taslağı kaydet</button>
+        <div id="aicAutomationList" class="studio-selected-tools"><div class="empty">Otomasyon taslakları yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack" id="aicChangeHistoryPanel" hidden>
+        <b>🧾 Kod değişikliği ve geri alma kayıtları</b>
+        <div id="aicChangeHistoryList" class="studio-selected-tools"></div>
+      </div>
+      <div class="studio-pack" id="aicBotBlueprintPanel">
+        <b>🤖 Sunucu bot taslakları</b>
+        <p class="small muted">Sunucu yöneticileri moderasyon, duyuru, spam koruması ve karşılama botlarının taslağını oluşturabilir. Bu aşamada botlar kapalı kalır; bot tokenı veya canlı izin verilmez.</p>
+        <label class="field">Sunucu<select id="aicBotServer"><option value="">Sunucular yükleniyor…</option></select></label>
+        <label class="field">Bot adı<input id="aicBotName" maxlength="64" placeholder="Örn. AIC Moderasyon"></label>
+        <label class="field">Görevi<textarea id="aicBotPurpose" maxlength="600" rows="2" placeholder="Sunucuda hangi işi yapacağını açıkla."></textarea></label>
+        <div class="row" style="flex-wrap:wrap;gap:12px">
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="moderation"> Moderasyon</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="announcements"> Duyurular</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="spam_detection"> Spam koruması</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="profanity_filter"> Kural filtresi</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="faq"> SSS</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="welcome_messages"> Karşılama</label>
+        </div>
+        <button type="button" id="btnAicBotCreate">Bot taslağı oluştur</button>
+        <div id="aicBotList" class="studio-selected-tools"><div class="empty">Önce bir sunucu seç.</div></div>
+      </div>
+      <div class="studio-pack" id="aicAuditPanel" hidden>
+        <b>📜 Kurucu işlem geçmişi</b>
+        <p class="small muted">AIC ve yönetim işlemlerinin denetim kayıtları.</p>
+        <div id="aicAuditList" class="studio-selected-tools"></div>
+      </div>
+      <p class="small muted" id="aicCoreStatus" aria-live="polite">AIC çekirdek servisinin durumu kontrol ediliyor…</p>
+    </section>
     <section class="card" id="projectStudio">
       <h3>✦ Proje Stüdyosu</h3>
       <p class="muted">Önce projenin amacına uygun hazır paketi seç. Paketteki araçlar projenin araç listesine eklenir.</p>
@@ -358,8 +453,17 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <div class="card" style="margin-top:18px">
         <div class="row" style="justify-content:space-between"><h3>🛡 AI-C System Guardian</h3><button id="btnGuardianReload">Raporları yenile</button></div>
         <p class="small muted">Guardian saatlik olarak uygulama ve veritabanı sağlığını kontrol eder. Sorun bulursa rapor ve inceleme önerisi oluşturur. Hiçbir üretim ayarını veya veriyi otomatik değiştirmez.</p>
+        <div class="studio-pack" style="margin-top:12px">
+          <b>Tarama sıklığı</b>
+          <label class="row small" style="gap:8px;align-items:center"><input id="guardianAutoEnabled" type="checkbox" style="width:auto" checked> Otomatik taramayı etkin tut</label>
+          <label class="row small" style="gap:8px;align-items:center"><input id="guardianNotifyOwner" type="checkbox" style="width:auto" checked> Bulgu olduğunda kurucuya uygulama içi bildirim oluştur</label>
+          <label class="field">Tarama aralığı<select id="guardianInterval"><option value="60">Her saat</option><option value="120">2 saatte bir</option><option value="180">3 saatte bir</option><option value="360">6 saatte bir</option><option value="720">12 saatte bir</option><option value="1440">Günde bir</option></select></label>
+          <button type="button" id="btnGuardianSaveSettings">Tarama ayarlarını kaydet</button>
+        </div>
         <button class="primary" id="btnGuardianScan">Şimdi tara</button>
         <p class="small muted" id="guardianStatus">Saatlik otomatik tarama Supabase pg_cron üzerinden çalışır. GitHub Actions yalnızca manuel yedek tarama içindir.</p>
+        <h3>Kurucu bildirimleri</h3>
+        <div id="guardianOwnerAlerts" class="card"><div class="empty">Bildirimleri yükle.</div></div>
         <div id="guardianRuns" class="card"><div class="empty">Henüz tarama raporu yok.</div></div>
         <h3>Bulunan sorunlar</h3>
         <div id="guardianFindings" class="card"><div class="empty">Raporları yükle.</div></div>
@@ -700,6 +804,45 @@ function bind() {
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
   $('btnAiSend').addEventListener('click', sendAiMessage);
+  $('btnAicCoreRefresh').addEventListener('click', loadAicCorePanel);
+  $('aicMemoryEnabled').addEventListener('change', async e => {
+    try{await aicCoreCall('memory.settings.update',{enabled:!!e.target.checked});await loadAicCorePanel();}
+    catch(err){e.target.checked=!e.target.checked;toast('Hafıza ayarı değiştirilemedi: '+err.message);}
+  });
+  $('btnAicMemorySave').addEventListener('click', saveAicMemory);
+  $('btnAicMemoryClear').addEventListener('click', async () => {
+    if(!confirm('AIC hafızandaki bütün notları kalıcı olarak silmek istiyor musun?'))return;
+    try{await aicCoreCall('memory.clear');await loadAicCorePanel();toast('AIC hafıza notları silindi.');}catch(err){toast('Hafıza temizlenemedi: '+err.message);}
+  });
+
+  $('btnAicTaskCreate').addEventListener('click', createAicTask);
+  $('btnAicApprovalRequest').addEventListener('click', requestAicApproval);
+  $('btnAicBotCreate').addEventListener('click', createAicBotBlueprint);
+  $('btnAicAutomationCreate').addEventListener('click', createAicAutomation);
+  $('aicAutomationList').addEventListener('click', async e => {
+    const b=e.target.closest('[data-aic-automation-validate]');if(!b)return;
+    try{const d=await aicCoreCall('automation.validate',{id:b.dataset.aicAutomationValidate});toast(d.valid?'Otomasyon adımları yapısal olarak doğrulandı.':'Otomasyon taslağı doğrulanamadı.');await loadAicCorePanel();}
+    catch(err){toast('Doğrulama başarısız: '+err.message);}
+  });
+  $('btnGuardianSaveSettings').addEventListener('click', saveGuardianSettings);
+
+  $('btnAicVoice').addEventListener('click', startAicVoice);
+  setupAicOrb();
+
+  $('aicBotServer').addEventListener('change', loadAicBotBlueprints);
+  $('aicMemoryList').addEventListener('click', async e => {
+    const b=e.target.closest('[data-aic-memory-delete]');if(!b)return;
+    try{await aicCoreCall('memory.delete',{id:b.dataset.aicMemoryDelete});await loadAicCorePanel();toast('Hafıza notu silindi.');}catch(err){toast('Silinemedi: '+err.message);}
+  });
+  $('aicTaskList').addEventListener('click', async e => {
+    const b=e.target.closest('[data-aic-task]');if(!b)return;
+    try{await aicCoreCall('tasks.update',{id:b.dataset.aicTask,status:b.dataset.aicTaskStatus});await loadAicCorePanel();}catch(err){toast('Görev güncellenemedi: '+err.message);}
+  });
+  $('aicApprovalList').addEventListener('click', async e => {
+    const b=e.target.closest('[data-aic-approval]');if(!b)return;
+    try{await aicCoreCall('approvals.decide',{id:b.dataset.aicApproval,decision:b.dataset.aicDecision});await loadAicCorePanel();toast('Onay kararı kaydedildi; işlem uygulanmadı.');}catch(err){toast('Onay kaydedilemedi: '+err.message);}
+  });
+
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
   $('aiProviderSelect').addEventListener('change', e => { aiProvider=e.target.value; aiSelectedModels=[]; loadAiModels(); });
   $('aiCredentialSource').addEventListener('change', e => { aiCredentialSource=e.target.value; loadAiModels(); });
@@ -1493,6 +1636,188 @@ async function deleteAiProviderConnection(provider){
   toast('Bağlantı kaldırıldı.');await loadAiConnections();await loadAiModels();
 }
 
+
+async function aicCoreCall(action, payload = {}) {
+  if (!sb || !session || !betaAccess) throw new Error('AIC çekirdeği için beta hesabıyla giriş yapmalısın.');
+  const {data,error}=await sb.functions.invoke('aic-core',{body:{action,...payload}});
+  if(error)throw new Error(error.message||'AIC çekirdek servisine ulaşılamadı.');
+  if(!data?.ok)throw new Error(data?.error||'AIC işlemi tamamlanamadı.');
+  return data;
+}
+function aicStatusLabel(status) {
+  return ({available:'Kullanılabilir',planned:'Planlandı',disabled:'Devre dışı',pending:'Onay bekliyor',approved:'Onaylandı',rejected:'Reddedildi',completed:'Tamamlandı',in_progress:'Devam ediyor',blocked:'Engellendi',waiting_approval:'Onay bekliyor',cancelled:'İptal edildi'})[status] || status || 'Bilinmiyor';
+}
+async function loadAicCorePanel() {
+  if(!session||!betaAccess)return;
+  const status=$('aicCoreStatus'); if(status)status.textContent='AIC çekirdek modülleri yükleniyor…';
+  try {
+    const [settings,memories,tasks,agents,tools,approvals,automation]=await Promise.all([
+      aicCoreCall('memory.settings.get'),aicCoreCall('memory.list'),aicCoreCall('tasks.list'),
+      aicCoreCall('agents.list'),aicCoreCall('tools.list'),aicCoreCall('approvals.list'),aicCoreCall('automation.list')
+    ]);
+    $('aicMemoryEnabled').checked=!!settings.settings?.enabled;
+    renderAicMemories(memories.memories||[]);
+    renderAicTasks(tasks.tasks||[]);
+    renderAicAgents(agents.agents||[]);
+    renderAicTools(tools.tools||[]);
+    renderAicApprovals(approvals.approvals||[]);
+    renderAicAutomations(automation.automations||[]);
+    const agentSelect=$('aicTaskAgent'),prev=agentSelect.value;
+    agentSelect.innerHTML='<option value="">Genel AIC</option>'+(agents.agents||[]).map(a=>'<option value="'+esc(a.slug)+'" '+(a.status==='disabled'?'disabled':'')+'>'+esc(a.name)+' · '+esc(aicStatusLabel(a.status))+'</option>').join('');
+    if(prev)agentSelect.value=prev;
+    $('aicAuditPanel').hidden=!isAicOwner;
+    if(isAicOwner){loadAicAudit();loadAicChangeHistory();}
+    await loadAicBotServers();
+    if(status)status.textContent='AIC çekirdek modülleri yüklendi. Hafıza '+(settings.settings?.enabled?'açık':'kapalı')+'.';
+  } catch(e) {
+    if(status)status.textContent='AIC çekirdek servisi henüz etkin değil: '+(e.message||'Bilinmeyen hata')+'. Bu geliştirme dalındaki veritabanı migration ve Edge Function dağıtım bekliyor.';
+  }
+}
+function renderAicMemories(rows) {
+  const host=$('aicMemoryList'); if(!host)return;
+  host.innerHTML=rows.length?rows.map(m=>'<article class="studio-selected-tool"><span><b>'+esc(m.memory_type)+'</b><br><small>'+esc(m.content)+'</small></span><button type="button" data-aic-memory-delete="'+esc(m.id)+'">Sil</button></article>').join(''):'<div class="empty">Henüz kaydedilmiş hafıza notu yok.</div>';
+}
+function renderAicTasks(rows) {
+  const host=$('aicTaskList');if(!host)return;
+  host.innerHTML=rows.length?rows.map(t=>'<article class="studio-selected-tool"><span><b>'+esc(t.title)+'</b><br><small>'+esc(t.description||'Açıklama yok')+' · '+esc(aicStatusLabel(t.status))+'</small></span><span class="row">'+(t.status!=='completed'&&t.status!=='cancelled'?'<button type="button" data-aic-task="'+esc(t.id)+'" data-aic-task-status="in_progress">Başlat</button><button type="button" data-aic-task="'+esc(t.id)+'" data-aic-task-status="completed">Bitir</button>':'')+'</span></article>').join(''):'<div class="empty">Henüz görev yok.</div>';
+}
+function renderAicAgents(rows) {
+  const host=$('aicAgentList');if(!host)return;
+  host.innerHTML=rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.name)+'</b><br><small>'+esc(a.description)+'</small><br><small>'+esc((a.capabilities||[]).join(' · '))+'</small></span><span class="studio-tag '+(a.status==='available'?'ready':'pending')+'">'+esc(aicStatusLabel(a.status))+'</span></article>').join('')||'<div class="empty">Uzman profili bulunamadı.</div>';
+}
+function renderAicTools(rows) {
+  const host=$('aicToolList');if(!host)return;
+  host.innerHTML=rows.map(t=>'<article class="studio-selected-tool"><span><b>'+esc(t.label)+'</b><br><small>'+esc(t.description)+'</small><br><small>'+esc(t.notes||'')+'</small></span><span class="studio-tag '+(t.status==='available'?'ready':'pending')+'">'+esc(aicStatusLabel(t.status))+'</span></article>').join('')||'<div class="empty">Araç kaydı bulunamadı.</div>';
+}
+
+function renderAicAutomations(rows) {
+  const host=$('aicAutomationList');if(!host)return;
+  host.innerHTML=rows.length?rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.name)+'</b><br><small>'+esc(a.description||'')+' · '+esc(a.trigger_type)+' · '+(a.steps||[]).length+' adım</small></span><span class="studio-tag pending">'+esc(aicStatusLabel(a.status))+' · Kapalı</span><button type="button" data-aic-automation-validate="'+esc(a.id)+'">Taslağı doğrula</button></article>').join(''):'<div class="empty">Henüz otomasyon taslağı yok.</div>';
+}
+async function createAicAutomation() {
+  const steps=$('aicAutomationSteps').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  try{await aicCoreCall('automation.create',{name:$('aicAutomationName').value,description:$('aicAutomationDescription').value,trigger_type:$('aicAutomationTrigger').value,steps});$('aicAutomationName').value='';$('aicAutomationDescription').value='';$('aicAutomationSteps').value='';toast('Otomasyon taslağı kaydedildi; çalıştırılmadı.');await loadAicCorePanel();}
+  catch(e){toast('Otomasyon taslağı kaydedilemedi: '+e.message);}
+}
+async function loadAicChangeHistory() {
+  try{const d=await aicCoreCall('change.records.list');$('aicChangeHistoryPanel').hidden=false;$('aicChangeHistoryList').innerHTML=(d.records||[]).map(r=>'<article class="studio-selected-tool"><span><b>'+esc(r.summary)+'</b><br><small>'+esc(r.change_kind)+' · '+esc(r.status)+' · Test: '+esc(r.test_status)+'</small></span><small>'+new Date(r.created_at).toLocaleDateString('tr-TR')+'</small></article>').join('')||'<div class="empty">Henüz değişiklik kaydı yok.</div>';}
+  catch(e){$('aicChangeHistoryPanel').hidden=false;$('aicChangeHistoryList').textContent=e.message;}
+}
+function renderAicApprovals(rows) {
+  const host=$('aicApprovalList');if(!host)return;
+  host.innerHTML=rows.length?rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.summary)+'</b><br><small>'+esc(a.scope)+' · '+esc(a.risk_level)+' · '+esc(aicStatusLabel(a.status))+'</small></span><span class="row">'+(isAicOwner&&a.status==='pending'?'<button type="button" data-aic-approval="'+esc(a.id)+'" data-aic-decision="approved">Onayla</button><button type="button" data-aic-approval="'+esc(a.id)+'" data-aic-decision="rejected">Reddet</button>':'')+'</span></article>').join(''):'<div class="empty">Bekleyen onay yok.</div>';
+}
+async function loadAicAudit() {
+  try {const d=await aicCoreCall('audit.list');$('aicAuditList').innerHTML=(d.events||[]).map(e=>'<article class="studio-selected-tool"><span><b>'+esc(e.event_type)+'</b><br><small>'+esc(e.summary)+'</small></span><small>'+new Date(e.created_at).toLocaleString('tr-TR')+'</small></article>').join('')||'<div class="empty">Henüz denetim kaydı yok.</div>';}
+  catch(e){$('aicAuditList').textContent='Denetim kayıtları yüklenemedi: '+e.message;}
+}
+async function loadAicBotServers() {
+  const select=$('aicBotServer');if(!select||!session)return;
+  const {data:members,error}=await sb.from('aic_server_members').select('server_id,role').eq('user_id',session.user.id).in('role',['owner','admin']);
+  if(error){select.innerHTML='<option value="">Sunucu listesi yüklenemedi</option>';return;}
+  const ids=(members||[]).map(x=>x.server_id);
+  if(!ids.length){select.innerHTML='<option value="">Yönetici olduğun sunucu yok</option>';$('aicBotList').innerHTML='<div class="empty">Bot taslağı oluşturmak için bir sunucuda yönetici olmalısın.</div>';return;}
+  const {data:servers}=await sb.from('aic_servers').select('id,name').in('id',ids);
+  select.innerHTML=(servers||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+  await loadAicBotBlueprints();
+}
+async function loadAicBotBlueprints() {
+  const serverId=$('aicBotServer')?.value;if(!serverId)return;
+  try{const d=await aicCoreCall('bots.list',{server_id:serverId});$('aicBotList').innerHTML=(d.blueprints||[]).map(b=>'<article class="studio-selected-tool"><span><b>'+esc(b.name)+'</b><br><small>'+esc(b.purpose)+'</small><br><small>'+esc((b.capabilities||[]).join(' · '))+'</small></span><span class="studio-tag pending">Taslak · Kapalı</span></article>').join('')||'<div class="empty">Bu sunucuda bot taslağı yok.</div>';}
+  catch(e){$('aicBotList').textContent=e.message;}
+}
+async function saveAicMemory() {
+  try{await aicCoreCall('memory.save',{memory_type:$('aicMemoryType').value,content:$('aicMemoryInput').value,importance:3});$('aicMemoryInput').value='';toast('Not AIC hafızasına kaydedildi.');await loadAicCorePanel();}
+  catch(e){toast('Hafıza kaydedilemedi: '+e.message);}
+}
+async function createAicTask() {
+  try{await aicCoreCall('tasks.create',{title:$('aicTaskTitle').value,description:$('aicTaskDescription').value,agent_slug:$('aicTaskAgent').value||null,plan:$('aicTaskPlan').value.split(/\n+/).map(x=>x.trim()).filter(Boolean)});$('aicTaskTitle').value='';$('aicTaskDescription').value='';$('aicTaskPlan').value='';toast('Görev kaydedildi.');await loadAicCorePanel();}
+  catch(e){toast('Görev oluşturulamadı: '+e.message);}
+}
+async function requestAicApproval() {
+  try{await aicCoreCall('approvals.create',{action_type:'owner_review',summary:$('aicApprovalSummary').value,scope:$('aicApprovalScope').value,risk_level:$('aicApprovalRisk').value,details:{source:'aic_workspace_ui'}});$('aicApprovalSummary').value='';toast('Onay isteği kaydedildi; hiçbir işlem yapılmadı.');await loadAicCorePanel();}
+  catch(e){toast('Onay isteği oluşturulamadı: '+e.message);}
+}
+async function createAicBotBlueprint() {
+  const selected=[...document.querySelectorAll('.aicBotCapability:checked')].map(x=>x.value);
+  try{await aicCoreCall('bots.create',{server_id:$('aicBotServer').value,name:$('aicBotName').value,purpose:$('aicBotPurpose').value,capabilities:selected});$('aicBotName').value='';$('aicBotPurpose').value='';document.querySelectorAll('.aicBotCapability').forEach(x=>x.checked=false);toast('Bot taslağı kaydedildi; çalışır durumda değil.');await loadAicBotBlueprints();}
+  catch(e){toast('Bot taslağı oluşturulamadı: '+e.message);}
+}
+
+
+let aicVoiceReplyEnabled=false;
+function speakAicReply(content) {
+  if(!aicVoiceReplyEnabled)return;
+  aicVoiceReplyEnabled=false;
+  if(!('speechSynthesis' in window))return;
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(String(content||'').slice(0,3500));
+  utterance.lang='tr-TR';utterance.rate=1;window.speechSynthesis.speak(utterance);
+}
+function startAicVoice() {
+  if(!aiModelsLoaded)return toast('Önce AI sağlayıcısına bağlanıp bir model seçmelisin.');
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition)return toast('Bu tarayıcı ses tanımayı desteklemiyor. Chrome gibi desteklenen bir tarayıcı deneyebilirsin.');
+  const recognition=new Recognition();recognition.lang='tr-TR';recognition.continuous=false;recognition.interimResults=false;
+  $('btnAicVoice').disabled=true;
+  recognition.onresult=e=>{
+    const transcript=e.results?.[0]?.[0]?.transcript||'';
+    if(!transcript.trim()){toast('Ses anlaşılmadı.');return;}
+    $('aiMessageInput').value=transcript;aicVoiceReplyEnabled=true;sendAiMessage();
+  };
+  recognition.onerror=()=>{aicVoiceReplyEnabled=false;toast('Mikrofon erişimi veya ses tanıma başarısız.');};
+  recognition.onend=()=>{$('btnAicVoice').disabled=false;};
+  try{recognition.start();toast('Dinliyorum…');}catch(e){$('btnAicVoice').disabled=false;toast('Sesli giriş başlatılamadı.');}
+}
+async function analyzeAicScreen() {
+  if(!aiModelsLoaded||!session||!betaAccess)return toast('Önce giriş yapıp kullanılabilir bir AI modeli bağlamalısın.');
+  if(!navigator.mediaDevices?.getDisplayMedia)return toast('Bu tarayıcı ekran paylaşımını desteklemiyor. Desteklenen masaüstü tarayıcı kullanabilirsin.');
+  const model=$('aiModelSelect').value;if(!model)return toast('Önce bir model seç.');
+  let stream;
+  try {
+    stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:1},audio:false});
+    const video=document.createElement('video');video.srcObject=stream;video.muted=true;await video.play();
+    await new Promise(resolve=>setTimeout(resolve,250));
+    const scale=Math.min(1,1280/(video.videoWidth||1280));
+    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round((video.videoWidth||1280)*scale));canvas.height=Math.max(1,Math.round((video.videoHeight||720)*scale));
+    canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.68));
+    if(!blob)throw new Error('Ekran görüntüsü hazırlanamadı.');
+    const imageDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
+    const prompt='Bu ekran görüntüsünü analiz et. Görünen hatayı, arayüzü veya kullanıcının dikkat etmesi gereken noktaları açıkla. Yalnızca paylaşılan görüntüye dayan; gizli alanlara eriştiğini iddia etme.';
+    const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'vision',provider:aiProvider,source:aiCredentialSource,model,prompt,imageDataUrl}});
+    if(error||!data?.ok)throw new Error(data?.error||error?.message||'Görüntü analiz edilemedi.');
+    const userText='[Ekran görüntüsü analizi] '+prompt;
+    await ensureAiConversation(userText,[model],false);await saveAiMessage('user',userText);
+    aiMessages.push({role:'user',content:userText},{role:'assistant',content:data.answer});
+    await saveAiMessage('assistant',data.answer,'vision:'+aiProvider+':'+model);await loadAiHistory(aiConversationId);renderAiTranscript();
+    $('aiProviderStatus').textContent='Ekran görüntüsü analiz edildi · '+aiProvider+' / '+model;
+  } catch(e) {
+    if(e?.name==='NotAllowedError')toast('Ekran paylaşımına izin verilmedi.');
+    else toast('Ekran analizi başarısız: '+(e.message||'Bilinmeyen hata'));
+  } finally {if(stream)stream.getTracks().forEach(track=>track.stop());}
+}
+function setupAicOrb() {
+  const orb=$('aicOrb'),wrap=$('aicOrbWrap'),menu=$('aicOrbMenu');if(!orb||!wrap)return;
+  let timer=null,moved=false,longPressed=false,startX=0,startY=0;
+  orb.addEventListener('pointerdown',e=>{
+    moved=false;longPressed=false;startX=e.clientX;startY=e.clientY;
+    try{orb.setPointerCapture(e.pointerId);}catch{}
+    timer=setTimeout(()=>{longPressed=true;menu.hidden=false;},550);
+  });
+  orb.addEventListener('pointermove',e=>{
+    if(Math.abs(e.clientX-startX)>8||Math.abs(e.clientY-startY)>8){moved=true;clearTimeout(timer);
+      const x=Math.min(window.innerWidth-70,Math.max(4,e.clientX-31)),y=Math.min(window.innerHeight-70,Math.max(4,e.clientY-31));
+      wrap.style.left=x+'px';wrap.style.top=y+'px';wrap.style.right='auto';wrap.style.bottom='auto';
+    }
+  });
+  const finish=()=>{clearTimeout(timer);if(!moved&&!longPressed){go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}};
+  orb.addEventListener('pointerup',finish);orb.addEventListener('pointercancel',()=>clearTimeout(timer));
+  $('aicOrbVoice').addEventListener('click',()=>{menu.hidden=true;go('workspace');startAicVoice();});
+  $('aicOrbScreen').addEventListener('click',()=>{menu.hidden=true;go('workspace');analyzeAicScreen();});
+  $('aicOrbNewChat').addEventListener('click',()=>{menu.hidden=true;go('workspace');startNewAiChat();});
+}
+
 async function sendAiMessage() {
   if(!sb||!session||!betaAccess||!aiModelsLoaded)return;
   const input=$('aiMessageInput'),content=input.value.trim();
@@ -1525,7 +1850,7 @@ async function sendAiMessage() {
         return '### '+(model?model.name:item.model)+' ('+item.provider+')\n'+item.answer;
       });
       if(failed.length)combined.push('Yanıt veremeyen modeller: '+failed.map(x=>x.provider+'/'+x.model).join(', '));
-      const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});
+      const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});speakAicReply(assistantContent);
       await saveAiMessage('assistant',assistantContent,'parallel:'+chosenModels.join(','));await loadAiHistory(aiConversationId);renderAiTranscript();
       $('aiProviderStatus').textContent=successful.length+'/'+chosenModels.length+' AI yanıt verdi; paralel çalışma tamamlandı.';
     }else{
@@ -1533,11 +1858,11 @@ async function sendAiMessage() {
         const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için AI Central bağlantısı yapılandırılmamış.',user_connection_not_configured:'Kişisel sağlayıcı bağlantın bulunamadı.'};
         throw new Error(messages[data?.error]||data?.error||'AI yanıtı alınamadı.');
       }
-      aiMessages.push({role:'assistant',content:data.answer});await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
+      aiMessages.push({role:'assistant',content:data.answer});speakAicReply(data.answer);await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
       await loadAiHistory(aiConversationId);renderAiTranscript();
       $('aiProviderStatus').textContent='Yanıt alındı · '+data.provider+' / '+data.model+' ('+data.source+')';
     }
-  }catch(e){$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
+  }catch(e){aicVoiceReplyEnabled=false;$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
   finally{$('btnAiSend').disabled=false;if(!aiModelsLoaded)setAiComposerEnabled(false);}
 }
 
@@ -1611,12 +1936,26 @@ async function guardianCall(payload) {
   return data;
 }
 
+
+async function loadGuardianSettings() {
+  if(!session||!isAicOwner)return;
+  try{const data=await guardianCall({action:'settings_get'});$('guardianAutoEnabled').checked=!!data.settings?.enabled;$('guardianInterval').value=String(data.settings?.interval_minutes||60);$('guardianNotifyOwner').checked=data.settings?.notify_owner!==false;}
+  catch(e){$('guardianStatus').textContent='Tarama ayarları yüklenemedi: '+e.message;}
+}
+async function saveGuardianSettings() {
+  try{const data=await guardianCall({action:'settings_update',enabled:$('guardianAutoEnabled').checked,interval_minutes:Number($('guardianInterval').value),notify_owner:$('guardianNotifyOwner').checked});$('guardianStatus').textContent='Otomatik tarama ayarları kaydedildi: '+(data.settings.enabled?'açık':'kapalı')+' · '+data.settings.interval_minutes+' dakika.';toast('Guardian ayarları kaydedildi.');}
+  catch(e){toast('Guardian ayarları kaydedilemedi: '+e.message);}
+}
 async function loadGuardianReports() {
   if (!session || !isAicOwner) return;
   $('guardianStatus').textContent = 'Guardian raporları yükleniyor...';
+  await loadGuardianSettings();
   try {
     const data = await guardianCall({action:'list_reports'});
     $('guardianStatus').textContent = 'Son tarama: ' + (data.runs && data.runs[0] ? new Date(data.runs[0].started_at).toLocaleString('tr-TR') : 'henüz yok');
+    $('guardianOwnerAlerts').innerHTML = data.alerts && data.alerts.length ? data.alerts.map(a =>
+      '<article class="post"><b>' + esc(a.title) + '</b><div class="small muted">' + esc(a.severity.toUpperCase()) + ' · ' + esc(new Date(a.created_at).toLocaleString('tr-TR')) + (a.read_at ? ' · Okundu' : ' · Yeni') + '</div><p>' + esc(a.message) + '</p></article>'
+    ).join('') : '<div class="empty">Yeni kurucu bildirimi yok.</div>';
     $('guardianRuns').innerHTML = data.runs && data.runs.length ? data.runs.map(r =>
       '<article class="post"><b>' + esc(r.status.toUpperCase()) + '</b><div class="small muted">' +
       esc(r.trigger_source) + ' · ' + esc(new Date(r.started_at).toLocaleString('tr-TR')) +
@@ -2371,6 +2710,7 @@ function go(id) {
   if (id === 'messages') loadConversations();
   if (id === 'servers') loadAicServers();
   if (id === 'workspace') loadAiModels();
+  if (id === 'workspace') loadAicCorePanel();
   if (id === 'beta-admin') { loadGuardianReports(); loadAdminPlanCatalog(); }
   if (id === 'data') $('dataExportStatus').textContent = session ? 'Hesap verilerini dışa aktarabilirsin.' : 'Önce giriş yapmalısın.';
   if (id === 'workspace' && document.querySelector('[data-anchor="projectStudio"]')?.dataset.anchor) {
@@ -2542,5 +2882,15 @@ async function publishProject() {
 
 init();
 </script>
+  <div id="aicOrbWrap" aria-label="AIC hızlı erişim">
+    <div id="aicOrbMenu" class="aic-orb-menu" hidden>
+      <button type="button" id="aicOrbVoice">🎙️ Sesli konuş</button>
+      <button type="button" id="aicOrbScreen">▣ Ekranımı analiz et</button>
+      <button type="button" id="aicOrbNewChat">＋ Yeni sohbet</button>
+    </div>
+    <button type="button" id="aicOrb" aria-label="AIC'yi aç; sürükle veya basılı tut">
+      <span class="aic-orb-core"></span><span class="aic-orb-label">AIC</span>
+    </button>
+  </div>
 </body>
 </html>
