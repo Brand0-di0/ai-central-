@@ -177,7 +177,7 @@ create policy "Server managers can view bot blueprints" on public.aic_server_bot
 drop policy if exists "Server managers can create bot blueprints" on public.aic_server_bot_configs;
 create policy "Server managers can create bot blueprints" on public.aic_server_bot_configs
   for insert to authenticated with check (
-    created_by = auth.uid() and exists (
+    created_by = auth.uid() and enabled = false and requires_owner_approval = true and exists (
       select 1 from public.aic_server_members m where m.server_id = aic_server_bot_configs.server_id
         and m.user_id = auth.uid() and m.role in ('owner','admin')
     )
