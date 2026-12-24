@@ -174,3 +174,12 @@ const betaAdmin = readFileSync('supabase/functions/beta-admin/index.ts', 'utf8')
 assert.match(betaAdmin, /grant_plus_gift/, 'Server must grant Plus gifts through owner-only beta admin.');
 assert.match(betaAdmin, /AI Central closed beta tester Plus plan gift/, 'Plus gifts must have an auditable reason.');
 assert.match(betaAdmin, /revoke_plus_gift/, 'Server must revoke the Plus gift through owner-only beta admin.');
+
+assert.match(html, /id="adminPlanCatalog"/, 'Founder panel must expose plan management.');
+assert.match(html, /update_plan_config/, 'Founder plan editor must save through owner-only server action.');
+assert.match(html, /btnSaveCurrentAccount/, 'Account manager must allow saving the current account.');
+assert.match(html, /btnSwitchAccount/, 'Account manager must allow switching between saved accounts.');
+assert.match(html, /Ronin · Seri yayın hesabı/, 'Creator publishing account must be labeled in the account switcher.');
+assert.match(betaAdmin, /update_plan_config/, 'Owner-only server must support plan configuration.');
+assert.match(betaAdmin, /sales_enabled = false/, 'Plan edits must never silently enable checkout.');
+assert.match(betaAdmin, /invalid_monthly_price/, 'Plan prices must be validated server-side.');
