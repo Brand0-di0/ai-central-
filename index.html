@@ -143,7 +143,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">E-posta<input id="betaLoginEmail" type="email" autocomplete="email" placeholder="Davet edildiğin e-posta"></label>
       <label class="field">Parola<input id="betaLoginPass" type="password" autocomplete="current-password"></label>
       <button class="primary" id="btnLogin">Giriş yap</button>
-      <label class="field">Yeni hesap için parola<input id="betaSignupPass" type="password" autocomplete="new-password" minlength="12" placeholder="En az 12 karakter; harf, rakam ve sembol"></label>
+      <label class="field">Yeni hesap için parola<input id="betaSignupPass" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></label>
       <button id="btnSignup">Hesap oluştur (beta onayı gerekir)</button>
       <button id="btnBetaLogout" class="hide">Bu hesaptan çıkış yap</button>
       <button id="btnOwnerAdmin" class="hide">AI-C Yönetim Paneli</button>
@@ -1097,7 +1097,7 @@ async function createBetaAccount() {
   const email = $('betaLoginEmail').value.trim().toLowerCase();
   const password = $('betaSignupPass').value;
   if (!email) return toast('Hesap oluşturmak için e-posta gir.');
-  if (password.length < 12) return toast('Parola en az 12 karakter olmalı.');
+  if (password.length < 8) return toast('Parola en az 8 karakter olmalı.');
   if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
     return toast('Parola büyük/küçük harf, rakam ve sembol içermeli.');
   }
