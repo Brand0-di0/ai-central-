@@ -290,6 +290,20 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <p class="small muted">Hassas veya platform genelini etkileyen işlemler için onay kaydı. Onay vermek tek başına işlemi çalıştırmaz.</p>
         <div id="aicApprovalList" class="studio-selected-tools"><div class="empty">Onay kayıtları yükleniyor…</div></div>
       </div>
+      <div class="studio-pack" id="aicWorkshopPanel">
+        <b>⚙️ AIC Atölyesi · Otomasyon taslakları</b>
+        <p class="small muted">AIC iş akışları tasarlayabilir ve adımlarını doğrulayabilir. Otomasyonlar varsayılan olarak kapalıdır; canlı tetikleyici/çalıştırıcı henüz bağlanmadı.</p>
+        <label class="field">Otomasyon adı<input id="aicAutomationName" maxlength="80" placeholder="Örn. Yeni proje kontrol listesi"></label>
+        <label class="field">Açıklama<input id="aicAutomationDescription" maxlength="1200" placeholder="Bu otomasyon ne yapmalı?"></label>
+        <label class="field">Tetikleyici<select id="aicAutomationTrigger"><option value="manual">Elle başlat</option><option value="schedule">Zamanlanmış (taslak)</option><option value="event">Olay gerçekleşince (taslak)</option></select></label>
+        <label class="field">Adımlar · her satıra bir adım<textarea id="aicAutomationSteps" maxlength="3600" rows="3" placeholder="1. Proje bilgilerini kontrol et&#10;2. Eksikleri listele&#10;3. Bana rapor hazırla"></textarea></label>
+        <button type="button" id="btnAicAutomationCreate">Otomasyon taslağı kaydet</button>
+        <div id="aicAutomationList" class="studio-selected-tools"><div class="empty">Otomasyon taslakları yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack" id="aicChangeHistoryPanel" hidden>
+        <b>🧾 Kod değişikliği ve geri alma kayıtları</b>
+        <div id="aicChangeHistoryList" class="studio-selected-tools"></div>
+      </div>
       <div class="studio-pack" id="aicBotBlueprintPanel">
         <b>🤖 Sunucu bot taslakları</b>
         <p class="small muted">Sunucu yöneticileri moderasyon, duyuru, spam koruması ve karşılama botlarının taslağını oluşturabilir. Bu aşamada botlar kapalı kalır; bot tokenı veya canlı izin verilmez.</p>
@@ -432,6 +446,12 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <div class="card" style="margin-top:18px">
         <div class="row" style="justify-content:space-between"><h3>🛡 AI-C System Guardian</h3><button id="btnGuardianReload">Raporları yenile</button></div>
         <p class="small muted">Guardian saatlik olarak uygulama ve veritabanı sağlığını kontrol eder. Sorun bulursa rapor ve inceleme önerisi oluşturur. Hiçbir üretim ayarını veya veriyi otomatik değiştirmez.</p>
+        <div class="studio-pack" style="margin-top:12px">
+          <b>Tarama sıklığı</b>
+          <label class="row small" style="gap:8px;align-items:center"><input id="guardianAutoEnabled" type="checkbox" style="width:auto" checked> Otomatik taramayı etkin tut</label>
+          <label class="field">Tarama aralığı<select id="guardianInterval"><option value="60">Her saat</option><option value="120">2 saatte bir</option><option value="180">3 saatte bir</option><option value="360">6 saatte bir</option><option value="720">12 saatte bir</option><option value="1440">Günde bir</option></select></label>
+          <button type="button" id="btnGuardianSaveSettings">Tarama ayarlarını kaydet</button>
+        </div>
         <button class="primary" id="btnGuardianScan">Şimdi tara</button>
         <p class="small muted" id="guardianStatus">Saatlik otomatik tarama Supabase pg_cron üzerinden çalışır. GitHub Actions yalnızca manuel yedek tarama içindir.</p>
         <div id="guardianRuns" class="card"><div class="empty">Henüz tarama raporu yok.</div></div>
