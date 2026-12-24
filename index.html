@@ -828,6 +828,7 @@ async function refreshBetaAccess() {
     proEntitlement = null;
     return true;
   }
+  proEntitlement = null;
   const access = await sb.from('beta_access').select('user_id,expires_at,revoked_at')
     .eq('user_id', session.user.id).maybeSingle();
   if (access.error || !access.data || access.data.revoked_at ||
