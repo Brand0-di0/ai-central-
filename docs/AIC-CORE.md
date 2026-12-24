@@ -1,5 +1,12 @@
 # AIC Core Foundation
 
+## Beta rollout status (2026-12-25)
+
+- The additive database migration `aic_core_foundation` and follow-up `aic_core_rls_hardening` are applied to the AI-Central Supabase beta project.
+- Edge Functions `aic-core` (JWT verification enabled), `ai-gateway` and `system-guardian` are deployed to that project.
+- The frontend changes are held in the `aic-core-foundation` pull request until the web beta update is merged and its Pages deployment is verified.
+- Live provider response tests remain unavailable until a user provider connection is configured.
+
 This branch prepares the next AIC layer for AI-Central. AI-Central is the platform; AIC (AI Central Intelligence) is its native assistant and coordination layer.
 
 ## Included in this branch
