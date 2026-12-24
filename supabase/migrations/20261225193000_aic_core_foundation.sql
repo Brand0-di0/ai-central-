@@ -113,7 +113,9 @@ insert into public.aic_tool_catalog(slug,category,label,description,status,requi
  ('video-generation','creative','Video üretimi','Video briefi ve desteklenen video üretim araçlarına yönlendirme.', 'planned', false, 'Harici sağlayıcı ve olası ücret gerektirir.'),
  ('server-bot-blueprints','community','Sunucu bot tasarımcısı','Sunucuya özel moderasyon, duyuru ve spam önleme bot planları.', 'planned', true, 'Bu sürüm yalnızca yapılandırma taslağı saklar; bot çalıştırmaz.'),
  ('automation-workshop','automation','Otomasyon atölyesi','Elle, zamanlı veya olay tetiklemeli iş akışlarını taslak olarak tasarlama ve yapısal doğrulama.', 'planned', true, 'Taslaklar kaydedilir; canlı otomasyon motoru henüz yok.'),
- ('change-control','security','Değişiklik kontrolü','Onay, test kanıtı, denetim ve geri alma referanslarını kaydetme.', 'available', true, 'Kayıt altyapısı; otomatik deploy veya rollback yapmaz.')
+ ('change-control','security','Değişiklik kontrolü','Onay, test kanıtı, denetim ve geri alma referanslarını kaydetme.', 'available', true, 'Kayıt altyapısı; otomatik deploy veya rollback yapmaz.'),
+ ('voice-io','interaction','Sesli etkileşim','Tarayıcı destekliyorsa konuşmayı metne çevirme ve AIC yanıtını seslendirme.', 'available', false, 'Browser speech API desteğine bağlıdır; native voice servisi değildir.'),
+ ('screen-analysis','vision','Ekran analizi','Kullanıcının açıkça paylaştığı ekran görüntüsünü görsel destekli modele gönderme.', 'available', false, 'Tarayıcı ekran paylaşımı ve görsel destekleyen sağlayıcı/model bağlantısı gerekir.')
 on conflict (slug) do update set category=excluded.category,label=excluded.label,description=excluded.description,
   requires_approval=excluded.requires_approval,notes=excluded.notes;
 
