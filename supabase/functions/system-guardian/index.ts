@@ -410,7 +410,8 @@ Deno.serve(async (req: Request) => {
   if (action === "settings_update") {
     const enabled = body.enabled;
     const interval = Number(body.interval_minutes);
-    const notifyOwner = typeof body.notify_owner === "boolean" ? body.notify_owner : true;\n    if (typeof enabled !== "boolean" || ![60,120,180,360,720,1440].includes(interval)) {
+    const notifyOwner = typeof body.notify_owner === "boolean" ? body.notify_owner : true;
+    if (typeof enabled !== "boolean" || ![60,120,180,360,720,1440].includes(interval)) {
       return json({ error: "invalid_guardian_settings" }, 400);
     }
     const { data, error } = await admin.from("aic_guardian_settings")
