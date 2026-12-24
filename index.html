@@ -2156,7 +2156,9 @@ async function loadPosts() {
 }
 async function loadHomePosts(){
   const {list,names,err}=await fetchPosts(3);
-  $('homePosts').innerHTML=err?'<div class="empty">'+esc(err)+'</div>':(list.length?list.map(p=>postHtml(p,names,false)).join(''):'<div class="empty">Henüz gönderi yok.</div>');
+  if(err){$('homePosts').innerHTML='<div class="empty">'+esc(err)+'</div>';return;}
+  const enriched=await enrichPosts(list);
+  $('homePosts').innerHTML=enriched.length?enriched.map(p=>postHtml(p,names,false)).join(''):'<div class="empty">Henüz gönderi yok.</div>';
 }
 async function addPost(){
   if(!session||!betaAccess)return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
