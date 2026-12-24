@@ -188,6 +188,7 @@ create policy "Server managers can update bot blueprints" on public.aic_server_b
     exists (select 1 from public.aic_server_members m where m.server_id = aic_server_bot_configs.server_id
       and m.user_id = auth.uid() and m.role in ('owner','admin'))
   ) with check (
+    enabled = false and requires_owner_approval = true and
     exists (select 1 from public.aic_server_members m where m.server_id = aic_server_bot_configs.server_id
       and m.user_id = auth.uid() and m.role in ('owner','admin'))
   );
@@ -215,7 +216,8 @@ create index if not exists aic_automation_blueprints_user_idx on public.aic_auto
 alter table public.aic_automation_blueprints enable row level security;
 drop policy if exists "Users manage own AIC automation blueprints" on public.aic_automation_blueprints;
 create policy "Users manage own AIC automation blueprints" on public.aic_automation_blueprints
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = auth.uid())
+  with check (user_id = auth.uid() and enabled = false and requires_approval = true);
 
 -- Owner-visible record of proposed code changes, test evidence, and rollback references.
 create table if not exists public.aic_change_records (
@@ -254,7 +256,7 @@ create policy "Only owner can view Guardian settings" on public.aic_guardian_set
 insert into public.aic_guardian_settings(singleton,enabled,interval_minutes)
 values (true,true,60) on conflict (singleton) do nothing;
 
-grant select, insert, update, delete on public.aic_automation_blueprints to authenticated;
+grant select, insert, delete on public.aic_automation_blueprints to authenticated;
 grant select on public.aic_change_records, public.aic_guardian_settings to authenticated;
 
 alter table public.aic_guardian_settings
@@ -278,4 +280,4 @@ create policy "Owner can view and mark own AIC alerts" on public.aic_owner_alert
 create policy "Owner can mark own AIC alerts read" on public.aic_owner_alerts
   for update to authenticated using (owner_id = auth.uid() and public.aic_is_owner())
   with check (owner_id = auth.uid() and public.aic_is_owner());
-grant select, update on public.aic_owner_alerts to authenticated;
+grant select on public.aic_owner_alerts to authenticated;\ngrant update(read_at) on public.aic_owner_alerts to authenticated;
