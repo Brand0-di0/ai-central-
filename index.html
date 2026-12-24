@@ -143,7 +143,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">E-posta<input id="betaLoginEmail" type="email" autocomplete="email" placeholder="Davet edildiğin e-posta"></label>
       <label class="field">Parola<input id="betaLoginPass" type="password" autocomplete="current-password"></label>
       <button class="primary" id="btnLogin">Giriş yap</button>
-      <label class="field">Yeni hesap için parola<input id="betaSignupPass" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></label>
+      <label class="field">Yeni hesap için parola<input id="betaSignupPass" type="password" autocomplete="new-password" minlength="12" placeholder="En az 12 karakter; harf, rakam ve sembol"></label>
       <button id="btnSignup">Hesap oluştur (beta onayı gerekir)</button>
       <button id="btnBetaLogout" class="hide">Bu hesaptan çıkış yap</button>
       <button id="btnOwnerAdmin" class="hide">AI-C Yönetim Paneli</button>
@@ -1074,13 +1074,46 @@ async function login() {
 }
 
 
+async function checkPasswordAgainstBreachDatabase(password) {
+  // K-anonymity: the raw password and full hash never leave this device.
+  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(password));
+  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const prefix = hash.slice(0, 5);
+  const suffix = hash.slice(5);
+  const response = await fetch('https://api.pwnedpasswords.com/range/' + prefix, {
+    headers: { 'Add-Padding': 'true' },
+    cache: 'no-store'
+  });
+  if (!response.ok) throw new Error('Parola güvenlik servisine şu an ulaşılamıyor.');
+  const matches = (await response.text()).split(/\\r?\\n/);
+  return matches.some(line => {
+    const [candidate, count] = line.trim().split(':');
+    return candidate === suffix && Number(count) > 0;
+  });
+}
+
 async function createBetaAccount() {
   if (!sb) return toast('Bağlantı ayarlı değil.');
   const email = $('betaLoginEmail').value.trim().toLowerCase();
   const password = $('betaSignupPass').value;
   if (!email) return toast('Hesap oluşturmak için e-posta gir.');
-  if (password.length < 8) return toast('Parola en az 8 karakter olmalı.');
+  if (password.length < 12) return toast('Parola en az 12 karakter olmalı.');
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    return toast('Parola büyük/küçük harf, rakam ve sembol içermeli.');
+  }
   $('btnSignup').disabled = true;
+  let breached = false;
+  try {
+    breached = await checkPasswordAgainstBreachDatabase(password);
+  } catch (error) {
+    $('btnSignup').disabled = false;
+    return toast(error.message || 'Parola güvenlik kontrolü yapılamadı; lütfen tekrar dene.');
+  }
+  if (breached) {
+    $('btnSignup').disabled = false;
+    $('betaSignupPass').value = '';
+    return toast('Bu parola bilinen veri sızıntılarında bulunmuş. Farklı ve benzersiz bir parola seç.');
+  }
   const {data, error} = await sb.auth.signUp({email, password});
   $('btnSignup').disabled = false;
   if (error) return toast('Hesap oluşturulamadı: ' + error.message);
