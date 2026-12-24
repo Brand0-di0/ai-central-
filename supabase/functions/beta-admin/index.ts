@@ -73,11 +73,59 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "grant_plus_gift", "revoke_access", "revoke_pro", "revoke_plus_gift"].includes(String(action))) {
+  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "list_plans", "update_plan_config", "grant_access", "grant_pro", "grant_plus_gift", "revoke_access", "revoke_pro", "revoke_plus_gift"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (action === "check_owner") {
     return json({ ok: true, is_owner: true });
+  }
+
+  if (action === "list_plans") {
+    const { data, error } = await admin.from("aic_subscription_plans")
+      .select("code,name,tagline,monthly_price_try,currency,features,limits,sales_enabled,display_order,is_featured")
+      .order("display_order", { ascending: true });
+    if (error) return json({ error: "plan_catalog_read_failed" }, 500);
+    return json({ ok: true, plans: data ?? [] });
+  }
+
+  if (action === "update_plan_config") {
+    const code = body.code;
+    if (!["free", "plus", "ultra"].includes(String(code))) return json({ error: "invalid_plan_code" }, 400);
+    const update: Record<string, unknown> = { updated_at: new Date().toISOString(), updated_by: ownerUserId };
+    if (body.monthly_price_try !== undefined) {
+      const price = body.monthly_price_try;
+      if (price !== null && (typeof price !== "number" || !Number.isFinite(price) || price < 0 || price > 10000000)) {
+        return json({ error: "invalid_monthly_price" }, 400);
+      }
+      update.monthly_price_try = price;
+    }
+    if (body.tagline !== undefined) {
+      if (typeof body.tagline !== "string" || body.tagline.trim().length < 8 || body.tagline.length > 240) return json({ error: "invalid_tagline" }, 400);
+      update.tagline = body.tagline.trim();
+    }
+    if (body.features !== undefined) {
+      if (!Array.isArray(body.features) || body.features.length > 30 || body.features.some((v) => typeof v !== "string" || v.trim().length < 2 || v.length > 180)) {
+        return json({ error: "invalid_features" }, 400);
+      }
+      update.features = body.features.map((v) => v.trim());
+    }
+    if (body.limits !== undefined) {
+      if (!body.limits || typeof body.limits !== "object" || Array.isArray(body.limits)) return json({ error: "invalid_limits" }, 400);
+      const allowedKeys = ["ai_messages_per_day","parallel_models","active_projects","automations","project_storage_mb","community_upload_mb"];
+      const limits = body.limits as Record<string, unknown>;
+      if (Object.keys(limits).some((k) => !allowedKeys.includes(k)) || Object.values(limits).some((v) => typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 1000000)) {
+        return json({ error: "invalid_limits" }, 400);
+      }
+      update.limits = limits;
+    }
+    // Sales remain disabled until checkout, tax, invoices and payment webhooks are implemented.
+    update.sales_enabled = false;
+    const { data, error } = await admin.from("aic_subscription_plans")
+      .update(update).eq("code", code)
+      .select("code,name,tagline,monthly_price_try,currency,features,limits,sales_enabled")
+      .single();
+    if (error) return json({ error: "plan_config_update_failed" }, 500);
+    return json({ ok: true, plan: data, sales_enabled: false });
   }
 
   if (action === "list_private_viewers") {
