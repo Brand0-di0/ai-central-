@@ -195,7 +195,7 @@ create policy "Server managers can update bot blueprints" on public.aic_server_b
 
 grant select, insert, update, delete on public.aic_memory_settings, public.aic_memory_items, public.aic_tasks to authenticated;
 grant select on public.aic_agent_profiles, public.aic_tool_catalog, public.aic_action_approvals, public.aic_audit_events, public.aic_server_bot_configs to authenticated;
-grant insert, update on public.aic_server_bot_configs to authenticated;
+grant insert on public.aic_server_bot_configs to authenticated;
 grant usage, select on sequence public.aic_audit_events_id_seq to service_role;
 
 -- Automation workshop blueprints are inert drafts until a separately approved runner exists.
@@ -280,4 +280,5 @@ create policy "Owner can view and mark own AIC alerts" on public.aic_owner_alert
 create policy "Owner can mark own AIC alerts read" on public.aic_owner_alerts
   for update to authenticated using (owner_id = auth.uid() and public.aic_is_owner())
   with check (owner_id = auth.uid() and public.aic_is_owner());
-grant select on public.aic_owner_alerts to authenticated;\ngrant update(read_at) on public.aic_owner_alerts to authenticated;
+grant select on public.aic_owner_alerts to authenticated;
+grant update(read_at) on public.aic_owner_alerts to authenticated;
