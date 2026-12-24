@@ -322,6 +322,20 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     .update({ status, summary, completed_at: new Date().toISOString() })
     .eq("id", run.id);
   if (updateError) return json({ error: "guardian_run_finalize_failed", run_id: run.id }, 500);
+  if (findings.length > 0) {
+    const { data: settings } = await admin.from("aic_guardian_settings")
+      .select("notify_owner").eq("singleton", true).maybeSingle();
+    const { data: owner } = await admin.from("aic_owner_identity")
+      .select("owner_user_id").eq("singleton", true).maybeSingle();
+    if (settings?.notify_owner !== false && owner?.owner_user_id) {
+      const severity = criticalCount > 0 ? "critical" : warningCount > 0 ? "warning" : "info";
+      await admin.from("aic_owner_alerts").upsert({
+        run_id: run.id, owner_id: owner.owner_user_id, severity,
+        title: criticalCount > 0 ? "AI-Central kritik sistem bulgusu" : "AI-Central sistem tarama özeti",
+        message: findings.length + " bulgu bulundu: " + criticalCount + " kritik, " + warningCount + " uyarı. Kurucu panelindeki Guardian raporlarını incele.",
+      }, { onConflict: "run_id", ignoreDuplicates: true });
+    }
+  }
   return json({ ok: true, run_id: run.id, status, summary });
 }
 
@@ -409,13 +423,15 @@ Deno.serve(async (req: Request) => {
   if (action === "run_scan") return await runScan(admin, "manual", ownerConfigured, anonKey || "");
 
   if (action === "list_reports") {
-    const [runs, findings, proposals] = await Promise.all([
+    const [runs, findings, proposals, alerts] = await Promise.all([
       admin.from("aic_guardian_runs").select("id,trigger_source,status,summary,started_at,completed_at").order("started_at", { ascending: false }).limit(10),
       admin.from("aic_guardian_findings").select("id,run_id,severity,category,title,detail,recommendation,created_at").order("created_at", { ascending: false }).limit(100),
       admin.from("aic_guardian_proposals").select("id,finding_id,title,description,status,created_at,reviewed_at,resolved_at").order("created_at", { ascending: false }).limit(100),
+      admin.from("aic_owner_alerts").select("id,severity,title,message,read_at,created_at").order("created_at", { ascending: false }).limit(50),
     ]);
     if (runs.error || findings.error || proposals.error) return json({ error: "guardian_reports_read_failed" }, 500);
-    return json({ ok: true, runs: runs.data ?? [], findings: findings.data ?? [], proposals: proposals.data ?? [] });
+    if (alerts.error) return json({ error: "guardian_alerts_read_failed" }, 500);
+    return json({ ok: true, runs: runs.data ?? [], findings: findings.data ?? [], proposals: proposals.data ?? [], alerts: alerts.data ?? [] });
   }
 
   const proposalId = typeof body.proposal_id === "string" ? body.proposal_id : "";
