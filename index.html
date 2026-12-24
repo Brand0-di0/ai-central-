@@ -240,6 +240,70 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <p class="small muted">Tekli modda bir AI, çoklu modda en fazla 3 AI aynı mesajı eş zamanlı yanıtlar. Kişisel bağlantıların otomatik olarak platform bağlantılarından önce kullanılır. OpenRouter kataloğunda yalnızca ücretsiz fiyatlı modeller gösterilir; diğer sağlayıcılarda API ücretleri ve kotaları uygulanabilir. Sohbetlerin hesabına kaydedilir ve diğer cihazlarından da açılabilir.</p>
     </div>
+    <section class="card" id="aicCorePanel">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><h3>✦ AIC Zekâ Merkezi</h3><p class="small muted">AIC'nin kişisel bağlamı, görevleri, uzmanları ve izinli araç kataloğu.</p></div>
+        <button type="button" id="btnAicCoreRefresh">↻ Yenile</button>
+      </div>
+      <div class="studio-pack">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <b>🧠 Kişisel hafıza</b>
+          <label class="row small" style="gap:8px;align-items:center"><input id="aicMemoryEnabled" type="checkbox" style="width:auto"> Hafızayı etkinleştir</label>
+        </div>
+        <p class="small muted">Varsayılan olarak kapalıdır. Açarsan yalnızca burada açıkça kaydettiğin notlar sonraki AIC sohbetlerine eklenir. İstediğin notu silebilir veya hafızayı kapatabilirsin.</p>
+        <label class="field">Hafıza türü<select id="aicMemoryType"><option value="preference">Tercih</option><option value="project">Proje</option><option value="workflow">Çalışma şekli</option><option value="context">Bağlam</option></select></label>
+        <label class="field">AIC'nin hatırlamasını istediğin not<textarea id="aicMemoryInput" maxlength="1200" rows="2" placeholder="Örn. AI-Central'da önce güvenli ve ücretsiz çözümleri araştır."></textarea></label>
+        <button type="button" id="btnAicMemorySave">Hafızaya kaydet</button>
+        <div id="aicMemoryList" class="studio-selected-tools"><div class="empty">Hafıza ayarları yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack">
+        <b>🗂️ Görev ve proje koordinasyonu</b>
+        <p class="small muted">AIC görevleri parçalara ayırabilir ve ilerlemeyi takip edebilir. Bu kayıtlar kendi hesabına özeldir; görev kaydı tek başına otomatik işlem başlatmaz.</p>
+        <label class="field">Görev başlığı<input id="aicTaskTitle" maxlength="120" placeholder="Örn. AI-Central beta test planı"></label>
+        <label class="field">Açıklama<textarea id="aicTaskDescription" maxlength="4000" rows="2" placeholder="Hedefi ve beklenen sonucu yaz."></textarea></label>
+        <label class="field">Uzman<select id="aicTaskAgent"><option value="">Genel AIC</option></select></label>
+        <button type="button" id="btnAicTaskCreate">Görev oluştur</button>
+        <div id="aicTaskList" class="studio-selected-tools"><div class="empty">Görevler yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack">
+        <b>🧩 Uzman ajanlar</b>
+        <p class="small muted">Araştırma, yazılım, yaratıcı üretim, proje koordinasyonu ve topluluk uzmanları. Durumu “planlandı” olanlar henüz canlı araçlarla çalışmaz.</p>
+        <div id="aicAgentList" class="studio-selected-tools"><div class="empty">Uzmanlar yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack">
+        <b>🛠️ Araç kataloğu</b>
+        <p class="small muted">AIC yalnızca durumu kullanılabilir olan ve gerçekten bağlanmış araçları çalıştırabilir. Planlanan entegrasyonlar açıkça etiketlenir.</p>
+        <div id="aicToolList" class="studio-selected-tools"><div class="empty">Araçlar yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack">
+        <b>🔐 Onay merkezi</b>
+        <p class="small muted">Hassas veya platform genelini etkileyen işlemler için onay kaydı. Onay vermek tek başına işlemi çalıştırmaz.</p>
+        <div id="aicApprovalList" class="studio-selected-tools"><div class="empty">Onay kayıtları yükleniyor…</div></div>
+      </div>
+      <div class="studio-pack" id="aicBotBlueprintPanel">
+        <b>🤖 Sunucu bot taslakları</b>
+        <p class="small muted">Sunucu yöneticileri moderasyon, duyuru, spam koruması ve karşılama botlarının taslağını oluşturabilir. Bu aşamada botlar kapalı kalır; bot tokenı veya canlı izin verilmez.</p>
+        <label class="field">Sunucu<select id="aicBotServer"><option value="">Sunucular yükleniyor…</option></select></label>
+        <label class="field">Bot adı<input id="aicBotName" maxlength="64" placeholder="Örn. AIC Moderasyon"></label>
+        <label class="field">Görevi<textarea id="aicBotPurpose" maxlength="600" rows="2" placeholder="Sunucuda hangi işi yapacağını açıkla."></textarea></label>
+        <div class="row" style="flex-wrap:wrap;gap:12px">
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="moderation"> Moderasyon</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="announcements"> Duyurular</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="spam_detection"> Spam koruması</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="profanity_filter"> Kural filtresi</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="faq"> SSS</label>
+          <label class="small"><input type="checkbox" class="aicBotCapability" value="welcome_messages"> Karşılama</label>
+        </div>
+        <button type="button" id="btnAicBotCreate">Bot taslağı oluştur</button>
+        <div id="aicBotList" class="studio-selected-tools"><div class="empty">Önce bir sunucu seç.</div></div>
+      </div>
+      <div class="studio-pack" id="aicAuditPanel" hidden>
+        <b>📜 Kurucu işlem geçmişi</b>
+        <p class="small muted">AIC ve yönetim işlemlerinin denetim kayıtları.</p>
+        <div id="aicAuditList" class="studio-selected-tools"></div>
+      </div>
+      <p class="small muted" id="aicCoreStatus" aria-live="polite">AIC çekirdek servisinin durumu kontrol ediliyor…</p>
+    </section>
     <section class="card" id="projectStudio">
       <h3>✦ Proje Stüdyosu</h3>
       <p class="muted">Önce projenin amacına uygun hazır paketi seç. Paketteki araçlar projenin araç listesine eklenir.</p>
