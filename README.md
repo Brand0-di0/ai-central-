@@ -159,3 +159,13 @@ GitHub Actions is configured to run the AIC checks on pushes to `main` and on pu
 - All plan sales default to disabled. No checkout, recurring billing, or payment collection is enabled during beta.
 - The owner-only `beta-admin` function can grant a time-limited Plus gift after a tester has active beta access, and can revoke that gift. The default gift duration is 365 days and is owner-configurable.
 - AI Central plan entitlements describe platform features and limits only. They do not include third-party provider subscriptions or API usage charges; users continue to use their own authorized provider accounts/keys.
+
+
+## Founder plan and account management
+
+- Starter, Plus, and Ultra have a complete feature catalogue and draft platform-limit targets. Plus is the middle tier and the planned post-beta gift.
+- Prices are intentionally unset and can be edited by the owner in the founder admin panel. Editing a price never enables sales.
+- Sales remain disabled until checkout, subscription lifecycle, refunds, tax/invoice handling, and payment webhooks are implemented and tested.
+- The owner-only beta-admin function serves and updates the plan catalogue; service-role credentials never reach the browser.
+- The creator/publishing login `isimsizronin@gmail.com` is already the verified root owner identity in Supabase. The app can save its email/alias in a device-local account switcher. Passwords are never stored; switching requires the account password.
+- Draft plan limits are design targets only until server-side quota enforcement is implemented and tested.
