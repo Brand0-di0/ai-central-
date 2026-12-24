@@ -782,6 +782,9 @@ function bind() {
   $('btnAicMemorySave').addEventListener('click', saveAicMemory);
   $('btnAicTaskCreate').addEventListener('click', createAicTask);
   $('btnAicBotCreate').addEventListener('click', createAicBotBlueprint);
+  $('btnAicVoice').addEventListener('click', startAicVoice);
+  setupAicOrb();
+
   $('aicBotServer').addEventListener('change', loadAicBotBlueprints);
   $('aicMemoryList').addEventListener('click', async e => {
     const b=e.target.closest('[data-aic-memory-delete]');if(!b)return;
@@ -1678,6 +1681,79 @@ async function createAicBotBlueprint() {
   catch(e){toast('Bot taslağı oluşturulamadı: '+e.message);}
 }
 
+
+let aicVoiceReplyEnabled=false;
+function speakAicReply(content) {
+  if(!aicVoiceReplyEnabled)return;
+  aicVoiceReplyEnabled=false;
+  if(!('speechSynthesis' in window))return;
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(String(content||'').slice(0,3500));
+  utterance.lang='tr-TR';utterance.rate=1;window.speechSynthesis.speak(utterance);
+}
+function startAicVoice() {
+  if(!aiModelsLoaded)return toast('Önce AI sağlayıcısına bağlanıp bir model seçmelisin.');
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition)return toast('Bu tarayıcı ses tanımayı desteklemiyor. Chrome gibi desteklenen bir tarayıcı deneyebilirsin.');
+  const recognition=new Recognition();recognition.lang='tr-TR';recognition.continuous=false;recognition.interimResults=false;
+  $('btnAicVoice').disabled=true;
+  recognition.onresult=e=>{
+    const transcript=e.results?.[0]?.[0]?.transcript||'';
+    if(!transcript.trim()){toast('Ses anlaşılmadı.');return;}
+    $('aiMessageInput').value=transcript;aicVoiceReplyEnabled=true;sendAiMessage();
+  };
+  recognition.onerror=()=>{aicVoiceReplyEnabled=false;toast('Mikrofon erişimi veya ses tanıma başarısız.');};
+  recognition.onend=()=>{$('btnAicVoice').disabled=false;};
+  try{recognition.start();toast('Dinliyorum…');}catch(e){$('btnAicVoice').disabled=false;toast('Sesli giriş başlatılamadı.');}
+}
+async function analyzeAicScreen() {
+  if(!aiModelsLoaded||!session||!betaAccess)return toast('Önce giriş yapıp kullanılabilir bir AI modeli bağlamalısın.');
+  if(!navigator.mediaDevices?.getDisplayMedia)return toast('Bu tarayıcı ekran paylaşımını desteklemiyor. Desteklenen masaüstü tarayıcı kullanabilirsin.');
+  const model=$('aiModelSelect').value;if(!model)return toast('Önce bir model seç.');
+  let stream;
+  try {
+    stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:1},audio:false});
+    const video=document.createElement('video');video.srcObject=stream;video.muted=true;await video.play();
+    await new Promise(resolve=>setTimeout(resolve,250));
+    const scale=Math.min(1,1280/(video.videoWidth||1280));
+    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round((video.videoWidth||1280)*scale));canvas.height=Math.max(1,Math.round((video.videoHeight||720)*scale));
+    canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.68));
+    if(!blob)throw new Error('Ekran görüntüsü hazırlanamadı.');
+    const imageDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
+    const prompt='Bu ekran görüntüsünü analiz et. Görünen hatayı, arayüzü veya kullanıcının dikkat etmesi gereken noktaları açıkla. Yalnızca paylaşılan görüntüye dayan; gizli alanlara eriştiğini iddia etme.';
+    const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'vision',provider:aiProvider,source:aiCredentialSource,model,prompt,imageDataUrl}});
+    if(error||!data?.ok)throw new Error(data?.error||error?.message||'Görüntü analiz edilemedi.');
+    const userText='[Ekran görüntüsü analizi] '+prompt;
+    await ensureAiConversation(userText,[model],false);await saveAiMessage('user',userText);
+    aiMessages.push({role:'user',content:userText},{role:'assistant',content:data.answer});
+    await saveAiMessage('assistant',data.answer,'vision:'+aiProvider+':'+model);await loadAiHistory(aiConversationId);renderAiTranscript();
+    $('aiProviderStatus').textContent='Ekran görüntüsü analiz edildi · '+aiProvider+' / '+model;
+  } catch(e) {
+    if(e?.name==='NotAllowedError')toast('Ekran paylaşımına izin verilmedi.');
+    else toast('Ekran analizi başarısız: '+(e.message||'Bilinmeyen hata'));
+  } finally {if(stream)stream.getTracks().forEach(track=>track.stop());}
+}
+function setupAicOrb() {
+  const orb=$('aicOrb'),wrap=$('aicOrbWrap'),menu=$('aicOrbMenu');if(!orb||!wrap)return;
+  let timer=null,moved=false,longPressed=false,startX=0,startY=0;
+  orb.addEventListener('pointerdown',e=>{
+    moved=false;longPressed=false;startX=e.clientX;startY=e.clientY;
+    timer=setTimeout(()=>{longPressed=true;menu.hidden=false;},550);
+  });
+  orb.addEventListener('pointermove',e=>{
+    if(Math.abs(e.clientX-startX)>8||Math.abs(e.clientY-startY)>8){moved=true;clearTimeout(timer);
+      const x=Math.min(window.innerWidth-70,Math.max(4,e.clientX-31)),y=Math.min(window.innerHeight-70,Math.max(4,e.clientY-31));
+      wrap.style.left=x+'px';wrap.style.top=y+'px';wrap.style.right='auto';wrap.style.bottom='auto';
+    }
+  });
+  const finish=()=>{clearTimeout(timer);if(!moved&&!longPressed){go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}};
+  orb.addEventListener('pointerup',finish);orb.addEventListener('pointercancel',()=>clearTimeout(timer));
+  $('aicOrbVoice').addEventListener('click',()=>{menu.hidden=true;go('workspace');setTimeout(startAicVoice,150);});
+  $('aicOrbScreen').addEventListener('click',()=>{menu.hidden=true;go('workspace');setTimeout(analyzeAicScreen,150);});
+  $('aicOrbNewChat').addEventListener('click',()=>{menu.hidden=true;go('workspace');startNewAiChat();});
+}
+
 async function sendAiMessage() {
   if(!sb||!session||!betaAccess||!aiModelsLoaded)return;
   const input=$('aiMessageInput'),content=input.value.trim();
@@ -1710,7 +1786,7 @@ async function sendAiMessage() {
         return '### '+(model?model.name:item.model)+' ('+item.provider+')\n'+item.answer;
       });
       if(failed.length)combined.push('Yanıt veremeyen modeller: '+failed.map(x=>x.provider+'/'+x.model).join(', '));
-      const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});
+      const assistantContent=combined.join('\n\n');aiMessages.push({role:'assistant',content:assistantContent});speakAicReply(assistantContent);
       await saveAiMessage('assistant',assistantContent,'parallel:'+chosenModels.join(','));await loadAiHistory(aiConversationId);renderAiTranscript();
       $('aiProviderStatus').textContent=successful.length+'/'+chosenModels.length+' AI yanıt verdi; paralel çalışma tamamlandı.';
     }else{
@@ -1718,7 +1794,7 @@ async function sendAiMessage() {
         const messages={rate_limit:'Saatlik AI kullanım sınırına ulaştın.',provider_not_configured:'Bu sağlayıcı için AI Central bağlantısı yapılandırılmamış.',user_connection_not_configured:'Kişisel sağlayıcı bağlantın bulunamadı.'};
         throw new Error(messages[data?.error]||data?.error||'AI yanıtı alınamadı.');
       }
-      aiMessages.push({role:'assistant',content:data.answer});await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
+      aiMessages.push({role:'assistant',content:data.answer});speakAicReply(data.answer);await saveAiMessage('assistant',data.answer,data.provider+':'+(data.model||chosenModels[0]));
       await loadAiHistory(aiConversationId);renderAiTranscript();
       $('aiProviderStatus').textContent='Yanıt alındı · '+data.provider+' / '+data.model+' ('+data.source+')';
     }
