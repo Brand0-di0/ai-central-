@@ -35,6 +35,8 @@ create table if not exists public.aic_friendship_daily_activity (
 );
 create index if not exists aic_friendship_daily_activity_date_idx
   on public.aic_friendship_daily_activity(friendship_id,activity_date desc);
+create index if not exists aic_friendship_daily_activity_user_date_idx
+  on public.aic_friendship_daily_activity(user_id,activity_date desc);
 alter table public.aic_friendship_daily_activity enable row level security;
 
 create table if not exists public.aic_friendship_streaks (
