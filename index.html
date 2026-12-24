@@ -771,12 +771,17 @@ function bind() {
   $('btnUploadAvatar').addEventListener('click', uploadProfileAvatar);
   $('btnPost').addEventListener('click', addPost);
   $('postList').addEventListener('click', e => {
-    const like=e.target.closest('[data-like]'), follow=e.target.closest('[data-follow]'), comments=e.target.closest('[data-comments]'), send=e.target.closest('[data-send-comment]'), del=e.target.closest('[data-del]');
+    const like=e.target.closest('[data-like]'), repost=e.target.closest('[data-repost]'), follow=e.target.closest('[data-follow]'), comments=e.target.closest('[data-comments]'), send=e.target.closest('[data-send-comment]'), del=e.target.closest('[data-del]');
     if(like)togglePostLike(like.dataset.like);
+    else if(repost)togglePostRepost(repost.dataset.repost);
     else if(follow)toggleFollow(follow.dataset.follow);
     else if(comments)loadPostComments(comments.dataset.comments);
     else if(send)sendPostComment(send.dataset.sendComment);
     else if(del)deletePost(del.dataset.del);
+  });
+  $('homePosts').addEventListener('click', e => {
+    const repost=e.target.closest('[data-repost]');
+    if(repost)togglePostRepost(repost.dataset.repost);
   });
   $('btnReload').addEventListener('click', loadPosts);
   $('btnNotifications').addEventListener('click', () => { const p=$('notificationPanel'); if(p.hidden)loadNotifications(); else p.hidden=true; });
@@ -1848,7 +1853,7 @@ async function loadFriends() {
   target.innerHTML = '<div class="empty">Yükleniyor...</div>';
   const uid = session.user.id;
   const {data,error} = await sb.from('aic_friendships')
-    .select('user_low,user_high,status,requested_by,created_at,accepted_at')
+    .select('id,user_low,user_high,status,requested_by,created_at,accepted_at')
     .or('user_low.eq.' + uid + ',user_high.eq.' + uid)
     .order('created_at', {ascending:false});
   if (error) { target.innerHTML = '<div class="empty">Arkadaşlıklar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
@@ -1860,6 +1865,14 @@ async function loadFriends() {
     (p.data || []).forEach(x => names[x.id] = x);
   }
   if (!rows.length) { target.innerHTML = '<div class="empty">Henüz arkadaşlık isteğin yok.</div>'; return; }
+  const acceptedIds=rows.filter(r=>r.status==='accepted').map(r=>r.id);
+  const streakByFriendship={};
+  if(acceptedIds.length){
+    const streakResult=await sb.from('aic_friendship_streaks')
+      .select('friendship_id,current_streak,longest_streak,last_mutual_date')
+      .in('friendship_id',acceptedIds);
+    (streakResult.data||[]).forEach(s=>streakByFriendship[s.friendship_id]=s);
+  }
   target.innerHTML = rows.map(r => {
     const other = r.user_low === uid ? r.user_high : r.user_low;
     const person = names[other];
@@ -1867,8 +1880,13 @@ async function loadFriends() {
     const handle = person && person.username ? '@' + person.username : '';
     let actions = '';
     let state = '';
+    let streakLabel='';
     if (r.status === 'accepted') {
       state = 'Arkadaş';
+      const streak=streakByFriendship[r.id];
+      streakLabel=streak
+        ? ' · 🔥 '+Number(streak.current_streak||0)+' gün seri (rekor '+Number(streak.longest_streak||0)+')'
+        : ' · 🔥 Seri başlatmak için bugün karşılıklı mesajlaşın';
       actions = '<button data-friend-dm="' + esc(other) + '">Mesaj gönder</button><button class="danger" data-friend-remove="' + esc(other) + '">Arkadaşlıktan çıkar</button>';
     } else if (r.status === 'pending' && r.requested_by !== uid) {
       state = 'Gelen istek';
@@ -1879,7 +1897,7 @@ async function loadFriends() {
     } else {
       state = 'Engellenmiş ilişki';
     }
-    return '<div class="post"><div class="row" style="justify-content:space-between"><div><b>' + esc(name) + '</b><div class="small muted">' + esc(handle) + ' · ' + esc(state) + '</div></div><div class="row">' + actions + '</div></div></div>';
+    return '<div class="post"><div class="row" style="justify-content:space-between"><div><b>' + esc(name) + '</b><div class="small muted">' + esc(handle) + ' · ' + esc(state) + esc(streakLabel) + '</div></div><div class="row">' + actions + '</div></div></div>';
   }).join('');
   target.querySelectorAll('[data-friend-accept]').forEach(b => b.addEventListener('click', () => friendAction('accept', b.dataset.friendAccept)));
   target.querySelectorAll('[data-friend-decline]').forEach(b => b.addEventListener('click', () => friendAction('decline', b.dataset.friendDecline)));
@@ -2080,6 +2098,7 @@ function postHtml(p,names,withDelete) {
     '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">'+
     '<button data-like="'+esc(p.id)+'" aria-pressed="'+liked+'">'+(liked?'♥ Beğendin':'♡ Beğen')+' · '+(p._likeCount||0)+'</button>'+
     '<button data-comments="'+esc(p.id)+'">Yorumlar · '+(p._commentCount||0)+'</button>'+
+    (session?'<button data-repost="'+esc(p.id)+'" aria-pressed="'+!!p._reposted+'">'+(p._reposted?'↻ Paylaşımından kaldır':'↻ Yeniden paylaş')+' · '+(p._repostCount||0)+'</button>':'')+
     (!mine&&session?'<button data-follow="'+esc(p.user_id)+'">'+(followed?'Takiptesin':'Takip et')+' · '+'</button>':'')+del+
     '</div><div class="post-comments" id="comments-'+esc(p.id)+'" hidden></div></article>';
 }
@@ -2087,13 +2106,17 @@ function postHtml(p,names,withDelete) {
 async function enrichPosts(list) {
   if(!list.length)return list;
   const ids=list.map(p=>p.id), users=[...new Set(list.map(p=>p.user_id))];
-  const [likes,comments,follows,mine]=await Promise.all([
+  const [likes,comments,follows,mine,reposts,myReposts]=await Promise.all([
     sb.from('post_likes').select('post_id,user_id').in('post_id',ids),
     sb.from('post_comments').select('post_id').in('post_id',ids),
     session?sb.from('aic_follows').select('follower_id,followed_id').eq('follower_id',session.user.id).in('followed_id',users):Promise.resolve({data:[]}),
-    session?sb.from('post_likes').select('post_id').eq('user_id',session.user.id).in('post_id',ids):Promise.resolve({data:[]})
+    session?sb.from('post_likes').select('post_id').eq('user_id',session.user.id).in('post_id',ids):Promise.resolve({data:[]}),
+    sb.from('post_reposts').select('post_id,user_id').in('post_id',ids),
+    session?sb.from('post_reposts').select('post_id').eq('user_id',session.user.id).in('post_id',ids):Promise.resolve({data:[]})
   ]);
   const likeRows=likes.data||[], commentRows=comments.data||[], followRows=follows.data||[], mineRows=mine.data||[];
+  const repostRows=reposts.data||[], myRepostRows=myReposts.data||[];
+  const repostedSet=new Set(myRepostRows.map(x=>x.post_id));
   const followedSet=new Set(followRows.map(x=>x.followed_id));
   const mineLikes=new Set(mineRows.map(x=>x.post_id));
   const followerCounts={};followRows.forEach(x=>followerCounts[x.followed_id]=(followerCounts[x.followed_id]||0)+1);
@@ -2104,6 +2127,7 @@ async function enrichPosts(list) {
   }));
   return list.map((p,i)=>({...p,_liked:mineLikes.has(p.id),_likeCount:likeRows.filter(x=>x.post_id===p.id).length,
     _commentCount:commentRows.filter(x=>x.post_id===p.id).length,_followed:followedSet.has(p.user_id),
+    _repostCount:repostRows.filter(x=>x.post_id===p.id).length,_reposted:repostedSet.has(p.id),
     _followerCount:followerCounts[p.user_id]||0,_mediaUrl:mediaRows[i]}));
 }
 
@@ -2160,6 +2184,16 @@ async function togglePostLike(id){
   const result=existing?await sb.from('post_likes').delete().eq('post_id',id).eq('user_id',session.user.id):await sb.from('post_likes').insert({post_id:id,user_id:session.user.id});
   if(result.error)return toast('Beğeni kaydedilemedi.');
   await loadPosts();
+}
+async function togglePostRepost(id){
+  if(!session||!betaAccess)return toast('Yeniden paylaşmak için giriş yapmalısın.');
+  const {data:existing,error:readError}=await sb.from('post_reposts').select('post_id').eq('post_id',id).eq('user_id',session.user.id).maybeSingle();
+  if(readError)return toast('Yeniden paylaşım durumu okunamadı.');
+  const result=existing
+    ?await sb.from('post_reposts').delete().eq('post_id',id).eq('user_id',session.user.id)
+    :await sb.from('post_reposts').insert({post_id:id,user_id:session.user.id});
+  if(result.error)return toast('Yeniden paylaşım kaydedilemedi.');
+  await loadPosts();await loadHomePosts();
 }
 async function toggleFollow(id){
   if(!session||id===session.user.id)return;
