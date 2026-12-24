@@ -155,6 +155,51 @@ Deno.serve(async (req: Request) => {
     return reply({ ok: true, task: data });
   }
 
+  if (action === "automation.list") {
+    const { data, error } = await admin.from("aic_automation_blueprints")
+      .select("id,name,description,trigger_type,steps,status,enabled,requires_approval,created_at,updated_at")
+      .eq("user_id", userId).order("updated_at", { ascending: false }).limit(50);
+    if (error) return reply({ error: "automation_list_failed" }, 500);
+    return reply({ ok: true, automations: data || [] });
+  }
+  if (action === "automation.create") {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const trigger = String(body.trigger_type || "manual");
+    const steps = Array.isArray(body.steps) ? body.steps.slice(0, 12).map((x: unknown) => String(x).trim().slice(0, 300)).filter(Boolean) : [];
+    if (name.length < 2 || name.length > 80 || description.length > 1200 ||
+      !["manual","schedule","event"].includes(trigger) || !steps.length) return reply({ error: "invalid_automation_blueprint" }, 400);
+    const { data, error } = await admin.from("aic_automation_blueprints")
+      .insert({ user_id: userId, name, description, trigger_type: trigger, steps, status: "draft", enabled: false, requires_approval: true })
+      .select("id,name,description,trigger_type,steps,status,enabled,requires_approval,created_at").single();
+    if (error) return reply({ error: "automation_create_failed" }, 500);
+    await audit(admin, userId, "automation.blueprint.created", "AIC automation blueprint created.", "automation", data.id);
+    return reply({ ok: true, automation: data, note: "Draft only. No schedule or automation runner was activated." });
+  }
+  if (action === "automation.validate") {
+    const id = String(body.id || "");
+    if (!uuid.test(id)) return reply({ error: "valid_automation_id_required" }, 400);
+    const { data, error } = await admin.from("aic_automation_blueprints").select("id,steps")
+      .eq("id", id).eq("user_id", userId).maybeSingle();
+    if (error) return reply({ error: "automation_validation_failed" }, 500);
+    if (!data) return reply({ error: "automation_not_found" }, 404);
+    const valid = Array.isArray(data.steps) && data.steps.length > 0 && data.steps.length <= 12 &&
+      data.steps.every((x: unknown) => typeof x === "string" && x.length > 0 && x.length <= 300);
+    const { error: updateError } = await admin.from("aic_automation_blueprints")
+      .update({ status: valid ? "validated" : "draft", updated_at: new Date().toISOString() })
+      .eq("id", id).eq("user_id", userId);
+    if (updateError) return reply({ error: "automation_validation_save_failed" }, 500);
+    return reply({ ok: true, valid, status: valid ? "validated" : "draft", note: "Structure validation only; the automation was not executed." });
+  }
+  if (action === "change.records.list") {
+    if (!isOwner) return reply({ error: "owner_only" }, 403);
+    const { data, error } = await admin.from("aic_change_records")
+      .select("id,created_by,change_kind,summary,repository,base_commit,proposed_commit,test_status,test_report,approval_id,rollback_reference,status,created_at,updated_at")
+      .order("created_at", { ascending: false }).limit(100);
+    if (error) return reply({ error: "change_records_read_failed" }, 500);
+    return reply({ ok: true, records: data || [] });
+  }
+
   if (action === "agents.list") {
     const { data, error } = await admin.from("aic_agent_profiles")
       .select("slug,name,description,capabilities,status").order("name");
