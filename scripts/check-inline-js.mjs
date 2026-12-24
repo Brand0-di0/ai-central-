@@ -61,7 +61,7 @@ assert.match(html, /3 gün içinde en fazla 2 kez değiştirilebilir/, 'Display-
 assert.match(html, /AIC_USERNAME_COOLDOWN/, 'Username cooldown database errors must be explained.');
 assert.match(html, /AIC_DISPLAY_NAME_LIMIT/, 'Display-name limit database errors must be explained.');
 assert.match(html, /checkPasswordAgainstBreachDatabase/, 'Beta signup must screen passwords against the Pwned Passwords range API.');
-assert.match(html, /api\\.pwnedpasswords\\.com\\/range\\//, 'Breach screening must use the k-anonymity range endpoint.');
+assert.ok(html.includes('api.pwnedpasswords.com/range/'), 'Breach screening must use the k-anonymity range endpoint.');
 assert.match(html, /Add-Padding/, 'Breach screening must request padded responses.');
 assert.match(html, /password.length < 12/, 'Beta signup must require at least 12 characters.');
 assert.match(html, /Parola büyük\\/küçük harf, rakam ve sembol içermeli/, 'Beta signup must enforce mixed character classes.');
