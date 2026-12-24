@@ -157,7 +157,7 @@ Deno.serve(async(req:Request)=>{
   const model=typeof b.model==="string"?b.model:"";
   const prompt=typeof b.prompt==="string"?b.prompt.slice(0,2000):"Bu ekran görüntüsünü açıkla ve kullanıcının sorusunu yanıtla.";
   const imageDataUrl=typeof b.imageDataUrl==="string"?b.imageDataUrl:"";
-  if(!/^[a-z0-9._:/-]{2,180}$/i.test(model)||imageDataUrl.length>1100000||!/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl))return reply({error:"invalid_vision_request"},400);
+  if(!/^[a-z0-9._:/-]{2,180}$/i.test(model)||imageDataUrl.length>1100000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl))return reply({error:"invalid_vision_request"},400);
   const {data:reserved,error:reserveError}=await identity.admin.rpc("reserve_aic_ai_usage",{p_user_id:identity.userId,p_count:1});
   if(reserveError)return reply({error:"usage_reservation_failed"},500);if(reserved!==true)return reply({error:"rate_limit"},429);
   const result=await runVisionModel(b.provider,cred.key,model,prompt,imageDataUrl);
