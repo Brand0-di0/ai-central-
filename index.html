@@ -271,6 +271,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <p class="small muted">AIC görevleri parçalara ayırabilir ve ilerlemeyi takip edebilir. Bu kayıtlar kendi hesabına özeldir; görev kaydı tek başına otomatik işlem başlatmaz.</p>
         <label class="field">Görev başlığı<input id="aicTaskTitle" maxlength="120" placeholder="Örn. AI-Central beta test planı"></label>
         <label class="field">Açıklama<textarea id="aicTaskDescription" maxlength="4000" rows="2" placeholder="Hedefi ve beklenen sonucu yaz."></textarea></label>
+        <label class="field">Plan adımları · her satıra bir adım<textarea id="aicTaskPlan" maxlength="3600" rows="3" placeholder="1. Mevcut durumu incele&#10;2. Eksikleri sırala&#10;3. Test et"></textarea></label>
         <label class="field">Uzman<select id="aicTaskAgent"><option value="">Genel AIC</option></select></label>
         <button type="button" id="btnAicTaskCreate">Görev oluştur</button>
         <div id="aicTaskList" class="studio-selected-tools"><div class="empty">Görevler yükleniyor…</div></div>
@@ -288,6 +289,12 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <div class="studio-pack">
         <b>🔐 Onay merkezi</b>
         <p class="small muted">Hassas veya platform genelini etkileyen işlemler için onay kaydı. Onay vermek tek başına işlemi çalıştırmaz.</p>
+        <label class="field">Onay talebi özeti<input id="aicApprovalSummary" maxlength="240" placeholder="Örn. Beta sitesinde yeni özelliği yayımla"></label>
+        <div class="row">
+          <label class="field" style="flex:1">Kapsam<select id="aicApprovalScope"><option value="user">Kişisel</option><option value="platform">Platform genelinde</option><option value="community">Topluluk</option></select></label>
+          <label class="field" style="flex:1">Risk<select id="aicApprovalRisk"><option value="low">Düşük</option><option value="medium" selected>Orta</option><option value="high">Yüksek</option><option value="critical">Kritik</option></select></label>
+        </div>
+        <button type="button" id="btnAicApprovalRequest">Onay isteği oluştur</button>
         <div id="aicApprovalList" class="studio-selected-tools"><div class="empty">Onay kayıtları yükleniyor…</div></div>
       </div>
       <div class="studio-pack" id="aicWorkshopPanel">
@@ -801,6 +808,7 @@ function bind() {
   });
   $('btnAicMemorySave').addEventListener('click', saveAicMemory);
   $('btnAicTaskCreate').addEventListener('click', createAicTask);
+  $('btnAicApprovalRequest').addEventListener('click', requestAicApproval);
   $('btnAicBotCreate').addEventListener('click', createAicBotBlueprint);
   $('btnAicAutomationCreate').addEventListener('click', createAicAutomation);
   $('aicAutomationList').addEventListener('click', async e => {
@@ -1715,8 +1723,12 @@ async function saveAicMemory() {
   catch(e){toast('Hafıza kaydedilemedi: '+e.message);}
 }
 async function createAicTask() {
-  try{await aicCoreCall('tasks.create',{title:$('aicTaskTitle').value,description:$('aicTaskDescription').value,agent_slug:$('aicTaskAgent').value||null});$('aicTaskTitle').value='';$('aicTaskDescription').value='';toast('Görev kaydedildi.');await loadAicCorePanel();}
+  try{await aicCoreCall('tasks.create',{title:$('aicTaskTitle').value,description:$('aicTaskDescription').value,agent_slug:$('aicTaskAgent').value||null,plan:$('aicTaskPlan').value.split(/\n+/).map(x=>x.trim()).filter(Boolean)});$('aicTaskTitle').value='';$('aicTaskDescription').value='';$('aicTaskPlan').value='';toast('Görev kaydedildi.');await loadAicCorePanel();}
   catch(e){toast('Görev oluşturulamadı: '+e.message);}
+}
+async function requestAicApproval() {
+  try{await aicCoreCall('approvals.create',{action_type:'owner_review',summary:$('aicApprovalSummary').value,scope:$('aicApprovalScope').value,risk_level:$('aicApprovalRisk').value,details:{source:'aic_workspace_ui'}});$('aicApprovalSummary').value='';toast('Onay isteği kaydedildi; hiçbir işlem yapılmadı.');await loadAicCorePanel();}
+  catch(e){toast('Onay isteği oluşturulamadı: '+e.message);}
 }
 async function createAicBotBlueprint() {
   const selected=[...document.querySelectorAll('.aicBotCapability:checked')].map(x=>x.value);
