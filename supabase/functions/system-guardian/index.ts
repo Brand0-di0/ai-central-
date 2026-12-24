@@ -24,7 +24,7 @@ type Finding = {
 
 async function scheduledScanGate(admin: any) {
   const { data: settings, error: settingsError } = await admin.from("aic_guardian_settings")
-    .select("enabled,interval_minutes").eq("singleton", true).maybeSingle();
+    .select("enabled,interval_minutes,notify_owner").eq("singleton", true).maybeSingle();
   if (settingsError) return { run: false, reason: "settings_unavailable" };
   if (settings && settings.enabled === false) return { run: false, reason: "disabled" };
   const interval = Number(settings?.interval_minutes || 60);
@@ -137,6 +137,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_automation_blueprints",
     "aic_change_records",
     "aic_guardian_settings",
+    "aic_owner_alerts",
   ];
   for (const table of requiredTables) {
     const { error } = await admin.from(table).select("*", { head: true, count: "exact" }).limit(1);
@@ -402,21 +403,21 @@ Deno.serve(async (req: Request) => {
   if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
 
   if (action === "settings_get") {
-    const { data, error } = await admin.from("aic_guardian_settings").select("enabled,interval_minutes,updated_at").eq("singleton", true).maybeSingle();
+    const { data, error } = await admin.from("aic_guardian_settings").select("enabled,interval_minutes,notify_owner,updated_at").eq("singleton", true).maybeSingle();
     if (error) return json({ error: "guardian_settings_read_failed" }, 500);
     return json({ ok: true, settings: data || { enabled: true, interval_minutes: 60 } });
   }
   if (action === "settings_update") {
     const enabled = body.enabled;
     const interval = Number(body.interval_minutes);
-    if (typeof enabled !== "boolean" || ![60,120,180,360,720,1440].includes(interval)) {
+    const notifyOwner = typeof body.notify_owner === "boolean" ? body.notify_owner : true;\n    if (typeof enabled !== "boolean" || ![60,120,180,360,720,1440].includes(interval)) {
       return json({ error: "invalid_guardian_settings" }, 400);
     }
     const { data, error } = await admin.from("aic_guardian_settings")
-      .upsert({ singleton: true, enabled, interval_minutes: interval, updated_at: new Date().toISOString() }, { onConflict: "singleton" })
-      .select("enabled,interval_minutes,updated_at").single();
+      .upsert({ singleton: true, enabled, interval_minutes: interval, notify_owner: notifyOwner, updated_at: new Date().toISOString() }, { onConflict: "singleton" })
+      .select("enabled,interval_minutes,notify_owner,updated_at").single();
     if (error) return json({ error: "guardian_settings_update_failed" }, 500);
-    await admin.from("aic_audit_events").insert({ actor_id: ownerUserId, event_type: "guardian.settings.updated", summary: "Owner updated Guardian scan schedule.", metadata: { enabled, interval_minutes: interval } });
+    await admin.from("aic_audit_events").insert({ actor_id: ownerUserId, event_type: "guardian.settings.updated", summary: "Owner updated Guardian scan schedule.", metadata: { enabled, interval_minutes: interval, notify_owner: notifyOwner } });
     return json({ ok: true, settings: data });
   }
 
