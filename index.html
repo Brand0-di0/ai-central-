@@ -764,6 +764,28 @@ function bind() {
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
   $('btnAiSend').addEventListener('click', sendAiMessage);
+  $('btnAicCoreRefresh').addEventListener('click', loadAicCorePanel);
+  $('aicMemoryEnabled').addEventListener('change', async e => {
+    try{await aicCoreCall('memory.settings.update',{enabled:!!e.target.checked});await loadAicCorePanel();}
+    catch(err){e.target.checked=!e.target.checked;toast('Hafıza ayarı değiştirilemedi: '+err.message);}
+  });
+  $('btnAicMemorySave').addEventListener('click', saveAicMemory);
+  $('btnAicTaskCreate').addEventListener('click', createAicTask);
+  $('btnAicBotCreate').addEventListener('click', createAicBotBlueprint);
+  $('aicBotServer').addEventListener('change', loadAicBotBlueprints);
+  $('aicMemoryList').addEventListener('click', async e => {
+    const b=e.target.closest('[data-aic-memory-delete]');if(!b)return;
+    try{await aicCoreCall('memory.delete',{id:b.dataset.aicMemoryDelete});await loadAicCorePanel();toast('Hafıza notu silindi.');}catch(err){toast('Silinemedi: '+err.message);}
+  });
+  $('aicTaskList').addEventListener('click', async e => {
+    const b=e.target.closest('[data-aic-task]');if(!b)return;
+    try{await aicCoreCall('tasks.update',{id:b.dataset.aicTask,status:b.dataset.aicTaskStatus});await loadAicCorePanel();}catch(err){toast('Görev güncellenemedi: '+err.message);}
+  });
+  $('aicApprovalList').addEventListener('click', async e => {
+    const b=e.target.closest('[data-aic-approval]');if(!b)return;
+    try{await aicCoreCall('approvals.decide',{id:b.dataset.aicApproval,decision:b.dataset.aicDecision});await loadAicCorePanel();toast('Onay kararı kaydedildi; işlem uygulanmadı.');}catch(err){toast('Onay kaydedilemedi: '+err.message);}
+  });
+
   $('btnAiRefreshModels').addEventListener('click', loadAiModels);
   $('aiProviderSelect').addEventListener('change', e => { aiProvider=e.target.value; aiSelectedModels=[]; loadAiModels(); });
   $('aiCredentialSource').addEventListener('change', e => { aiCredentialSource=e.target.value; loadAiModels(); });
@@ -1555,6 +1577,95 @@ async function deleteAiProviderConnection(provider){
   const {data,error}=await sb.functions.invoke('ai-gateway',{body:{action:'connections.delete',provider}});
   if(error||!data?.ok){toast('Bağlantı kaldırılamadı.');return;}
   toast('Bağlantı kaldırıldı.');await loadAiConnections();await loadAiModels();
+}
+
+
+async function aicCoreCall(action, payload = {}) {
+  if (!sb || !session || !betaAccess) throw new Error('AIC çekirdeği için beta hesabıyla giriş yapmalısın.');
+  const {data,error}=await sb.functions.invoke('aic-core',{body:{action,...payload}});
+  if(error)throw new Error(error.message||'AIC çekirdek servisine ulaşılamadı.');
+  if(!data?.ok)throw new Error(data?.error||'AIC işlemi tamamlanamadı.');
+  return data;
+}
+function aicStatusLabel(status) {
+  return ({available:'Kullanılabilir',planned:'Planlandı',disabled:'Devre dışı',pending:'Onay bekliyor',approved:'Onaylandı',rejected:'Reddedildi',completed:'Tamamlandı',in_progress:'Devam ediyor',blocked:'Engellendi',waiting_approval:'Onay bekliyor',cancelled:'İptal edildi'})[status] || status || 'Bilinmiyor';
+}
+async function loadAicCorePanel() {
+  if(!session||!betaAccess)return;
+  const status=$('aicCoreStatus'); if(status)status.textContent='AIC çekirdek modülleri yükleniyor…';
+  try {
+    const [settings,memories,tasks,agents,tools,approvals]=await Promise.all([
+      aicCoreCall('memory.settings.get'),aicCoreCall('memory.list'),aicCoreCall('tasks.list'),
+      aicCoreCall('agents.list'),aicCoreCall('tools.list'),aicCoreCall('approvals.list')
+    ]);
+    $('aicMemoryEnabled').checked=!!settings.settings?.enabled;
+    renderAicMemories(memories.memories||[]);
+    renderAicTasks(tasks.tasks||[]);
+    renderAicAgents(agents.agents||[]);
+    renderAicTools(tools.tools||[]);
+    renderAicApprovals(approvals.approvals||[]);
+    const agentSelect=$('aicTaskAgent'),prev=agentSelect.value;
+    agentSelect.innerHTML='<option value="">Genel AIC</option>'+(agents.agents||[]).map(a=>'<option value="'+esc(a.slug)+'" '+(a.status==='disabled'?'disabled':'')+'>'+esc(a.name)+' · '+esc(aicStatusLabel(a.status))+'</option>').join('');
+    if(prev)agentSelect.value=prev;
+    $('aicAuditPanel').hidden=!isAicOwner;
+    if(isAicOwner)loadAicAudit();
+    await loadAicBotServers();
+    if(status)status.textContent='AIC çekirdek modülleri yüklendi. Hafıza '+(settings.settings?.enabled?'açık':'kapalı')+'.';
+  } catch(e) {
+    if(status)status.textContent='AIC çekirdek servisi henüz etkin değil: '+(e.message||'Bilinmeyen hata')+'. Bu geliştirme dalındaki veritabanı migration ve Edge Function dağıtım bekliyor.';
+  }
+}
+function renderAicMemories(rows) {
+  const host=$('aicMemoryList'); if(!host)return;
+  host.innerHTML=rows.length?rows.map(m=>'<article class="studio-selected-tool"><span><b>'+esc(m.memory_type)+'</b><br><small>'+esc(m.content)+'</small></span><button type="button" data-aic-memory-delete="'+esc(m.id)+'">Sil</button></article>').join(''):'<div class="empty">Henüz kaydedilmiş hafıza notu yok.</div>';
+}
+function renderAicTasks(rows) {
+  const host=$('aicTaskList');if(!host)return;
+  host.innerHTML=rows.length?rows.map(t=>'<article class="studio-selected-tool"><span><b>'+esc(t.title)+'</b><br><small>'+esc(t.description||'Açıklama yok')+' · '+esc(aicStatusLabel(t.status))+'</small></span><span class="row">'+(t.status!=='completed'&&t.status!=='cancelled'?'<button type="button" data-aic-task="'+esc(t.id)+'" data-aic-task-status="in_progress">Başlat</button><button type="button" data-aic-task="'+esc(t.id)+'" data-aic-task-status="completed">Bitir</button>':'')+'</span></article>').join(''):'<div class="empty">Henüz görev yok.</div>';
+}
+function renderAicAgents(rows) {
+  const host=$('aicAgentList');if(!host)return;
+  host.innerHTML=rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.name)+'</b><br><small>'+esc(a.description)+'</small><br><small>'+esc((a.capabilities||[]).join(' · '))+'</small></span><span class="studio-tag '+(a.status==='available'?'ready':'pending')+'">'+esc(aicStatusLabel(a.status))+'</span></article>').join('')||'<div class="empty">Uzman profili bulunamadı.</div>';
+}
+function renderAicTools(rows) {
+  const host=$('aicToolList');if(!host)return;
+  host.innerHTML=rows.map(t=>'<article class="studio-selected-tool"><span><b>'+esc(t.label)+'</b><br><small>'+esc(t.description)+'</small><br><small>'+esc(t.notes||'')+'</small></span><span class="studio-tag '+(t.status==='available'?'ready':'pending')+'">'+esc(aicStatusLabel(t.status))+'</span></article>').join('')||'<div class="empty">Araç kaydı bulunamadı.</div>';
+}
+function renderAicApprovals(rows) {
+  const host=$('aicApprovalList');if(!host)return;
+  host.innerHTML=rows.length?rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.summary)+'</b><br><small>'+esc(a.scope)+' · '+esc(a.risk_level)+' · '+esc(aicStatusLabel(a.status))+'</small></span><span class="row">'+(isAicOwner&&a.status==='pending'?'<button type="button" data-aic-approval="'+esc(a.id)+'" data-aic-decision="approved">Onayla</button><button type="button" data-aic-approval="'+esc(a.id)+'" data-aic-decision="rejected">Reddet</button>':'')+'</span></article>').join(''):'<div class="empty">Bekleyen onay yok.</div>';
+}
+async function loadAicAudit() {
+  try {const d=await aicCoreCall('audit.list');$('aicAuditList').innerHTML=(d.events||[]).map(e=>'<article class="studio-selected-tool"><span><b>'+esc(e.event_type)+'</b><br><small>'+esc(e.summary)+'</small></span><small>'+new Date(e.created_at).toLocaleString('tr-TR')+'</small></article>').join('')||'<div class="empty">Henüz denetim kaydı yok.</div>';}
+  catch(e){$('aicAuditList').textContent='Denetim kayıtları yüklenemedi: '+e.message;}
+}
+async function loadAicBotServers() {
+  const select=$('aicBotServer');if(!select||!session)return;
+  const {data:members,error}=await sb.from('aic_server_members').select('server_id,role').eq('user_id',session.user.id).in('role',['owner','admin']);
+  if(error){select.innerHTML='<option value="">Sunucu listesi yüklenemedi</option>';return;}
+  const ids=(members||[]).map(x=>x.server_id);
+  if(!ids.length){select.innerHTML='<option value="">Yönetici olduğun sunucu yok</option>';$('aicBotList').innerHTML='<div class="empty">Bot taslağı oluşturmak için bir sunucuda yönetici olmalısın.</div>';return;}
+  const {data:servers}=await sb.from('aic_servers').select('id,name').in('id',ids);
+  select.innerHTML=(servers||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+  await loadAicBotBlueprints();
+}
+async function loadAicBotBlueprints() {
+  const serverId=$('aicBotServer')?.value;if(!serverId)return;
+  try{const d=await aicCoreCall('bots.list',{server_id:serverId});$('aicBotList').innerHTML=(d.blueprints||[]).map(b=>'<article class="studio-selected-tool"><span><b>'+esc(b.name)+'</b><br><small>'+esc(b.purpose)+'</small><br><small>'+esc((b.capabilities||[]).join(' · '))+'</small></span><span class="studio-tag pending">Taslak · Kapalı</span></article>').join('')||'<div class="empty">Bu sunucuda bot taslağı yok.</div>';}
+  catch(e){$('aicBotList').textContent=e.message;}
+}
+async function saveAicMemory() {
+  try{await aicCoreCall('memory.save',{memory_type:$('aicMemoryType').value,content:$('aicMemoryInput').value,importance:3});$('aicMemoryInput').value='';toast('Not AIC hafızasına kaydedildi.');await loadAicCorePanel();}
+  catch(e){toast('Hafıza kaydedilemedi: '+e.message);}
+}
+async function createAicTask() {
+  try{await aicCoreCall('tasks.create',{title:$('aicTaskTitle').value,description:$('aicTaskDescription').value,agent_slug:$('aicTaskAgent').value||null});$('aicTaskTitle').value='';$('aicTaskDescription').value='';toast('Görev kaydedildi.');await loadAicCorePanel();}
+  catch(e){toast('Görev oluşturulamadı: '+e.message);}
+}
+async function createAicBotBlueprint() {
+  const selected=[...document.querySelectorAll('.aicBotCapability:checked')].map(x=>x.value);
+  try{await aicCoreCall('bots.create',{server_id:$('aicBotServer').value,name:$('aicBotName').value,purpose:$('aicBotPurpose').value,capabilities:selected});$('aicBotName').value='';$('aicBotPurpose').value='';document.querySelectorAll('.aicBotCapability').forEach(x=>x.checked=false);toast('Bot taslağı kaydedildi; çalışır durumda değil.');await loadAicBotBlueprints();}
+  catch(e){toast('Bot taslağı oluşturulamadı: '+e.message);}
 }
 
 async function sendAiMessage() {
@@ -2435,6 +2546,7 @@ function go(id) {
   if (id === 'messages') loadConversations();
   if (id === 'servers') loadAicServers();
   if (id === 'workspace') loadAiModels();
+  if (id === 'workspace') loadAicCorePanel();
   if (id === 'beta-admin') { loadGuardianReports(); loadAdminPlanCatalog(); }
   if (id === 'data') $('dataExportStatus').textContent = session ? 'Hesap verilerini dışa aktarabilirsin.' : 'Önce giriş yapmalısın.';
   if (id === 'workspace' && document.querySelector('[data-anchor="projectStudio"]')?.dataset.anchor) {
