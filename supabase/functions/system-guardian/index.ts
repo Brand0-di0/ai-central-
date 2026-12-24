@@ -109,6 +109,14 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_guardian_runs",
     "aic_guardian_findings",
     "aic_guardian_proposals",
+    "aic_memory_settings",
+    "aic_memory_items",
+    "aic_tasks",
+    "aic_agent_profiles",
+    "aic_tool_catalog",
+    "aic_action_approvals",
+    "aic_audit_events",
+    "aic_server_bot_configs",
   ];
   for (const table of requiredTables) {
     const { error } = await admin.from(table).select("*", { head: true, count: "exact" }).limit(1);
