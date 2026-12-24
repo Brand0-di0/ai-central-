@@ -84,7 +84,7 @@ insert into public.aic_agent_profiles(slug,name,description,capabilities,status)
  ('research','Araştırma Uzmanı','Kaynakları karşılaştırır, bilgileri özetler ve belirsizlikleri işaretler.',array['research','source_checking','summarization'],'planned'),
  ('developer','Yazılım Uzmanı','Kod taslağı, hata analizi, mimari ve test planı hazırlar.',array['code_review','debugging','test_planning'],'planned'),
  ('creative','Yaratıcı Üretim Uzmanı','Metin, hikâye, görsel/video üretim briefleri ve yaratıcı planlar hazırlar.',array['writing','story_design','media_briefing'],'planned'),
- ('project-manager','Proje Koordinatörü','İşleri parçalara ayırır, görevleri ve bağımlılıkları takip eder.',array['planning','task_tracking','coordination'],'available'),
+ ('project-manager','Proje Koordinatörü','İşleri parçalara ayırır, görevleri ve bağımlılıkları takip eder.',array['planning','task_tracking','coordination'],'planned'),
  ('community','Topluluk Uzmanı','Sunucu kuralları, duyuru, moderasyon ve bot tasarımları önerir.',array['community_design','moderation_blueprints'],'planned')
 on conflict (slug) do update set name=excluded.name,description=excluded.description,capabilities=excluded.capabilities;
 
