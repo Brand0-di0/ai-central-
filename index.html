@@ -109,6 +109,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button data-page="home" class="active">⌂ Ana sayfa</button>
     <button data-page="workspace">✧ AI Stüdyosu & Araçlar</button>
     <button data-page="account">👤 Hesap</button>
+    <button data-page="pricing">✦ Planlar</button>
     <button data-page="profile">♙ Profilim</button>
     <button data-page="community">◎ Topluluk</button>
     <button data-page="feedback">✎ Beta geri bildirimi</button>
@@ -292,6 +293,16 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="card" id="homePosts"><div class="empty">Yükleniyor...</div></div>
   </section>
 
+  <section class="page" id="page-pricing">
+    <div class="card">
+      <h3>✦ AI Central planları</h3>
+      <p class="muted">Planlar hazırlandı. Kapalı beta süresince satış ve ödeme kapalıdır; fiyatlar lansman öncesi açıklanacaktır.</p>
+      <div id="planCatalog" class="studio-pack-grid"><div class="empty">Planlar yükleniyor...</div></div>
+      <div class="warn">Önemli: Bu planlar AI Central platform özelliklerini kapsar. Harici AI sağlayıcılarının API ücretleri ve abonelikleri kullanıcıya aittir; plan satın alımı bunları karşılamaz.</div>
+      <p class="small muted" id="planGiftNote">Kapalı beta sona erdiğinde seçilen test kullanıcılarına Plus planı ücretsiz hediye edilecektir.</p>
+    </div>
+  </section>
+
   <section class="page" id="page-account">
     <div class="card hide" id="accountCard">
       <h3>Hesabın</h3>
@@ -314,9 +325,12 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <button class="primary" data-admin-action="grant_access">Beta erişimi ver</button>
       <label class="field">Pro deneme süresi (gün, 1–30)<input id="adminProDays" type="number" min="1" max="30" value="14"></label>
       <button class="primary" data-admin-action="grant_pro">Geçici Pro ver</button>
+      <label class="field">Beta sonrası hediye Plus süresi (gün)<input id="adminPlusDays" type="number" min="1" max="3650" value="365"></label>
+      <button class="primary" data-admin-action="grant_plus_gift">Plus planını hediye et</button>
       <div class="row" style="margin-top:12px">
         <button class="danger" data-admin-action="revoke_access">Beta erişimini kaldır</button>
         <button class="danger" data-admin-action="revoke_pro">Pro erişimini kaldır</button>
+        <button class="danger" data-admin-action="revoke_plus_gift">Hediye Plus erişimini kaldır</button>
       </div>
       <div class="warn" id="adminResult">Yönetim işlemleri sunucu tarafında doğrulanır. Bu panel açılabilse bile veritabanı tabloları kurulmadan işlemler tamamlanmaz.</div>
       <div class="card" style="margin-top:18px">
@@ -583,7 +597,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular', data: 'Verilerim'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', pricing: 'Planlar', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular', data: 'Verilerim'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -825,7 +839,7 @@ async function refreshBetaAccess() {
   const entitlement = await sb.from('beta_entitlements')
     .select('plan,status,starts_at,expires_at')
     .eq('user_id', session.user.id).eq('status','active')
-    .eq('plan','pro').order('expires_at',{ascending:false}).limit(1).maybeSingle();
+    .in('plan',['pro','plus','ultra']).order('expires_at',{ascending:false}).limit(1).maybeSingle();
   if (!entitlement.error && entitlement.data &&
       new Date(entitlement.data.starts_at) <= new Date() &&
       new Date(entitlement.data.expires_at) > new Date()) {
@@ -929,12 +943,12 @@ function rejectReservedDioName() {
 function renderAuth() {
   const on = !!session && betaAccess;
   const name = profile && (profile.display_name || profile.username);
-  $('authPill').textContent = on ? (isAicOwner ? 'AI-C Sahibi' : (proEntitlement ? 'Pro Deneme' : (name || 'Test kullanıcısı'))) : 'Kapalı Beta';
+  $('authPill').textContent = on ? (isAicOwner ? 'AI-C Sahibi' : (proEntitlement ? (proEntitlement.plan === 'plus' ? 'Plus Hediye' : (proEntitlement.plan === 'ultra' ? 'Ultra' : 'Pro Deneme')) : (name || 'Test kullanıcısı'))) : 'Kapalı Beta';
   $('btnBetaLogout').classList.toggle('hide', !session || on);
   $('accountCard').classList.toggle('hide', !on);
   $('accEmail').textContent = on ? 'Giriş yapılan e-posta: ' + session.user.email : '';
   $('accountPlan').textContent = proEntitlement
-    ? 'Geçici Pro erişimi ' + new Date(proEntitlement.expires_at).toLocaleDateString('tr-TR') + ' tarihine kadar.'
+    ? (proEntitlement.plan.toUpperCase() + ' erişimi ' + new Date(proEntitlement.expires_at).toLocaleDateString('tr-TR') + ' tarihine kadar.')
     : (isAicOwner ? 'Plan: Süresiz kurucu erişimi ve tekil ana yönetici yetkisi.' : 'Plan: Beta erişimi');
   $('btnOwnerAdmin').classList.toggle('hide', !isAicOwner);
   $('btnOwnerAdminAccount').classList.toggle('hide', !isAicOwner);
@@ -973,6 +987,10 @@ async function runBetaAdmin(action) {
   if (action === 'grant_pro') {
     body.days = Number($('adminProDays').value);
     if (!Number.isInteger(body.days) || body.days < 1 || body.days > 30) return toast('Pro süresi 1–30 gün olmalı.');
+  }
+  if (action === 'grant_plus_gift') {
+    body.days = Number($('adminPlusDays').value);
+    if (!Number.isInteger(body.days) || body.days < 1 || body.days > 3650) return toast('Hediye süresi 1–3650 gün olmalı.');
   }
   $('adminResult').textContent = 'İşlem sunucuda doğrulanıyor...';
   const {data, error} = await sb.functions.invoke('beta-admin', {body});
@@ -2176,6 +2194,27 @@ function saveTheme(theme, accent) {
   toast(theme ? 'Tema uygulandı.' : 'Vurgu rengi uygulandı.');
 }
 
+async function loadPlanCatalog() {
+  const host = $('planCatalog');
+  if (!host) return;
+  host.innerHTML = '<div class="empty">Planlar yükleniyor...</div>';
+  if (!sb) { host.innerHTML = '<div class="empty">Plan kataloğu şu an okunamıyor.</div>'; return; }
+  const {data,error} = await sb.from('aic_subscription_plans')
+    .select('code,name,tagline,monthly_price_try,currency,features,sales_enabled,display_order')
+    .order('display_order',{ascending:true});
+  if (error || !Array.isArray(data)) {
+    host.innerHTML = '<div class="empty">Plan kataloğu yüklenemedi.</div>';
+    return;
+  }
+  host.innerHTML = data.map(plan => {
+    const features = Array.isArray(plan.features) ? plan.features : [];
+    const price = plan.monthly_price_try == null ? 'Fiyat lansmanda açıklanacak' :
+      new Intl.NumberFormat('tr-TR',{style:'currency',currency:plan.currency||'TRY'}).format(plan.monthly_price_try) + ' / ay';
+    const isPlus = plan.code === 'plus';
+    return '<article class="studio-pack"><div class="row"><b>'+esc(plan.name)+'</b><span class="studio-tag '+(isPlus?'ready':'')+'">'+(isPlus?'Beta sonrası hediye planı':(plan.code==='ultra'?'En kapsamlı plan':'Ücretsiz'))+'</span></div><p>'+esc(plan.tagline)+'</p><h3>'+esc(price)+'</h3><ul class="small muted">'+features.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul><span class="studio-tag pending">Satın alma kapalı · Kapalı beta</span></article>';
+  }).join('');
+}
+
 /* ---------- Gezinme ---------- */
 function setSide(open) {
   document.body.classList.toggle('open', open);
@@ -2192,6 +2231,7 @@ function go(id) {
   window.scrollTo(0, 0);
   if (id === 'community') loadPosts();
   if (id === 'home') loadHomePosts();
+  if (id === 'pricing') loadPlanCatalog();
   if (id === 'profile') renderProfile();
   if (id === 'projects') loadProjects();
   if (id === 'friends') loadFriends();
