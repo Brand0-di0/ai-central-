@@ -456,11 +456,14 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         <div class="studio-pack" style="margin-top:12px">
           <b>Tarama sıklığı</b>
           <label class="row small" style="gap:8px;align-items:center"><input id="guardianAutoEnabled" type="checkbox" style="width:auto" checked> Otomatik taramayı etkin tut</label>
+          <label class="row small" style="gap:8px;align-items:center"><input id="guardianNotifyOwner" type="checkbox" style="width:auto" checked> Bulgu olduğunda kurucuya uygulama içi bildirim oluştur</label>
           <label class="field">Tarama aralığı<select id="guardianInterval"><option value="60">Her saat</option><option value="120">2 saatte bir</option><option value="180">3 saatte bir</option><option value="360">6 saatte bir</option><option value="720">12 saatte bir</option><option value="1440">Günde bir</option></select></label>
           <button type="button" id="btnGuardianSaveSettings">Tarama ayarlarını kaydet</button>
         </div>
         <button class="primary" id="btnGuardianScan">Şimdi tara</button>
         <p class="small muted" id="guardianStatus">Saatlik otomatik tarama Supabase pg_cron üzerinden çalışır. GitHub Actions yalnızca manuel yedek tarama içindir.</p>
+        <h3>Kurucu bildirimleri</h3>
+        <div id="guardianOwnerAlerts" class="card"><div class="empty">Bildirimleri yükle.</div></div>
         <div id="guardianRuns" class="card"><div class="empty">Henüz tarama raporu yok.</div></div>
         <h3>Bulunan sorunlar</h3>
         <div id="guardianFindings" class="card"><div class="empty">Raporları yükle.</div></div>
@@ -1931,11 +1934,11 @@ async function guardianCall(payload) {
 
 async function loadGuardianSettings() {
   if(!session||!isAicOwner)return;
-  try{const data=await guardianCall({action:'settings_get'});$('guardianAutoEnabled').checked=!!data.settings?.enabled;$('guardianInterval').value=String(data.settings?.interval_minutes||60);}
+  try{const data=await guardianCall({action:'settings_get'});$('guardianAutoEnabled').checked=!!data.settings?.enabled;$('guardianInterval').value=String(data.settings?.interval_minutes||60);$('guardianNotifyOwner').checked=data.settings?.notify_owner!==false;}
   catch(e){$('guardianStatus').textContent='Tarama ayarları yüklenemedi: '+e.message;}
 }
 async function saveGuardianSettings() {
-  try{const data=await guardianCall({action:'settings_update',enabled:$('guardianAutoEnabled').checked,interval_minutes:Number($('guardianInterval').value)});$('guardianStatus').textContent='Otomatik tarama ayarları kaydedildi: '+(data.settings.enabled?'açık':'kapalı')+' · '+data.settings.interval_minutes+' dakika.';toast('Guardian ayarları kaydedildi.');}
+  try{const data=await guardianCall({action:'settings_update',enabled:$('guardianAutoEnabled').checked,interval_minutes:Number($('guardianInterval').value),notify_owner:$('guardianNotifyOwner').checked});$('guardianStatus').textContent='Otomatik tarama ayarları kaydedildi: '+(data.settings.enabled?'açık':'kapalı')+' · '+data.settings.interval_minutes+' dakika.';toast('Guardian ayarları kaydedildi.');}
   catch(e){toast('Guardian ayarları kaydedilemedi: '+e.message);}
 }
 async function loadGuardianReports() {
@@ -1945,6 +1948,9 @@ async function loadGuardianReports() {
   try {
     const data = await guardianCall({action:'list_reports'});
     $('guardianStatus').textContent = 'Son tarama: ' + (data.runs && data.runs[0] ? new Date(data.runs[0].started_at).toLocaleString('tr-TR') : 'henüz yok');
+    $('guardianOwnerAlerts').innerHTML = data.alerts && data.alerts.length ? data.alerts.map(a =>
+      '<article class="post"><b>' + esc(a.title) + '</b><div class="small muted">' + esc(a.severity.toUpperCase()) + ' · ' + esc(new Date(a.created_at).toLocaleString('tr-TR')) + (a.read_at ? ' · Okundu' : ' · Yeni') + '</div><p>' + esc(a.message) + '</p></article>'
+    ).join('') : '<div class="empty">Yeni kurucu bildirimi yok.</div>';
     $('guardianRuns').innerHTML = data.runs && data.runs.length ? data.runs.map(r =>
       '<article class="post"><b>' + esc(r.status.toUpperCase()) + '</b><div class="small muted">' +
       esc(r.trigger_source) + ' · ' + esc(new Date(r.started_at).toLocaleString('tr-TR')) +
