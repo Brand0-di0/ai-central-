@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "revoke_access", "revoke_pro"].includes(String(action))) {
+  if (!["check_owner", "list_feedback", "list_private_viewers", "add_private_viewer", "remove_private_viewer", "grant_access", "grant_pro", "grant_plus_gift", "revoke_access", "revoke_pro", "revoke_plus_gift"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (action === "check_owner") {
@@ -208,6 +208,44 @@ Deno.serve(async (req: Request) => {
     });
     if (error) return json({ error: "pro_entitlement_write_failed" }, 500);
     return json({ ok: true, action, user_id: userId, expires_at: expiresAt.toISOString() });
+  }
+
+  if (action === "grant_plus_gift") {
+    const { data: access, error: accessError } = await admin
+      .from("beta_access")
+      .select("expires_at, revoked_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (accessError) return json({ error: "beta_access_check_failed" }, 500);
+    if (!access || access.revoked_at || (access.expires_at && Date.parse(access.expires_at) <= Date.now())) {
+      return json({ error: "active_beta_access_required" }, 409);
+    }
+    const days = body.days === undefined ? 365 : body.days;
+    if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > 3650) {
+      return json({ error: "gift_days_must_be_1_to_3650" }, 400);
+    }
+    const startsAt = new Date();
+    const expiresAt = new Date(startsAt.getTime() + days * 86400000);
+    const { error } = await admin.from("beta_entitlements").insert({
+      user_id: userId,
+      plan: "plus",
+      status: "active",
+      starts_at: startsAt.toISOString(),
+      expires_at: expiresAt.toISOString(),
+      granted_by: ownerUserId,
+      reason: "AI Central closed beta tester Plus plan gift",
+    });
+    if (error) return json({ error: "plus_gift_write_failed" }, 500);
+    return json({ ok: true, action, user_id: userId, plan: "plus", expires_at: expiresAt.toISOString() });
+  }
+
+  if (action === "revoke_plus_gift") {
+    const { error } = await admin.from("beta_entitlements").update({
+      status: "revoked",
+    }).eq("user_id", userId).eq("plan", "plus").eq("status", "active")
+      .ilike("reason", "%closed beta tester Plus plan gift%");
+    if (error) return json({ error: "plus_gift_revoke_failed" }, 500);
+    return json({ ok: true, action, user_id: userId });
   }
 
   if (action === "revoke_access") {
