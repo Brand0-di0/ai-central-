@@ -308,7 +308,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <h3>Hesabın</h3>
       <p class="small muted" id="accEmail"></p>
       <p class="small muted" id="accountPlan"></p>
-      <button id="btnLogout">Çıkış yap</button>
+      <div class="card" style="margin-top:12px"><h3>Hesap değiştir</h3><p class="small muted">Instagram gibi kayıtlı hesapların arasında geçiş yap. Parolalar cihazda saklanmaz.</p><div id="savedAccountList"></div><label class="field">Bu cihazda hesaba kısa ad ver<input id="accountAlias" maxlength="32" placeholder="Örn. Ronin · Seri yayın hesabı"></label><button id="btnSaveCurrentAccount">Bu hesabı listeye ekle</button><label class="field">Diğer hesaba geçiş parolası<input id="switchAccountPass" type="password" autocomplete="current-password" placeholder="Parolanı yalnızca burada gir"></label><button class="primary" id="btnSwitchAccount">Seçili hesaba geç</button></div><button id="btnLogout">Çıkış yap</button>
       <button id="btnOwnerAdminAccount" class="hide">Beta Yönetimi</button>
     </div>
   </section>
@@ -316,11 +316,16 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   <section class="page" id="page-beta-admin">
     <div class="card">
       <div class="row" style="justify-content:space-between">
-        <h3>🔐 AI-C Beta Yönetimi</h3>
+        <h3>🔐 AI-C Kurucu Yönetim Merkezi</h3>
         <button id="btnAdminBack">Geri</button>
       </div>
-      <p class="small muted">Bu panel yalnızca sunucuda tanımlı AI-C sahibine açılır. Test kullanıcıları hesap oluşturduktan sonra e-posta adresleriyle erişim verebilirsin.</p>
-      <label class="field">Test kullanıcısının AIC e-postası veya Auth UUID bilgisi<input id="adminTargetUser" autocomplete="off" placeholder="test@example.com veya UUID"></label>
+      <p class="small muted">Kurucu hesabı: isimsizronin@gmail.com. Bu panelin yetkisi e-posta metnine değil, Supabase tarafında kilitli kurucu kullanıcı kimliğine bağlıdır.</p>
+<div class="card" style="margin-top:18px">
+        <div class="row" style="justify-content:space-between"><h3>✦ Plan ve ücret yönetimi</h3><button id="btnLoadAdminPlans">Planları yenile</button></div>
+        <p class="small muted">Starter, Plus ve Ultra özelliklerini ve ileride açıklayacağın aylık fiyatları buradan düzenle. Fiyatı kaydetmek satış açmaz. Ödeme/abonelik altyapısı tamamlanana kadar satış kapalı kalır.</p>
+        <div id="adminPlanCatalog"><div class="empty">Planları yükle.</div></div>
+      </div>
+            <label class="field">Test kullanıcısının AIC e-postası veya Auth UUID bilgisi<input id="adminTargetUser" autocomplete="off" placeholder="test@example.com veya UUID"></label>
       <label class="field">Beta erişim süresi (gün, 1–90)<input id="adminBetaDays" type="number" min="1" max="90" value="14"></label>
       <button class="primary" data-admin-action="grant_access">Beta erişimi ver</button>
       <label class="field">Pro deneme süresi (gün, 1–30)<input id="adminProDays" type="number" min="1" max="30" value="14"></label>
@@ -753,6 +758,9 @@ function bind() {
   $('btnSendFeedback').addEventListener('click', sendBetaFeedback);
   document.querySelectorAll('[data-admin-action]').forEach(b => b.addEventListener('click', () => runBetaAdmin(b.dataset.adminAction)));
   $('btnLogout').addEventListener('click', logout);
+  $('btnSaveCurrentAccount').addEventListener('click',saveCurrentAccount);
+  $('btnSwitchAccount').addEventListener('click',switchSavedAccount);
+  $('btnLoadAdminPlans').addEventListener('click',loadAdminPlanCatalog);
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnUploadAvatar').addEventListener('click', uploadProfileAvatar);
   $('btnPost').addEventListener('click', addPost);
@@ -953,6 +961,7 @@ function renderAuth() {
     : (isAicOwner ? 'Plan: Süresiz kurucu erişimi ve tekil ana yönetici yetkisi.' : 'Plan: Beta erişimi');
   $('btnOwnerAdmin').classList.toggle('hide', !isAicOwner);
   $('btnOwnerAdminAccount').classList.toggle('hide', !isAicOwner);
+  renderSavedAccounts();
   $('profileGuest').classList.toggle('hide', !on);
   $('profileForm').classList.toggle('hide', !on);
   $('postInput').disabled = !on;
@@ -2195,7 +2204,75 @@ function saveTheme(theme, accent) {
   toast(theme ? 'Tema uygulandı.' : 'Vurgu rengi uygulandı.');
 }
 
-async function loadPlanCatalog() {
+const ACCOUNT_LIST_KEY = 'aic_saved_accounts_v1';
+function getSavedAccounts() {
+  try { const list=JSON.parse(localStorage.getItem(ACCOUNT_LIST_KEY)||'[]'); return Array.isArray(list)?list.filter(x=>x&&typeof x.email==='string'):[]; }
+  catch (_) { return []; }
+}
+function saveCurrentAccount() {
+  if (!session?.user?.email) return toast('Önce giriş yap.');
+  const email=session.user.email.toLowerCase();
+  const alias=$('accountAlias').value.trim().slice(0,32) || (email==='isimsizronin@gmail.com'?'Ronin · Seri yayın hesabı':email.split('@')[0]);
+  const list=getSavedAccounts().filter(x=>x.email.toLowerCase()!==email);
+  list.unshift({email,alias,lastUsed:new Date().toISOString()});
+  localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(list.slice(0,8)));
+  $('accountAlias').value='';
+  renderSavedAccounts();
+  toast('Hesap bu cihaza eklendi. Parola kaydedilmedi.');
+}
+function renderSavedAccounts() {
+  const host=$('savedAccountList'); if(!host)return;
+  const list=getSavedAccounts();
+  host.innerHTML=list.length?list.map((a,i)=>'<label class="row" style="padding:9px;border:1px solid var(--line);border-radius:10px;margin:6px 0"><input style="width:auto" type="radio" name="savedAccount" value="'+i+'" '+(session?.user?.email?.toLowerCase()===a.email.toLowerCase()?'checked':'')+'><span><b>'+esc(a.alias)+'</b><span class="small muted" style="display:block">'+esc(a.email)+'</span></span><button type="button" data-forget-account="'+i+'">Kaldır</button></label>').join(''):'<p class="small muted">Henüz kaydedilmiş hesap yok.</p>';
+  host.querySelectorAll('[data-forget-account]').forEach(b=>b.addEventListener('click',()=>{
+    const next=getSavedAccounts();next.splice(Number(b.dataset.forgetAccount),1);localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(next));renderSavedAccounts();
+  }));
+}
+async function switchSavedAccount() {
+  if(!sb)return;
+  const chosen=document.querySelector('input[name="savedAccount"]:checked');
+  if(!chosen)return toast('Önce geçmek istediğin hesabı seç.');
+  const account=getSavedAccounts()[Number(chosen.value)];
+  const password=$('switchAccountPass').value;
+  if(!account||!password)return toast('Seçili hesabın parolasını gir.');
+  $('btnSwitchAccount').disabled=true;
+  const {error}=await sb.auth.signInWithPassword({email:account.email,password});
+  $('btnSwitchAccount').disabled=false;
+  $('switchAccountPass').value='';
+  if(error)return toast(/confirm/i.test(error.message)?'Önce bu hesabın e-postasını doğrula.':'Hesap değiştirilemedi. E-posta ve parolayı kontrol et.');
+  const list=getSavedAccounts().map(x=>x.email.toLowerCase()===account.email.toLowerCase()?{...x,lastUsed:new Date().toISOString()}:x);
+  localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(list));
+  toast('Hesap değiştirildi.');
+}
+async function loadAdminPlanCatalog() {
+  if(!isAicOwner||!sb)return;
+  const host=$('adminPlanCatalog');host.innerHTML='<div class="empty">Planlar yükleniyor...</div>';
+  const {data,error}=await sb.functions.invoke('beta-admin',{body:{action:'list_plans'}});
+  if(error||!data?.ok||!Array.isArray(data.plans)){host.innerHTML='<div class="empty">Plan yönetimi alınamadı.</div>';return;}
+  host.innerHTML=data.plans.map(p=>{
+    const limits=p.limits||{};
+    const features=Array.isArray(p.features)?p.features.join('\n'):'';
+    const price=p.monthly_price_try==null?'':String(p.monthly_price_try);
+    return '<article class="card" style="margin:12px 0"><div class="row" style="justify-content:space-between"><b>'+esc(p.name)+'</b><span class="studio-tag '+(p.code==='plus'?'ready':'pending')+'">'+(p.code==='plus'?'Orta plan · Hediye':'Satış kapalı')+'</span></div><label class="field">Aylık fiyat (₺) — boş bırakılabilir<input type="number" min="0" step="0.01" id="planPrice_'+p.code+'" value="'+esc(price)+'" placeholder="Henüz belirlenmedi"></label><label class="field">Kısa açıklama<input id="planTag_'+p.code+'" maxlength="240" value="'+esc(p.tagline)+'"></label><label class="field">Özellikler (her satıra bir özellik)<textarea id="planFeatures_'+p.code+'">'+esc(features)+'</textarea></label><details><summary>Platform limitleri</summary>'+Object.entries(limits).map(([k,v])=>'<label class="field">'+esc(k)+'<input type="number" min="0" max="1000000" id="limit_'+p.code+'_'+k+'" value="'+Number(v)+'"></label>').join('')+'</details><p class="small muted">Ödeme: kapalı. Para birimi: TRY.</p><button class="primary" data-save-plan="'+p.code+'">Planı kaydet</button></article>';
+  }).join('');
+  host.querySelectorAll('[data-save-plan]').forEach(b=>b.addEventListener('click',()=>saveAdminPlan(b.dataset.savePlan)));
+}
+async function saveAdminPlan(code) {
+  if(!isAicOwner||!sb)return;
+  const priceText=$('planPrice_'+code).value.trim();
+  const price=priceText===''?null:Number(priceText);
+  const features=$('planFeatures_'+code).value.split('\n').map(x=>x.trim()).filter(Boolean);
+  const tagline=$('planTag_'+code).value.trim();
+  const limits={};
+  document.querySelectorAll('[id^="limit_'+code+'_"]').forEach(el=>limits[el.id.slice(('limit_'+code+'_').length)]=Number(el.value));
+  if(price!==null&&(!Number.isFinite(price)||price<0))return toast('Geçerli bir aylık fiyat gir.');
+  const b={action:'update_plan_config',code,monthly_price_try:price,tagline,features,limits};
+  const {data,error}=await sb.functions.invoke('beta-admin',{body:b});
+  if(error||!data?.ok)return toast('Plan kaydedilemedi.');
+  toast(code.toUpperCase()+' planı kaydedildi. Satış hâlâ kapalı.');
+  await loadAdminPlanCatalog();await loadPlanCatalog();
+}
+\nasync function loadPlanCatalog() {
   const host = $('planCatalog');
   if (!host) return;
   host.innerHTML = '<div class="empty">Planlar yükleniyor...</div>';
@@ -2239,7 +2316,7 @@ function go(id) {
   if (id === 'messages') loadConversations();
   if (id === 'servers') loadAicServers();
   if (id === 'workspace') loadAiModels();
-  if (id === 'beta-admin') loadGuardianReports();
+  if (id === 'beta-admin') { loadGuardianReports(); loadAdminPlanCatalog(); }
   if (id === 'data') $('dataExportStatus').textContent = session ? 'Hesap verilerini dışa aktarabilirsin.' : 'Önce giriş yapmalısın.';
   if (id === 'workspace' && document.querySelector('[data-anchor="projectStudio"]')?.dataset.anchor) {
     const anchorButton = document.querySelector('[data-anchor="projectStudio"].active');
