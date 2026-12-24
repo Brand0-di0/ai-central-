@@ -195,9 +195,6 @@ create policy "Server managers can update bot blueprints" on public.aic_server_b
       and m.user_id = auth.uid() and m.role in ('owner','admin'))
   );
 
-revoke all on table public.aic_memory_settings, public.aic_memory_items, public.aic_tasks, public.aic_agent_profiles, public.aic_tool_catalog, public.aic_action_approvals, public.aic_audit_events, public.aic_server_bot_configs, public.aic_automation_blueprints, public.aic_change_records, public.aic_guardian_settings, public.aic_owner_alerts from anon, authenticated;
-grant all on table public.aic_memory_settings, public.aic_memory_items, public.aic_tasks, public.aic_agent_profiles, public.aic_tool_catalog, public.aic_action_approvals, public.aic_audit_events, public.aic_server_bot_configs, public.aic_automation_blueprints, public.aic_change_records, public.aic_guardian_settings, public.aic_owner_alerts to service_role;
-grant usage, select on sequence public.aic_audit_events_id_seq to service_role;
 
 -- Automation workshop blueprints are inert drafts until a separately approved runner exists.
 create table if not exists public.aic_automation_blueprints (
@@ -283,3 +280,7 @@ create policy "Owner can mark own AIC alerts read" on public.aic_owner_alerts
   with check (owner_id = auth.uid() and public.aic_is_owner());
 grant select on public.aic_owner_alerts to authenticated;
 grant update(read_at) on public.aic_owner_alerts to authenticated;
+
+revoke all on table public.aic_memory_settings, public.aic_memory_items, public.aic_tasks, public.aic_agent_profiles, public.aic_tool_catalog, public.aic_action_approvals, public.aic_audit_events, public.aic_server_bot_configs, public.aic_automation_blueprints, public.aic_change_records, public.aic_guardian_settings, public.aic_owner_alerts from anon, authenticated;
+grant all on table public.aic_memory_settings, public.aic_memory_items, public.aic_tasks, public.aic_agent_profiles, public.aic_tool_catalog, public.aic_action_approvals, public.aic_audit_events, public.aic_server_bot_configs, public.aic_automation_blueprints, public.aic_change_records, public.aic_guardian_settings, public.aic_owner_alerts to service_role;
+grant usage, select on sequence public.aic_audit_events_id_seq to service_role;
