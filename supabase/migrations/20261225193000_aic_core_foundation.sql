@@ -256,3 +256,26 @@ values (true,true,60) on conflict (singleton) do nothing;
 
 grant select, insert, update, delete on public.aic_automation_blueprints to authenticated;
 grant select on public.aic_change_records, public.aic_guardian_settings to authenticated;
+
+alter table public.aic_guardian_settings
+  add column if not exists notify_owner boolean not null default true;
+
+create table if not exists public.aic_owner_alerts (
+  id uuid primary key default gen_random_uuid(),
+  run_id uuid not null unique references public.aic_guardian_runs(id) on delete cascade,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  severity text not null check (severity in ('info','warning','critical')),
+  title text not null check (char_length(title) between 3 and 160),
+  message text not null check (char_length(message) between 4 and 1200),
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists aic_owner_alerts_recent_idx on public.aic_owner_alerts(owner_id,created_at desc);
+alter table public.aic_owner_alerts enable row level security;
+drop policy if exists "Owner can view and mark own AIC alerts" on public.aic_owner_alerts;
+create policy "Owner can view and mark own AIC alerts" on public.aic_owner_alerts
+  for select to authenticated using (owner_id = auth.uid() and public.aic_is_owner());
+create policy "Owner can mark own AIC alerts read" on public.aic_owner_alerts
+  for update to authenticated using (owner_id = auth.uid() and public.aic_is_owner())
+  with check (owner_id = auth.uid() and public.aic_is_owner());
+grant select, update on public.aic_owner_alerts to authenticated;
