@@ -22,6 +22,23 @@ type Finding = {
   fingerprint: string;
 };
 
+async function scheduledScanGate(admin: any) {
+  const { data: settings, error: settingsError } = await admin.from("aic_guardian_settings")
+    .select("enabled,interval_minutes").eq("singleton", true).maybeSingle();
+  if (settingsError) return { run: false, reason: "settings_unavailable" };
+  if (settings && settings.enabled === false) return { run: false, reason: "disabled" };
+  const interval = Number(settings?.interval_minutes || 60);
+  const { data: last, error: lastError } = await admin.from("aic_guardian_runs")
+    .select("started_at").eq("trigger_source", "hourly")
+    .in("status", ["completed","warning","failed"])
+    .order("started_at", { ascending: false }).limit(1).maybeSingle();
+  if (lastError) return { run: false, reason: "schedule_check_failed" };
+  if (last?.started_at && Date.now() - new Date(last.started_at).getTime() < interval * 60000) {
+    return { run: false, reason: "interval_not_elapsed", interval_minutes: interval, last_scan_at: last.started_at };
+  }
+  return { run: true, interval_minutes: interval };
+}
+
 async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConfigured: boolean, anonKey: string) {
   const { data: run, error: runError } = await admin
     .from("aic_guardian_runs")
@@ -347,10 +364,12 @@ Deno.serve(async (req: Request) => {
     if (secretError || validSecret !== true) {
       return json({ error: "scheduled_scan_unauthorized" }, 401);
     }
+    const gate = await scheduledScanGate(admin);
+    if (!gate.run) return json({ ok: true, skipped: true, reason: gate.reason, interval_minutes: gate.interval_minutes || null, last_scan_at: gate.last_scan_at || null });
     return await runScan(admin, "hourly", ownerConfigured, anonKey || "");
   }
 
-  if (!["run_scan", "list_reports", "review_proposal"].includes(String(action))) {
+  if (!["run_scan", "list_reports", "review_proposal", "settings_get", "settings_update"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (!anonKey || !ownerConfigured) return json({ error: "owner_setup_required" }, 503);
@@ -364,6 +383,25 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
   if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
   if (authData.user.id !== ownerUserId) return json({ error: "forbidden" }, 403);
+
+  if (action === "settings_get") {
+    const { data, error } = await admin.from("aic_guardian_settings").select("enabled,interval_minutes,updated_at").eq("singleton", true).maybeSingle();
+    if (error) return json({ error: "guardian_settings_read_failed" }, 500);
+    return json({ ok: true, settings: data || { enabled: true, interval_minutes: 60 } });
+  }
+  if (action === "settings_update") {
+    const enabled = body.enabled;
+    const interval = Number(body.interval_minutes);
+    if (typeof enabled !== "boolean" || ![60,120,180,360,720,1440].includes(interval)) {
+      return json({ error: "invalid_guardian_settings" }, 400);
+    }
+    const { data, error } = await admin.from("aic_guardian_settings")
+      .upsert({ singleton: true, enabled, interval_minutes: interval, updated_at: new Date().toISOString() }, { onConflict: "singleton" })
+      .select("enabled,interval_minutes,updated_at").single();
+    if (error) return json({ error: "guardian_settings_update_failed" }, 500);
+    await admin.from("aic_audit_events").insert({ actor_id: ownerUserId, event_type: "guardian.settings.updated", summary: "Owner updated Guardian scan schedule.", metadata: { enabled, interval_minutes: interval } });
+    return json({ ok: true, settings: data });
+  }
 
   if (action === "run_scan") return await runScan(admin, "manual", ownerConfigured, anonKey || "");
 
