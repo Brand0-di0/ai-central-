@@ -38,6 +38,30 @@ async function models(p:Provider,key:string){
  if(p==="gemini")return (d.models||[]).filter((m:any)=>(m.supportedGenerationMethods||[]).includes("generateContent")).slice(0,120).map((m:any)=>({id:(String(m.name||"").startsWith("models/")?String(m.name).slice(7):String(m.name||"")),name:m.displayName||m.name,provider:p}));
  return (d.data||[]).filter((m:any)=>Number(m?.pricing?.prompt)===0&&Number(m?.pricing?.completion)===0).slice(0,120).map((m:any)=>({id:m.id,name:m.name||m.id,provider:p}));
 }
+async function runVisionModel(p:Provider,key:string,model:string,prompt:string,imageDataUrl:string){
+ const base64=imageDataUrl.slice(imageDataUrl.indexOf(",")+1);
+ const system="You are AIC, AI Central Intelligence. Analyze only the image and user request supplied in this turn. Be truthful about uncertainty, protect privacy, and do not claim access to anything outside the shared screenshot.";
+ let url="",headers:Record<string,string>={"Content-Type":"application/json"},body:any;
+ if(p==="openai"||p==="openrouter"){
+  url=p==="openai"?"https://api.openai.com/v1/chat/completions":"https://openrouter.ai/api/v1/chat/completions";
+  headers.Authorization="Bearer "+key;
+  if(p==="openrouter"){headers["HTTP-Referer"]=ORIGIN;headers["X-OpenRouter-Title"]="AI Central";}
+  body={model,messages:[{role:"system",content:system},{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:imageDataUrl}}]}],max_tokens:1200,temperature:0.4};
+ }else if(p==="anthropic"){
+  url="https://api.anthropic.com/v1/messages";headers["x-api-key"]=key;headers["anthropic-version"]="2023-06-01";
+  body={model,max_tokens:1200,system,messages:[{role:"user",content:[{type:"text",text:prompt},{type:"image",source:{type:"base64",media_type:"image/jpeg",data:base64}}]}]};
+ }else{
+  url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent";headers["x-goog-api-key"]=key;
+  body={systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt},{inlineData:{mimeType:"image/jpeg",data:base64}}]}],generationConfig:{maxOutputTokens:1200,temperature:0.4}};
+ }
+ const r=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(60000)}),d=await r.json().catch(()=>({}));
+ if(!r.ok)return {ok:false,error:r.status===429?"provider_rate_limit":r.status===402?"provider_payment_required":"vision_request_failed"};
+ let answer="";
+ if(p==="anthropic")answer=(d.content||[]).filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\\n");
+ else if(p==="gemini")answer=(d.candidates?.[0]?.content?.parts||[]).map((x:any)=>x.text||"").join("\\n");
+ else answer=d.choices?.[0]?.message?.content||"";
+ return typeof answer==="string"&&answer.trim()?{ok:true,answer:answer.slice(0,12000),model:d.model||model}:{ok:false,error:"empty_provider_response"};
+}
 async function runModel(p:Provider,key:string,model:string,msgs:Msg[],memoryContext=""){
  const system = `You are AIC — AI Central Intelligence, the native intelligence and coordinator inside AI Central.
 CORE IDENTITY
@@ -109,7 +133,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return reply({error:"method_not_allowed"},405);
  const origin=req.headers.get("origin");if(origin&&origin!==ORIGIN)return reply({error:"origin_not_allowed"},403);
  const identity=await identify(req);if("error" in identity)return reply({error:identity.error},identity.error==="unauthorized"?401:403);
- let b:any;try{const raw=await req.text();if(raw.length>30000)return reply({error:"request_too_large"},413);b=JSON.parse(raw);}catch{return reply({error:"invalid_json"},400);}
+ let b:any;try{const raw=await req.text();if(raw.length>1500000)return reply({error:"request_too_large"},413);b=JSON.parse(raw);}catch{return reply({error:"invalid_json"},400);}
  if(b.action==="connections.list"){
   const {data,error}=await identity.admin.from("aic_user_provider_connections").select("provider,label,created_at,updated_at").eq("user_id",identity.userId).order("provider");
   return error?reply({error:"connection_list_failed"},500):reply({ok:true,connections:data||[]});
@@ -128,6 +152,16 @@ Deno.serve(async(req:Request)=>{
  const source=typeof b.source==="string"?b.source:"auto";
  let cred:any;try{cred=await keyFor(identity.admin,identity.userId,b.provider,source);}catch(e){const code=e instanceof Error?e.message:"provider_not_configured";return reply({error:code},code==="provider_not_configured"?503:code==="user_connection_not_configured"?404:400);}
  if(b.action==="models"){try{return reply({ok:true,provider:b.provider,source:cred.source,models:await models(b.provider,cred.key)});}catch{return reply({error:"model_catalog_unavailable"},502);}}
+ if(b.action==="vision"){
+  const model=typeof b.model==="string"?b.model:"";
+  const prompt=typeof b.prompt==="string"?b.prompt.slice(0,2000):"Bu ekran görüntüsünü açıkla ve kullanıcının sorusunu yanıtla.";
+  const imageDataUrl=typeof b.imageDataUrl==="string"?b.imageDataUrl:"";
+  if(!/^[a-z0-9._:/-]{2,180}$/i.test(model)||imageDataUrl.length>1100000||!/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl))return reply({error:"invalid_vision_request"},400);
+  const {data:reserved,error:reserveError}=await identity.admin.rpc("reserve_aic_ai_usage",{p_user_id:identity.userId,p_count:1});
+  if(reserveError)return reply({error:"usage_reservation_failed"},500);if(reserved!==true)return reply({error:"rate_limit"},429);
+  const result=await runVisionModel(b.provider,cred.key,model,prompt,imageDataUrl);
+  return result.ok?reply({ok:true,answer:result.answer,provider:b.provider,source:cred.source,model:result.model}):reply({error:result.error},502);
+ }
  const parallel=b.action==="parallel";if(b.action!=="chat"&&!parallel)return reply({error:"unsupported_action"},400);
  const selected=parallel?(Array.isArray(b.models)?b.models:[]):[{provider:b.provider,model:b.model,source}];
  if(selected.length<1||selected.length>3||(parallel&&selected.length<2)||selected.some((m:any)=>!m||!validProvider(m.provider||b.provider)||typeof m.model!=="string"||!/^[a-z0-9._:/-]{2,180}$/i.test(m.model)))return reply({error:"invalid_chat_request"},400);
