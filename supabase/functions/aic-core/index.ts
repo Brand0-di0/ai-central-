@@ -80,12 +80,11 @@ Deno.serve(async (req: Request) => {
   }
   if (action === "memory.list") {
     const { data: settings } = await admin.from("aic_memory_settings").select("enabled").eq("user_id", userId).maybeSingle();
-    if (!settings?.enabled) return reply({ ok: true, enabled: false, memories: [] });
     const { data, error } = await admin.from("aic_memory_items")
       .select("id,memory_type,content,importance,source,created_at,updated_at")
       .eq("user_id", userId).order("importance", { ascending: false }).order("updated_at", { ascending: false }).limit(100);
     if (error) return reply({ error: "memory_list_failed" }, 500);
-    return reply({ ok: true, enabled: true, memories: data || [] });
+    return reply({ ok: true, enabled: !!settings?.enabled, memories: data || [] });
   }
   if (action === "memory.save") {
     const content = typeof body.content === "string" ? body.content.trim() : "";
@@ -104,6 +103,12 @@ Deno.serve(async (req: Request) => {
     if (error) return reply({ error: "memory_save_failed" }, 500);
     await audit(admin, userId, "memory.saved", "User saved an AIC memory.", "memory", data.id, { memory_type: kind });
     return reply({ ok: true, memory: data });
+  }
+  if (action === "memory.clear") {
+    const { error } = await admin.from("aic_memory_items").delete().eq("user_id", userId);
+    if (error) return reply({ error: "memory_clear_failed" }, 500);
+    await audit(admin, userId, "memory.cleared", "User cleared all AIC memories.", "memory", userId);
+    return reply({ ok: true, cleared: true });
   }
   if (action === "memory.delete") {
     const id = String(body.id || "");
