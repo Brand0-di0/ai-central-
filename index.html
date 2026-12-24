@@ -321,6 +321,12 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <p class="small muted">Kurucu hesabı: isimsizronin@gmail.com. Bu panelin yetkisi e-posta metnine değil, Supabase tarafında kilitli kurucu kullanıcı kimliğine bağlıdır.</p>
 <div class="card" style="margin-top:18px">
+        <h3>💳 Ödeme altyapısı — Papara</h3>
+        <div class="warn"><b>Durum: Hazırlık tamamlanıyor · Tahsilat kapalı</b><br>Papara Ticari işyeri onayı ve API bilgileri henüz bu projeye bağlanmadı. Bu nedenle hiçbir kullanıcıdan ödeme alınmaz ve plan satın alımı başlatılamaz.</div>
+        <p class="small muted">Sunucu tarafında özel ödeme siparişi defteri, yinelenen bildirimleri engelleyen olay kaydı ve sağlayıcı etkinleştirme kilidi kuruldu. Ödeme bildirimi tek başına üyelik açamaz; sağlayıcıdan doğrulanmış tutar, para birimi, sipariş referansı ve başarılı durum kontrol edilmeden Plus/Ultra yetkisi verilmeyecek.</p>
+        <p class="small muted">Açılması için: yetkili ticari hesap ve sözleşme, Papara'nın resmî sandbox/üretim API bilgileri, sunucu tarafı gizli anahtarlar, IPN/API doğrulaması, iade akışı ve uçtan uca testler gerekir. Gizli anahtarlar bu panele veya tarayıcıya yazılmayacak.</p>
+      </div>
+      <div class="card" style="margin-top:18px">
         <div class="row" style="justify-content:space-between"><h3>✦ Plan ve ücret yönetimi</h3><button id="btnLoadAdminPlans">Planları yenile</button></div>
         <p class="small muted">Starter, Plus ve Ultra özelliklerini, taslak limitlerini ve ileride açıklayacağın aylık fiyatları buradan düzenle. Limitler şu an hedef değerlerdir; kota denetimi tamamlanmadan kullanıcıya uygulanmaz. Fiyatı kaydetmek satış açmaz. Ödeme/abonelik altyapısı tamamlanana kadar satış kapalı kalır.</p>
         <div id="adminPlanCatalog"><div class="empty">Planları yükle.</div></div>
