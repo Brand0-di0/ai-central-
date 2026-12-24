@@ -1739,6 +1739,7 @@ function setupAicOrb() {
   let timer=null,moved=false,longPressed=false,startX=0,startY=0;
   orb.addEventListener('pointerdown',e=>{
     moved=false;longPressed=false;startX=e.clientX;startY=e.clientY;
+    try{orb.setPointerCapture(e.pointerId);}catch{}
     timer=setTimeout(()=>{longPressed=true;menu.hidden=false;},550);
   });
   orb.addEventListener('pointermove',e=>{
@@ -1749,8 +1750,8 @@ function setupAicOrb() {
   });
   const finish=()=>{clearTimeout(timer);if(!moved&&!longPressed){go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}};
   orb.addEventListener('pointerup',finish);orb.addEventListener('pointercancel',()=>clearTimeout(timer));
-  $('aicOrbVoice').addEventListener('click',()=>{menu.hidden=true;go('workspace');setTimeout(startAicVoice,150);});
-  $('aicOrbScreen').addEventListener('click',()=>{menu.hidden=true;go('workspace');setTimeout(analyzeAicScreen,150);});
+  $('aicOrbVoice').addEventListener('click',()=>{menu.hidden=true;go('workspace');startAicVoice();});
+  $('aicOrbScreen').addEventListener('click',()=>{menu.hidden=true;go('workspace');analyzeAicScreen();});
   $('aicOrbNewChat').addEventListener('click',()=>{menu.hidden=true;go('workspace');startNewAiChat();});
 }
 
@@ -1798,7 +1799,7 @@ async function sendAiMessage() {
       await loadAiHistory(aiConversationId);renderAiTranscript();
       $('aiProviderStatus').textContent='Yanıt alındı · '+data.provider+' / '+data.model+' ('+data.source+')';
     }
-  }catch(e){$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
+  }catch(e){aicVoiceReplyEnabled=false;$('aiProviderStatus').textContent='İstek tamamlanamadı: '+(e.message||'Bilinmeyen hata');toast('AI yanıtı alınamadı.');}
   finally{$('btnAiSend').disabled=false;if(!aiModelsLoaded)setAiComposerEnabled(false);}
 }
 
