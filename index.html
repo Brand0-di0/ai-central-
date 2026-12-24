@@ -1752,12 +1752,12 @@ async function loadAicServerChannels() {
   if (!activeServerId) return;
   const target = $('serverChannelList');
   const {data,error} = await sb.from('aic_server_channels')
-    .select('id,name,topic,position').eq('server_id',activeServerId)
+    .select('id,name,topic,position,read_only').eq('server_id',activeServerId)
     .order('position').order('created_at');
   if (error) { target.innerHTML = '<div class="empty">Kanallar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
   const rows = data || [];
   target.innerHTML = rows.length ? rows.map(c =>
-    '<button class="channel-button" data-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '"># ' + esc(c.name) + '</button>'
+    '<button class="channel-button" data-server-channel="' + esc(c.id) + '" data-channel-name="' + esc(c.name) + '">' + (c.read_only?'🔒 ':'# ') + esc(c.name) + '</button>'
   ).join('') : '<div class="empty">Bu sunucuda kanal yok.</div>';
   target.querySelectorAll('[data-server-channel]').forEach(b => b.addEventListener('click', () => openAicServerChannel(b.dataset.serverChannel,b.dataset.channelName)));
   if (rows.length && !activeServerChannelId) await openAicServerChannel(rows[0].id,rows[0].name);
@@ -1775,10 +1775,15 @@ async function createAicServerChannel() {
 }
 
 async function openAicServerChannel(channelId, channelName) {
+  const {data:channel,error:channelError} = await sb.from('aic_server_channels')
+    .select('id,name,read_only').eq('id',channelId).eq('server_id',activeServerId).maybeSingle();
+  if(channelError||!channel)return toast('Kanal bulunamadı veya erişimin yok.');
   activeServerChannelId = channelId;
-  $('activeServerChannelTitle').textContent = '# ' + channelName;
-  $('serverMessageInput').disabled = false;
-  $('btnSendServerMessage').disabled = false;
+  const canSend=!channel.read_only||['owner','admin'].includes(activeServerRole);
+  $('activeServerChannelTitle').textContent = (channel.read_only?'🔒 ':'# ') + channelName;
+  $('serverMessageInput').disabled = !canSend;
+  $('btnSendServerMessage').disabled = !canSend;
+  $('serverMessageInput').placeholder = canSend ? 'Mesaj yaz...' : 'Bu kanal yalnızca yöneticiler tarafından kullanılabilir.';
   if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
   await loadAicServerMessages();
   serverMessageRealtime = sb.channel('server-channel:' + channelId)
