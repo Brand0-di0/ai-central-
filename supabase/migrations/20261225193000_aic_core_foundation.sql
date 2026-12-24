@@ -111,7 +111,9 @@ insert into public.aic_tool_catalog(slug,category,label,description,status,requi
  ('test-runner','development','Test çalıştırıcı','Otomatik test ve doğrulama raporları.', 'planned', false, 'CI/test runner entegrasyonu gerekir.'),
  ('image-generation','creative','Görsel üretimi','Uygun görsel üretim sağlayıcısına görev yönlendirme.', 'planned', false, 'Harici üretim sağlayıcısı/bağlantısı gerekir.'),
  ('video-generation','creative','Video üretimi','Video briefi ve desteklenen video üretim araçlarına yönlendirme.', 'planned', false, 'Harici sağlayıcı ve olası ücret gerektirir.'),
- ('server-bot-blueprints','community','Sunucu bot tasarımcısı','Sunucuya özel moderasyon, duyuru ve spam önleme bot planları.', 'planned', true, 'Bu sürüm yalnızca yapılandırma taslağı saklar; bot çalıştırmaz.')
+ ('server-bot-blueprints','community','Sunucu bot tasarımcısı','Sunucuya özel moderasyon, duyuru ve spam önleme bot planları.', 'planned', true, 'Bu sürüm yalnızca yapılandırma taslağı saklar; bot çalıştırmaz.'),
+ ('automation-workshop','automation','Otomasyon atölyesi','Elle, zamanlı veya olay tetiklemeli iş akışlarını taslak olarak tasarlama ve yapısal doğrulama.', 'planned', true, 'Taslaklar kaydedilir; canlı otomasyon motoru henüz yok.'),
+ ('change-control','security','Değişiklik kontrolü','Onay, test kanıtı, denetim ve geri alma referanslarını kaydetme.', 'available', true, 'Kayıt altyapısı; otomatik deploy veya rollback yapmaz.')
 on conflict (slug) do update set category=excluded.category,label=excluded.label,description=excluded.description,
   requires_approval=excluded.requires_approval,notes=excluded.notes;
 
