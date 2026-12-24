@@ -90,6 +90,9 @@ Deno.serve(async (req: Request) => {
     const content = typeof body.content === "string" ? body.content.trim() : "";
     const kind = String(body.memory_type || "preference");
     const importance = Number(body.importance ?? 3);
+    const looksLikeSecret = /(api[_ -]?key|password|passwd|secret|token|bearer)\\s*[:=]/i.test(content) ||
+      /\\b(sk-[A-Za-z0-9_-]{12,}|sb_secret_[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{12,}|AIza[A-Za-z0-9_-]{20,})\\b/.test(content);
+    if (looksLikeSecret) return reply({ error: "sensitive_secret_not_allowed" }, 400);
     if (content.length < 3 || content.length > 1200 || !["preference","project","workflow","context"].includes(kind) || !Number.isInteger(importance) || importance < 1 || importance > 5) {
       return reply({ error: "invalid_memory" }, 400);
     }
