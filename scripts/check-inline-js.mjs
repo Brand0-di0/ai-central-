@@ -158,4 +158,19 @@ for (const table of ['aic_ai_usage_events', 'aic_user_provider_connections', 'ai
 assert.match(guardian, /appHtml\.includes\("<title>AI Central"/, 'Guardian must accept the current app title and its descriptive suffix.');
 
 
-console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, social features, friend requests, direct messages, AI provider wiring, safe links, and client-key safety.');
+console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, social features, AI provider wiring, safe links, subscription catalog, and Plus gift controls.');
+
+const subscriptionMigration = readFileSync('supabase/migrations/20261224170000_aic_subscription_plan_catalog_and_gifts.sql', 'utf8');
+assert.match(html, /id="page-pricing"/, 'AIC must expose a subscription plan page.');
+assert.match(html, /async function loadPlanCatalog\(/, 'Plan catalog must load from Supabase.');
+assert.match(html, /sales_enabled/, 'Plan catalog must carry an explicit sales gate.');
+assert.match(html, /satın alma kapalı/i, 'Checkout must remain disabled during closed beta.');
+assert.match(html, /grant_plus_gift/, 'Owner beta admin must support granting the post-beta Plus gift.');
+assert.match(html, /revoke_plus_gift/, 'Owner beta admin must support revoking the Plus gift.');
+assert.match(subscriptionMigration, /sales_enabled boolean not null default false/, 'Paid plan sales must default to disabled.');
+assert.match(subscriptionMigration, /monthly_price_try numeric/, 'Plan pricing must be configurable in TRY.');
+assert.match(subscriptionMigration, /'plus'/, 'The middle Plus plan must be entitlement-ready.');
+const betaAdmin = readFileSync('supabase/functions/beta-admin/index.ts', 'utf8');
+assert.match(betaAdmin, /grant_plus_gift/, 'Server must grant Plus gifts through owner-only beta admin.');
+assert.match(betaAdmin, /AI Central closed beta tester Plus plan gift/, 'Plus gifts must have an auditable reason.');
+assert.match(betaAdmin, /revoke_plus_gift/, 'Server must revoke the Plus gift through owner-only beta admin.');
