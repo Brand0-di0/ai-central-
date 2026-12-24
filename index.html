@@ -802,6 +802,14 @@ function bind() {
   $('btnAicMemorySave').addEventListener('click', saveAicMemory);
   $('btnAicTaskCreate').addEventListener('click', createAicTask);
   $('btnAicBotCreate').addEventListener('click', createAicBotBlueprint);
+  $('btnAicAutomationCreate').addEventListener('click', createAicAutomation);
+  $('aicAutomationList').addEventListener('click', async e => {
+    const b=e.target.closest('[data-aic-automation-validate]');if(!b)return;
+    try{const d=await aicCoreCall('automation.validate',{id:b.dataset.aicAutomationValidate});toast(d.valid?'Otomasyon adımları yapısal olarak doğrulandı.':'Otomasyon taslağı doğrulanamadı.');await loadAicCorePanel();}
+    catch(err){toast('Doğrulama başarısız: '+err.message);}
+  });
+  $('btnGuardianSaveSettings').addEventListener('click', saveGuardianSettings);
+
   $('btnAicVoice').addEventListener('click', startAicVoice);
   setupAicOrb();
 
@@ -1627,21 +1635,21 @@ async function loadAicCorePanel() {
   if(!session||!betaAccess)return;
   const status=$('aicCoreStatus'); if(status)status.textContent='AIC çekirdek modülleri yükleniyor…';
   try {
-    const [settings,memories,tasks,agents,tools,approvals]=await Promise.all([
+    const [settings,memories,tasks,agents,tools,approvals,automation]=await Promise.all([
       aicCoreCall('memory.settings.get'),aicCoreCall('memory.list'),aicCoreCall('tasks.list'),
-      aicCoreCall('agents.list'),aicCoreCall('tools.list'),aicCoreCall('approvals.list')
+      aicCoreCall('agents.list'),aicCoreCall('tools.list'),aicCoreCall('approvals.list'),aicCoreCall('automation.list')
     ]);
     $('aicMemoryEnabled').checked=!!settings.settings?.enabled;
     renderAicMemories(memories.memories||[]);
     renderAicTasks(tasks.tasks||[]);
     renderAicAgents(agents.agents||[]);
     renderAicTools(tools.tools||[]);
-    renderAicApprovals(approvals.approvals||[]);
+    renderAicApprovals(approvals.approvals||[]);\n    renderAicAutomations(automation.automations||[]);
     const agentSelect=$('aicTaskAgent'),prev=agentSelect.value;
     agentSelect.innerHTML='<option value="">Genel AIC</option>'+(agents.agents||[]).map(a=>'<option value="'+esc(a.slug)+'" '+(a.status==='disabled'?'disabled':'')+'>'+esc(a.name)+' · '+esc(aicStatusLabel(a.status))+'</option>').join('');
     if(prev)agentSelect.value=prev;
     $('aicAuditPanel').hidden=!isAicOwner;
-    if(isAicOwner)loadAicAudit();
+    if(isAicOwner){loadAicAudit();loadAicChangeHistory();}
     await loadAicBotServers();
     if(status)status.textContent='AIC çekirdek modülleri yüklendi. Hafıza '+(settings.settings?.enabled?'açık':'kapalı')+'.';
   } catch(e) {
@@ -1663,6 +1671,20 @@ function renderAicAgents(rows) {
 function renderAicTools(rows) {
   const host=$('aicToolList');if(!host)return;
   host.innerHTML=rows.map(t=>'<article class="studio-selected-tool"><span><b>'+esc(t.label)+'</b><br><small>'+esc(t.description)+'</small><br><small>'+esc(t.notes||'')+'</small></span><span class="studio-tag '+(t.status==='available'?'ready':'pending')+'">'+esc(aicStatusLabel(t.status))+'</span></article>').join('')||'<div class="empty">Araç kaydı bulunamadı.</div>';
+}
+
+function renderAicAutomations(rows) {
+  const host=$('aicAutomationList');if(!host)return;
+  host.innerHTML=rows.length?rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.name)+'</b><br><small>'+esc(a.description||'')+' · '+esc(a.trigger_type)+' · '+(a.steps||[]).length+' adım</small></span><span class="studio-tag pending">'+esc(aicStatusLabel(a.status))+' · Kapalı</span><button type="button" data-aic-automation-validate="'+esc(a.id)+'">Taslağı doğrula</button></article>').join(''):'<div class="empty">Henüz otomasyon taslağı yok.</div>';
+}
+async function createAicAutomation() {
+  const steps=$('aicAutomationSteps').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  try{await aicCoreCall('automation.create',{name:$('aicAutomationName').value,description:$('aicAutomationDescription').value,trigger_type:$('aicAutomationTrigger').value,steps});$('aicAutomationName').value='';$('aicAutomationDescription').value='';$('aicAutomationSteps').value='';toast('Otomasyon taslağı kaydedildi; çalıştırılmadı.');await loadAicCorePanel();}
+  catch(e){toast('Otomasyon taslağı kaydedilemedi: '+e.message);}
+}
+async function loadAicChangeHistory() {
+  try{const d=await aicCoreCall('change.records.list');$('aicChangeHistoryPanel').hidden=false;$('aicChangeHistoryList').innerHTML=(d.records||[]).map(r=>'<article class="studio-selected-tool"><span><b>'+esc(r.summary)+'</b><br><small>'+esc(r.change_kind)+' · '+esc(r.status)+' · Test: '+esc(r.test_status)+'</small></span><small>'+new Date(r.created_at).toLocaleDateString('tr-TR')+'</small></article>').join('')||'<div class="empty">Henüz değişiklik kaydı yok.</div>';}
+  catch(e){$('aicChangeHistoryPanel').hidden=false;$('aicChangeHistoryList').textContent=e.message;}
 }
 function renderAicApprovals(rows) {
   const host=$('aicApprovalList');if(!host)return;
@@ -1893,9 +1915,19 @@ async function guardianCall(payload) {
   return data;
 }
 
+
+async function loadGuardianSettings() {
+  if(!session||!isAicOwner)return;
+  try{const data=await guardianCall({action:'settings_get'});$('guardianAutoEnabled').checked=!!data.settings?.enabled;$('guardianInterval').value=String(data.settings?.interval_minutes||60);}
+  catch(e){$('guardianStatus').textContent='Tarama ayarları yüklenemedi: '+e.message;}
+}
+async function saveGuardianSettings() {
+  try{const data=await guardianCall({action:'settings_update',enabled:$('guardianAutoEnabled').checked,interval_minutes:Number($('guardianInterval').value)});$('guardianStatus').textContent='Otomatik tarama ayarları kaydedildi: '+(data.settings.enabled?'açık':'kapalı')+' · '+data.settings.interval_minutes+' dakika.';toast('Guardian ayarları kaydedildi.');}
+  catch(e){toast('Guardian ayarları kaydedilemedi: '+e.message);}
+}
 async function loadGuardianReports() {
   if (!session || !isAicOwner) return;
-  $('guardianStatus').textContent = 'Guardian raporları yükleniyor...';
+  $('guardianStatus').textContent = 'Guardian raporları yükleniyor...';\n  await loadGuardianSettings();
   try {
     const data = await guardianCall({action:'list_reports'});
     $('guardianStatus').textContent = 'Son tarama: ' + (data.runs && data.runs[0] ? new Date(data.runs[0].started_at).toLocaleString('tr-TR') : 'henüz yok');
