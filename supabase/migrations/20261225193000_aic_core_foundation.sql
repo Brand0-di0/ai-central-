@@ -194,3 +194,63 @@ grant select, insert, update, delete on public.aic_memory_settings, public.aic_m
 grant select on public.aic_agent_profiles, public.aic_tool_catalog, public.aic_action_approvals, public.aic_audit_events, public.aic_server_bot_configs to authenticated;
 grant insert, update on public.aic_server_bot_configs to authenticated;
 grant usage, select on sequence public.aic_audit_events_id_seq to service_role;
+
+-- Automation workshop blueprints are inert drafts until a separately approved runner exists.
+create table if not exists public.aic_automation_blueprints (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 2 and 80),
+  description text not null default '' check (char_length(description) <= 1200),
+  trigger_type text not null default 'manual' check (trigger_type in ('manual','schedule','event')),
+  steps jsonb not null default '[]'::jsonb check (jsonb_typeof(steps) = 'array'),
+  status text not null default 'draft' check (status in ('draft','validated','disabled')),
+  enabled boolean not null default false,
+  requires_approval boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists aic_automation_blueprints_user_idx on public.aic_automation_blueprints(user_id,updated_at desc);
+alter table public.aic_automation_blueprints enable row level security;
+drop policy if exists "Users manage own AIC automation blueprints" on public.aic_automation_blueprints;
+create policy "Users manage own AIC automation blueprints" on public.aic_automation_blueprints
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Owner-visible record of proposed code changes, test evidence, and rollback references.
+create table if not exists public.aic_change_records (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid references auth.users(id) on delete set null,
+  change_kind text not null check (change_kind in ('code','database','configuration','deployment','rollback')),
+  summary text not null check (char_length(summary) between 4 and 240),
+  repository text,
+  base_commit text,
+  proposed_commit text,
+  test_status text not null default 'not_run' check (test_status in ('not_run','passed','failed','partial')),
+  test_report text,
+  approval_id uuid references public.aic_action_approvals(id) on delete set null,
+  rollback_reference text,
+  status text not null default 'proposed' check (status in ('proposed','approved','rejected','applied','rolled_back','closed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists aic_change_records_recent_idx on public.aic_change_records(created_at desc);
+alter table public.aic_change_records enable row level security;
+drop policy if exists "Only owner can view AIC change records" on public.aic_change_records;
+create policy "Only owner can view AIC change records" on public.aic_change_records
+  for select to authenticated using (public.aic_is_owner());
+
+-- Hourly cron remains the scheduler; this owner setting controls whether a scan runs and how often.
+create table if not exists public.aic_guardian_settings (
+  singleton boolean primary key default true check (singleton),
+  enabled boolean not null default true,
+  interval_minutes integer not null default 60 check (interval_minutes in (60,120,180,360,720,1440)),
+  updated_at timestamptz not null default now()
+);
+alter table public.aic_guardian_settings enable row level security;
+drop policy if exists "Only owner can view Guardian settings" on public.aic_guardian_settings;
+create policy "Only owner can view Guardian settings" on public.aic_guardian_settings
+  for select to authenticated using (public.aic_is_owner());
+insert into public.aic_guardian_settings(singleton,enabled,interval_minutes)
+values (true,true,60) on conflict (singleton) do nothing;
+
+grant select, insert, update, delete on public.aic_automation_blueprints to authenticated;
+grant select on public.aic_change_records, public.aic_guardian_settings to authenticated;
