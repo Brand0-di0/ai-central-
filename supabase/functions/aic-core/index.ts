@@ -184,6 +184,40 @@ Deno.serve(async (req: Request) => {
     await audit(admin, userId, "automation.blueprint.created", "AIC automation blueprint created.", "automation", data.id);
     return reply({ ok: true, automation: data, note: "Draft only. No schedule or automation runner was activated." });
   }
+  if (action === "automation.runs.list") {
+    const automationId = String(body.automation_id || "");
+    if (!uuid.test(automationId)) return reply({ error: "valid_automation_id_required" }, 400);
+    const { data: owned, error: ownedError } = await admin.from("aic_automation_blueprints")
+      .select("id").eq("id", automationId).eq("user_id", userId).maybeSingle();
+    if (ownedError || !owned) return reply({ error: "automation_not_found" }, 404);
+    const { data, error } = await admin.from("aic_automation_runs")
+      .select("id,status,output,model_provider,model_id,created_at")
+      .eq("automation_id", automationId).eq("user_id", userId)
+      .order("created_at", { ascending: false }).limit(10);
+    if (error) return reply({ error: "automation_runs_read_failed" }, 500);
+    return reply({ ok: true, runs: data || [] });
+  }
+  if (action === "automation.run.record") {
+    const automationId = String(body.automation_id || "");
+    const output = typeof body.output === "string" ? body.output.trim().slice(0, 12000) : "";
+    const status = String(body.status || "completed");
+    if (!uuid.test(automationId) || !output || !["completed","failed"].includes(status)) return reply({ error: "invalid_automation_run" }, 400);
+    const { data: blueprint, error: blueprintError } = await admin.from("aic_automation_blueprints")
+      .select("id,name,trigger_type,status,enabled").eq("id", automationId).eq("user_id", userId).maybeSingle();
+    if (blueprintError || !blueprint) return reply({ error: "automation_not_found" }, 404);
+    if (blueprint.trigger_type !== "manual" || blueprint.status !== "validated" || blueprint.enabled) {
+      return reply({ error: "automation_not_ready_for_manual_run" }, 409);
+    }
+    const { data, error } = await admin.from("aic_automation_runs").insert({
+      automation_id: automationId, user_id: userId, status, output,
+      model_provider: typeof body.model_provider === "string" ? body.model_provider.slice(0,40) : null,
+      model_id: typeof body.model_id === "string" ? body.model_id.slice(0,180) : null
+    }).select("id,status,output,model_provider,model_id,created_at").single();
+    if (error) return reply({ error: "automation_run_save_failed" }, 500);
+    await audit(admin, userId, "automation.manual_run.completed", "AIC manually generated an automation report; no external actions were executed.", "automation", automationId, { run_id: data.id, status });
+    return reply({ ok: true, run: data, note: "This run generated a report only. It did not send messages, publish content, modify external systems, or schedule future runs." });
+  }
+
   if (action === "automation.validate") {
     const id = String(body.id || "");
     if (!uuid.test(id)) return reply({ error: "valid_automation_id_required" }, 400);
