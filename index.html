@@ -2832,20 +2832,33 @@ function renderSavedAccounts() {
   }));
 }
 async function switchSavedAccount() {
-  if(!sb)return;
+  if(!sb)return toast('Giriş bağlantısı hazır değil. Sayfayı yenileyip tekrar dene.');
   const chosen=document.querySelector('input[name="savedAccount"]:checked');
   if(!chosen)return toast('Önce geçmek istediğin hesabı seç.');
   const account=getSavedAccounts()[Number(chosen.value)];
   const password=$('switchAccountPass').value;
   if(!account||!password)return toast('Seçili hesabın parolasını gir.');
   $('btnSwitchAccount').disabled=true;
-  const {error}=await sb.auth.signInWithPassword({email:account.email,password});
-  $('btnSwitchAccount').disabled=false;
-  $('switchAccountPass').value='';
-  if(error)return toast(/confirm/i.test(error.message)?'Önce bu hesabın e-postasını doğrula.':'Hesap değiştirilemedi. E-posta ve parolayı kontrol et.');
-  const list=getSavedAccounts().map(x=>x.email.toLowerCase()===account.email.toLowerCase()?{...x,lastUsed:new Date().toISOString()}:x);
-  localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(list));
-  toast('Hesap değiştirildi.');
+  try {
+    const {error}=await sb.auth.signInWithPassword({email:account.email,password});
+    $('btnSwitchAccount').disabled=false;
+    $('switchAccountPass').value='';
+    if(error) {
+      const message=String(error.message||'');
+      if(/confirm/i.test(message)) return toast('Bu hesabın e-posta adresi henüz doğrulanmamış. Gelen kutunu kontrol et.');
+      if(/invalid login credentials/i.test(message)) return toast('E-posta veya parola yanlış. Bu hesap için kullandığın parolayı kontrol et.');
+      if(/too many requests/i.test(message)) return toast('Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.');
+      if(/network|fetch/i.test(message)) return toast('Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.');
+      return toast('Hesap değiştirilemedi: '+message);
+    }
+    const list=getSavedAccounts().map(x=>x.email.toLowerCase()===account.email.toLowerCase()?{...x,lastUsed:new Date().toISOString()}:x);
+    localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(list));
+    toast('Hesap değiştirildi.');
+  } catch(error) {
+    $('btnSwitchAccount').disabled=false;
+    $('switchAccountPass').value='';
+    toast('Beklenmeyen giriş hatası: '+(error?.message||'Bilinmeyen hata'));
+  }
 }
 async function loadAdminPlanCatalog() {
   if(!isAicOwner||!sb)return;
