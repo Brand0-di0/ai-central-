@@ -334,7 +334,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <div class="studio-pack">
         <b>🧩 Uzman ajanlar</b>
-        <p class="small muted">Araştırma, yazılım, yaratıcı üretim, proje koordinasyonu ve topluluk uzmanları. Durumu “planlandı” olanlar henüz canlı araçlarla çalışmaz.</p>
+        <p class="small muted">Araştırma, yazılım, yaratıcı üretim, proje koordinasyonu ve topluluk uzmanları; görevlerini bağlı AI modelinle yürütüp sonucu görev kaydına ekleyebilirler. Harici araç erişimi ayrı bağlantı gerektirir.</p>
         <div id="aicAgentList" class="studio-selected-tools"><div class="empty">Uzmanlar yükleniyor…</div></div>
       </div>
       <div class="studio-pack">
@@ -355,13 +355,13 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <div class="studio-pack" id="aicWorkshopPanel">
         <b>⚙️ AIC Atölyesi · Otomasyon taslakları</b>
-        <p class="small muted">AIC iş akışları tasarlayabilir ve adımlarını doğrulayabilir. Otomasyonlar varsayılan olarak kapalıdır; canlı tetikleyici/çalıştırıcı henüz bağlanmadı.</p>
+        <p class="small muted">AIC elle başlatılan doğrulanmış iş akışlarını seçtiğin modelle raporlayabilir. Zamanlanmış/olay tetiklemeli akışlar kapalı kalır; bu sürüm dış sistemlerde işlem yapmaz.</p>
         <label class="field">Otomasyon adı<input id="aicAutomationName" maxlength="80" placeholder="Örn. Yeni proje kontrol listesi"></label>
         <label class="field">Açıklama<input id="aicAutomationDescription" maxlength="1200" placeholder="Bu otomasyon ne yapmalı?"></label>
         <label class="field">Tetikleyici<select id="aicAutomationTrigger"><option value="manual">Elle başlat</option><option value="schedule">Zamanlanmış (taslak)</option><option value="event">Olay gerçekleşince (taslak)</option></select></label>
         <label class="field">Adımlar · her satıra bir adım<textarea id="aicAutomationSteps" maxlength="3600" rows="3" placeholder="1. Proje bilgilerini kontrol et&#10;2. Eksikleri listele&#10;3. Bana rapor hazırla"></textarea></label>
         <button type="button" id="btnAicAutomationCreate">Otomasyon taslağı kaydet</button>
-        <div id="aicAutomationList" class="studio-selected-tools"><div class="empty">Otomasyon taslakları yükleniyor…</div></div>
+        <div id="aicAutomationList" class="studio-selected-tools"><div class="empty">Otomasyon taslakları yükleniyor…</div></div><div id="aicAutomationRunHistory" class="studio-selected-tools" aria-live="polite"></div>
       </div>
       <div class="studio-pack" id="aicChangeHistoryPanel" hidden>
         <b>🧾 Kod değişikliği ve geri alma kayıtları</b>
@@ -900,8 +900,10 @@ function bind() {
   $('btnAicBotCreate').addEventListener('click', createAicBotBlueprint);
   $('btnAicAutomationCreate').addEventListener('click', createAicAutomation);
   $('aicAutomationList').addEventListener('click', async e => {
+    const run=e.target.closest('[data-aic-automation-run]');
+    if(run){await runAicAutomation(run.dataset.aicAutomationRun);return;}
     const b=e.target.closest('[data-aic-automation-validate]');if(!b)return;
-    try{const d=await aicCoreCall('automation.validate',{id:b.dataset.aicAutomationValidate});toast(d.valid?'Otomasyon adımları yapısal olarak doğrulandı.':'Otomasyon taslağı doğrulanamadı.');await loadAicCorePanel();}
+    try{const d=await aicCoreCall('automation.validate',{id:b.dataset.aicAutomationValidate});toast(d.valid?'Otomasyon adımları doğrulandı.':'Otomasyon taslağı doğrulanamadı.');await loadAicCorePanel();}
     catch(err){toast('Doğrulama başarısız: '+err.message);}
   });
   $('btnGuardianSaveSettings').addEventListener('click', saveGuardianSettings);
@@ -920,6 +922,7 @@ function bind() {
     try{await aicCoreCall('memory.delete',{id:b.dataset.aicMemoryDelete});await loadAicCorePanel();toast('Hafıza notu silindi.');}catch(err){toast('Silinemedi: '+err.message);}
   });
   $('aicTaskList').addEventListener('click', async e => {
+    const run=e.target.closest('[data-aic-task-run]');if(run){await executeAicTask(run.dataset.aicTaskRun);return;}
     const b=e.target.closest('[data-aic-task]');if(!b)return;
     try{await aicCoreCall('tasks.update',{id:b.dataset.aicTask,status:b.dataset.aicTaskStatus});await loadAicCorePanel();}catch(err){toast('Görev güncellenemedi: '+err.message);}
   });
@@ -1730,7 +1733,7 @@ async function aicCoreCall(action, payload = {}) {
   return data;
 }
 function aicStatusLabel(status) {
-  return ({available:'Kullanılabilir',planned:'Planlandı',disabled:'Devre dışı',pending:'Onay bekliyor',approved:'Onaylandı',rejected:'Reddedildi',completed:'Tamamlandı',in_progress:'Devam ediyor',blocked:'Engellendi',waiting_approval:'Onay bekliyor',cancelled:'İptal edildi'})[status] || status || 'Bilinmiyor';
+  return ({available:'Kullanılabilir',validated:'Doğrulandı',planned:'Planlandı',disabled:'Devre dışı',pending:'Onay bekliyor',approved:'Onaylandı',rejected:'Reddedildi',completed:'Tamamlandı',in_progress:'Devam ediyor',blocked:'Engellendi',waiting_approval:'Onay bekliyor',cancelled:'İptal edildi'})[status] || status || 'Bilinmiyor';
 }
 async function loadAicCorePanel() {
   if(!session||!betaAccess)return;
@@ -1764,7 +1767,7 @@ function renderAicMemories(rows) {
 }
 function renderAicTasks(rows) {
   const host=$('aicTaskList');if(!host)return;
-  host.innerHTML=rows.length?rows.map(t=>'<article class="studio-selected-tool"><span><b>'+esc(t.title)+'</b><br><small>'+esc(t.description||'Açıklama yok')+' · '+esc(aicStatusLabel(t.status))+'</small></span><span class="row">'+(t.status!=='completed'&&t.status!=='cancelled'?'<button type="button" data-aic-task="'+esc(t.id)+'" data-aic-task-status="in_progress">Başlat</button><button type="button" data-aic-task="'+esc(t.id)+'" data-aic-task-status="completed">Bitir</button>':'')+'</span></article>').join(''):'<div class="empty">Henüz görev yok.</div>';
+  host.innerHTML=rows.length?rows.map(t=>'<article class="studio-selected-tool"><span><b>'+esc(t.title)+'</b><br><small>'+esc(t.description||'Açıklama yok')+' · '+esc(aicStatusLabel(t.status))+'</small>'+(t.result_summary?'<br><small>'+esc(t.result_summary.slice(0,260))+'</small>':'')+'</span><span class="row"><button type="button" data-aic-task-run="'+esc(t.id)+'" '+(t.status==='cancelled'?'disabled':'')+'>AIC ile yürüt</button>'+(t.status!=='completed'&&t.status!=='cancelled'?'<button type="button" data-aic-task="'+esc(t.id)+'" data-aic-task-status="in_progress">Başlat</button><button type="button" data-aic-task="'+esc(t.id)+'" data-aic-task-status="completed">Bitir</button>':'')+'</span></article>').join(''):'<div class="empty">Henüz görev yok.</div>';
 }
 function renderAicAgents(rows) {
   const host=$('aicAgentList');if(!host)return;
@@ -1777,7 +1780,51 @@ function renderAicTools(rows) {
 
 function renderAicAutomations(rows) {
   const host=$('aicAutomationList');if(!host)return;
-  host.innerHTML=rows.length?rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.name)+'</b><br><small>'+esc(a.description||'')+' · '+esc(a.trigger_type)+' · '+(a.steps||[]).length+' adım</small></span><span class="studio-tag pending">'+esc(aicStatusLabel(a.status))+' · Kapalı</span><button type="button" data-aic-automation-validate="'+esc(a.id)+'">Taslağı doğrula</button></article>').join(''):'<div class="empty">Henüz otomasyon taslağı yok.</div>';
+  host.innerHTML=rows.length?rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.name)+'</b><br><small>'+esc(a.description||'')+' · '+esc(a.trigger_type)+' · '+(a.steps||[]).length+' adım</small></span><span class="studio-tag '+(a.status==='validated'?'ready':'pending')+'">'+esc(aicStatusLabel(a.status))+(a.enabled?' · Açık':' · Kapalı')+'</span>'+(a.status==='validated'&&a.trigger_type==='manual'?'<button type="button" data-aic-automation-run="'+esc(a.id)+'">Elle çalıştır</button>':'<button type="button" data-aic-automation-validate="'+esc(a.id)+'">Taslağı doğrula</button>')+'</article>').join(''):'<div class="empty">Henüz otomasyon taslağı yok.</div>';
+}
+function aicAgentMode(slug) {
+  return ({'project-manager':'project-manager',research:'research',developer:'developer',creative:'creator',community:'community'})[slug]||'balanced';
+}
+async function runAicModelPrompt(prompt, mode='balanced') {
+  if(!aiModelsLoaded||!session||!betaAccess)throw new Error('Önce giriş yapıp kullanılabilir bir AI modeli bağlamalısın.');
+  const model=$('aiModelSelect')?.value;if(!model)throw new Error('Önce bir model seçmelisin.');
+  const persona=readAicPersona();
+  const {data,error}=await sb.functions.invoke('ai-gateway',{body:{
+    action:'chat',provider:aiProvider,source:aiCredentialSource,model,
+    aic_mode:mode,aic_custom_instructions:String(persona.custom||'').slice(0,1200),
+    messages:[{role:'user',content:String(prompt).slice(0,6000)}]
+  }});
+  if(error||!data?.ok)throw new Error(data?.error||error?.message||'AIC modeli yanıt vermedi.');
+  return {answer:String(data.answer||''),provider:data.provider||aiProvider,model:data.model||model};
+}
+async function executeAicTask(taskId) {
+  const b=$('aicTaskList').querySelector('[data-aic-task-run="'+taskId+'"]');
+  if(b){b.disabled=true;b.textContent='AIC çalışıyor…';}
+  try{
+    const list=await aicCoreCall('tasks.list');
+    const task=(list.tasks||[]).find(x=>x.id===taskId);if(!task)throw new Error('Görev bulunamadı.');
+    await aicCoreCall('tasks.update',{id:taskId,status:'in_progress'});
+    const prompt='Aşağıdaki görevi AIC uzmanı olarak yürüt. Yalnızca bu istemde verilen bilgiye dayan. Gerçek araç kullanmadığın veya dış sistemde işlem yapmadığın sürece yaptığını iddia etme. Çıktıyı şu başlıklarla ver: Amaç ve anlama, Yapılan analiz/çalışma, Somut sonuç, Eksikler ve belirsizlikler, Önerilen sonraki adımlar.\n\nGörev: '+task.title+'\nAçıklama: '+(task.description||'Yok')+'\nPlan:\n'+(Array.isArray(task.plan)?task.plan.map((x,i)=>(i+1)+'. '+x).join('\n'):'Plan girilmemiş.');
+    const result=await runAicModelPrompt(prompt,aicAgentMode(task.agent_slug));
+    await aicCoreCall('tasks.update',{id:taskId,status:'completed',result_summary:result.answer.slice(0,1200)});
+    toast('AIC görev çıktısını üretti ve kaydetti.');await loadAicCorePanel();
+  }catch(e){try{await aicCoreCall('tasks.update',{id:taskId,status:'blocked',result_summary:'Yürütme tamamlanamadı: '+String(e.message||e).slice(0,1000)});}catch{}toast('AIC görevi yürütemedi: '+e.message);await loadAicCorePanel();}
+}
+async function runAicAutomation(automationId) {
+  const b=$('aicAutomationList').querySelector('[data-aic-automation-run="'+automationId+'"]');
+  if(b){b.disabled=true;b.textContent='Rapor hazırlanıyor…';}
+  try{
+    const list=await aicCoreCall('automation.list');
+    const automation=(list.automations||[]).find(x=>x.id===automationId);
+    if(!automation||automation.status!=='validated'||automation.trigger_type!=='manual'||automation.enabled)throw new Error('Bu otomasyon elle çalıştırmaya hazır değil.');
+    const prompt='AIC otomasyon raporlayıcısısın. Aşağıdaki iş akışını verilen adımlara göre analiz et ve rapor üret. Dış sistemlere mesaj gönderme, yayınlama, dosya silme veya başka bir yan etki oluşturma. Her adım için yapılabilecek analizi ve eksik girdileri yaz; gerçek dünyada işlem yaptığını iddia etme.\n\nİş akışı: '+automation.name+'\nAçıklama: '+automation.description+'\nAdımlar:\n'+(automation.steps||[]).map((x,i)=>(i+1)+'. '+x).join('\n');
+    const result=await runAicModelPrompt(prompt,'project-manager');
+    await aicCoreCall('automation.run.record',{automation_id:automationId,status:'completed',output:result.answer,model_provider:result.provider,model_id:result.model});
+    const history=await aicCoreCall('automation.runs.list',{automation_id:automationId});
+    $('aicAutomationRunHistory').innerHTML=(history.runs||[]).map(r=>'<article class="studio-selected-tool"><span><b>'+esc(r.status==='completed'?'Rapor hazır':'Başarısız')+'</b><br><small>'+esc(r.model_provider||'AI')+' · '+esc(r.model_id||'')+' · '+esc(new Date(r.created_at).toLocaleString('tr-TR'))+'</small><br><small>'+esc(r.output.slice(0,600))+'</small></span></article>').join('')||'<div class="empty">Henüz çalıştırma yok.</div>';
+    toast('Otomasyon raporu oluşturuldu. Harici işlem yapılmadı.');
+  }catch(e){toast('Otomasyon çalıştırılamadı: '+e.message);}
+  finally{if(b){b.disabled=false;b.textContent='Elle çalıştır';}}
 }
 async function createAicAutomation() {
   const steps=$('aicAutomationSteps').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
