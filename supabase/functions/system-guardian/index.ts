@@ -135,6 +135,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_audit_events",
     "aic_server_bot_configs",
     "aic_automation_blueprints",
+    "aic_automation_runs",
     "aic_change_records",
     "aic_guardian_settings",
     "aic_owner_alerts",
