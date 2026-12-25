@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d13">
+<title>AI-C Ses Defteri</title>
+<style>
+:root{color-scheme:dark;--bg:#090d13;--panel:#111923;--line:#293847;--txt:#edf3fa;--muted:#91a0b1;--accent:#8b7cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,Arial,sans-serif}
+header{position:sticky;top:0;background:#0c121aee;border-bottom:1px solid var(--line);padding:14px;display:flex;gap:12px;align-items:center}
+header a{color:#b8b1ff;text-decoration:none}main{max-width:760px;margin:auto;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+h1{font-size:24px;margin:8px 0}h2{font-size:17px;margin:0 0 10px}
+p,.muted{color:var(--muted)}label{display:grid;gap:6px;margin:10px 0;color:#bdc9d5;font-size:13px}
+input,textarea,select,button{font:inherit;border-radius:10px;padding:10px;border:1px solid var(--line);background:#0b131c;color:var(--txt);width:100%}
+textarea{min-height:90px;resize:vertical}button{width:auto;cursor:pointer}button.primary{background:#514a9b;border-color:#8176df}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row button{flex:1}
+.line{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#0d1721}
+.line-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.line-head b{font-size:14px}
+audio{width:100%;margin-top:8px}.small{font-size:12px}.status{padding:10px;border-radius:10px;background:#172b28;color:#a8e5cd}
+.danger{border-color:#75444b;color:#ffb9c0}.script{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header><a href="./">← AI-Central</a><strong>🎙️ AI-C Ses Defteri</strong></header>
+<main>
+<section class="card">
+<h1>Seslendirme stüdyosu</h1>
+<p>Karakter repliklerini sırala, kendi sesinle kaydet ve her sahnenin kayıtlarını cihazında sakla. Bu ilk sürüm kayıtları sunucuya göndermez.</p>
+<div class="status" id="support">Tarayıcı ses kaydı desteği kontrol ediliyor…</div>
+<label>Proje / seri adı<input id="project" value="Tourus"></label>
+<label>Sahne adı<input id="scene" placeholder="Örn. Devasa gemi karşılaşması"></label>
+</section>
+<section class="card">
+<h2>Replik defteri</h2>
+<p class="small">Repliği ekle; karakteri ve sırasını belirle. Kaydetmeye hazır olduğunda ilgili satırın kayıt düğmesini kullan.</p>
+<label>Karakter<select id="character"><option>Shijin</option><option>Kaw</option><option>Diğer</option></select></label>
+<label>Replik<textarea id="dialogue" placeholder="Seslendireceğin cümleyi yaz…"></textarea></label>
+<div class="row"><button class="primary" id="add">Repliği ekle</button><button id="export">Proje JSON'unu dışa aktar</button></div>
+<div id="lines"></div>
+</section>
+<section class="card">
+<h2>Nasıl çalışır?</h2>
+<ul class="small muted">
+<li>Her karakter repliğini ayrı satır olarak ekle.</li>
+<li>Kaydı başlatıp repliği oku; bitince kaydı durdur.</li>
+<li>Ses dosyası bu tarayıcı sekmesinde hazırlanır. Sayfayı kapatmadan önce kaydı indir.</li>
+<li>JSON dışa aktarımı replik listesini ve kayıt dosyalarının indirme adlarını içerir; ses dosyalarını ayrıca indirmen gerekir.</li>
+</ul>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let items=[],activeRecorder=null,activeChunks=[];
+const supported=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+$('support').textContent=supported?'Bu cihazda ses kaydı kullanılabilir. Kayıtlar yalnızca sen indirirsen dosya olarak saklanır.':'Bu tarayıcı ses kaydını desteklemiyor veya mikrofon erişimi yok.';
+function render(){
+ $('lines').innerHTML=items.length?items.map((x,i)=>'<article class="line"><div class="line-head"><b>'+esc(x.character)+' · '+(i+1)+'. replik</b><button class="danger" data-del="'+i+'">Sil</button></div><p class="script">'+esc(x.text)+'</p><div class="row"><button data-rec="'+i+'" '+(!supported?'disabled':'')+'>🎙️ Kaydet</button><button data-stop="'+i+'" disabled>Durdur</button></div><div id="audio-'+i+'"></div></article>').join(''):'<p class="muted small">Henüz replik eklenmedi.</p>';
+ $('lines').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.del,1);render()});
+ $('lines').querySelectorAll('[data-rec]').forEach(b=>b.onclick=()=>record(+b.dataset.rec));
+ $('lines').querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>activeRecorder?.stop());
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('add').onclick=()=>{const t=$('dialogue').value.trim();if(!t)return alert('Önce repliği yaz.');items.push({character:$('character').value,text:t,audioName:null});$('dialogue').value='';render()};
+async function record(index){
+ if(activeRecorder)return alert('Önce açık kaydı durdur.');
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm';
+  activeChunks=[];activeRecorder=new MediaRecorder(stream,{mimeType:mime});
+  const start=$('lines').querySelector('[data-rec="'+index+'"]'),stop=$('lines').querySelector('[data-stop="'+index+'"]');
+  start.disabled=true;stop.disabled=false;
+  activeRecorder.ondataavailable=e=>{if(e.data.size)activeChunks.push(e.data)};
+  activeRecorder.onstop=()=>{
+   const blob=new Blob(activeChunks,{type:activeRecorder.mimeType||'audio/webm'}),url=URL.createObjectURL(blob);
+   const name='Tourus-'+items[index].character+'-'+(index+1)+'.webm';items[index].audioName=name;
+   $('audio-'+index).innerHTML='<audio controls src="'+url+'"></audio><p class="small muted">Kayıt hazır: '+esc(name)+'</p><a download="'+esc(name)+'" href="'+url+'" style="color:#b8b1ff">Ses dosyasını indir</a>';
+   stream.getTracks().forEach(t=>t.stop());activeRecorder=null;activeChunks=[];
+   start.disabled=false;stop.disabled=true;
+  };
+  activeRecorder.start();
+ }catch(e){activeRecorder=null;alert('Mikrofon açılamadı. Tarayıcı izinlerini ve güvenli bağlantıyı kontrol et.')}
+}
+$('export').onclick=()=>{
+ const payload={format:'aic-voice-notebook',version:1,project:$('project').value,scene:$('scene').value,createdAt:new Date().toISOString(),lines:items.map((x,i)=>({order:i+1,character:x.character,text:x.text,audioFile:x.audioName}))};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='tourus-ses-defteri.json';a.click();URL.revokeObjectURL(url);
+};
+render();
+</script>
+</body>
+</html>
