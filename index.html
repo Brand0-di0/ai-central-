@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090d13">
 <title>AI Central</title>
+<link rel="stylesheet" href="./redesign.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#090d13;--panel:#111923;--line:#293847;--txt:#edf3fa;--muted:#91a0b1;--accent:#8b7cff}
@@ -374,20 +375,39 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   </section>
 
   <section class="page" id="page-home">
-    <div class="card hide" id="aicWelcome" role="status" aria-live="polite" style="border-color:#665d9c">
-      <b id="aicWelcomeTitle">AI-C</b>
-      <p id="aicWelcomeMessage" style="margin:8px 0 0"></p>
+    <div class="home-topline">
+      <div><div class="home-eyebrow">AI-CENTRAL · KAPALI BETA</div><div class="small muted">Üretim, keşif ve topluluk tek yerde.</div></div>
+      <span class="model-count">ÖNİZLEME · BETA</span>
     </div>
-    <div class="card">
-      <h3>AI Central'a hoş geldin</h3>
-      <p class="muted">Topluluk gönderilerini oku, hesap aç ve profilini düzenle.</p>
-      <div class="row">
-        <button class="primary" data-page="community">Topluluğa git</button>
-        <button data-page="account">Giriş / Kayıt</button>
+    <div class="card home-hero">
+      <div class="home-orbit" aria-hidden="true"></div>
+      <div class="home-eyebrow">YENİ NESİL ÜRETİM ALANI</div>
+      <h1>Fikirlerini tek bir merkezde hayata geçir.</h1>
+      <p class="muted">Yapay zekâ araçlarını keşfet, projelerini geliştir, kendi topluluğunu kur. AIC, çalışma alanının merkezinde.</p>
+      <div class="home-hero-actions">
+        <button class="primary" data-page="workspace">✦ AI çalışma alanına geç</button>
+        <button data-page="projects">Projeleri keşfet</button>
       </div>
     </div>
-    <h3>Son gönderiler</h3>
-    <div class="card" id="homePosts"><div class="empty">Yükleniyor...</div></div>
+    <div class="home-section-head"><div><h2>Çalışma alanın</h2><p>İhtiyacın olan bölüme doğrudan geç.</p></div></div>
+    <div class="home-module-grid">
+      <button class="home-module" data-page="workspace"><span class="module-icon">✧</span><b>AI Stüdyosu</b><small>Modelleri keşfet, araçlarını ve üretim akışını yönet.</small></button>
+      <button class="home-module" data-page="projects"><span class="module-icon">▧</span><b>Proje Pazarı</b><small>Yeni projeler keşfet ve kendi çalışmalarını paylaş.</small></button>
+      <button class="home-module" data-page="community"><span class="module-icon">◎</span><b>Topluluk</b><small>Gönderileri takip et, fikir paylaş ve etkileşime gir.</small></button>
+      <button class="home-module" data-page="friends"><span class="module-icon">♧</span><b>Arkadaşlar</b><small>Bağlantılarını ve arkadaşlıklarını yönet.</small></button>
+      <button class="home-module" data-page="messages"><span class="module-icon">✉</span><b>Mesajlar</b><small>Özel sohbetlerine tek yerden ulaş.</small></button>
+      <a class="home-module" href="./voice-studio.html" style="text-decoration:none"><span class="module-icon">♫</span><b>Seslendirme Stüdyosu</b><small>Tourus karakterlerinin repliklerini kaydet ve düzenle.</small></a>
+    </div>
+    <div class="home-section-head"><div><h2>Topluluktan</h2><p>En yeni paylaşımlar ve konuşmalar.</p></div><button data-page="community">Tümünü gör</button></div>
+    <div class="home-bottom-grid">
+      <div class="card home-feed-card" id="homePosts"><div class="empty">Yükleniyor...</div></div>
+      <div class="card home-side-card">
+        <div class="home-eyebrow">AIC · MERKEZ ASİSTAN</div>
+        <h3 style="font-size:21px;margin:10px 0 8px">Yanında çalışan akıl.</h3>
+        <p class="small muted">AIC'nin hızlı erişim küresinden yeni sohbet başlatabilir, desteklenen özelliklere ulaşabilirsin. Hassas işlemler açık onay gerektirir.</p>
+        <div class="row" style="margin-top:15px"><button class="primary" data-page="workspace">AIC alanını aç</button></div>
+      </div>
+    </div>
   </section>
 
   <section class="page" id="page-pricing">
