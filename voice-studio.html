@@ -36,8 +36,11 @@ audio{width:100%;margin-top:8px}.small{font-size:12px}.status{padding:10px;borde
 <h2>Replik defteri</h2>
 <p class="small">Repliği ekle; karakteri ve sırasını belirle. Kaydetmeye hazır olduğunda ilgili satırın kayıt düğmesini kullan.</p>
 <label>Karakter<select id="character"><option>Shijin</option><option>Kaw</option><option>Diğer</option></select></label>
+<label>Kayıt türü<select id="kind"><option value="dialogue">Normal replik</option><option value="iconic">İkonik replik</option><option value="power">Güç / yetenek adı</option><option value="awakening">Alan açılışı / Sıçrama</option><option value="effect">Ses efekti / ünlem</option><option value="narration">Anlatım</option></select></label>
 <label>Replik<textarea id="dialogue" placeholder="Seslendireceğin cümleyi yaz…"></textarea></label>
 <div class="row"><button class="primary" id="add">Repliği ekle</button><button id="export">Proje JSON'unu dışa aktar</button></div>
+<label>Görünüm<select id="filter"><option value="all">Tüm kayıtlar</option><option value="missing">Henüz seslendirilmemişler</option><option value="recorded">Kaydı olanlar</option></select></label>
+<div class="small muted" id="progress">0 / 0 replik seslendirildi</div>
 <div id="lines"></div>
 </section>
 <section class="card">
@@ -52,17 +55,22 @@ audio{width:100%;margin-top:8px}.small{font-size:12px}.status{padding:10px;borde
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let items=[],activeRecorder=null,activeChunks=[];
+let items=(()=>{try{return JSON.parse(localStorage.getItem('aicVoiceLines')||'[]')}catch{return []}})(),activeRecorder=null,activeChunks=[];
+function persist(){try{localStorage.setItem('aicVoiceLines',JSON.stringify(items.map(x=>({...x,audioName:null}))))}catch{}}
 const supported=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
 $('support').textContent=supported?'Bu cihazda ses kaydı kullanılabilir. Kayıtlar yalnızca sen indirirsen dosya olarak saklanır.':'Bu tarayıcı ses kaydını desteklemiyor veya mikrofon erişimi yok.';
 function render(){
- $('lines').innerHTML=items.length?items.map((x,i)=>'<article class="line"><div class="line-head"><b>'+esc(x.character)+' · '+(i+1)+'. replik</b><button class="danger" data-del="'+i+'">Sil</button></div><p class="script">'+esc(x.text)+'</p><div class="row"><button data-rec="'+i+'" '+(!supported?'disabled':'')+'>🎙️ Kaydet</button><button data-stop="'+i+'" disabled>Durdur</button></div><div id="audio-'+i+'"></div></article>').join(''):'<p class="muted small">Henüz replik eklenmedi.</p>';
- $('lines').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.del,1);render()});
+ const filter=$('filter').value;
+ const visible=items.map((x,i)=>({...x,index:i})).filter(x=>filter==='all'||(filter==='missing'&&!x.audioName)||(filter==='recorded'&&x.audioName));
+ const recorded=items.filter(x=>x.audioName).length;
+ $('progress').textContent=recorded+' / '+items.length+' replik seslendirildi';
+ $('lines').innerHTML=visible.length?visible.map((x)=>'<article class="line"><div class="line-head"><b>'+esc(x.character)+' · '+(x.index+1)+'. '+esc(x.kind||'dialogue')+'</b><button class="danger" data-del="'+x.index+'">Sil</button></div><p class="script">'+esc(x.text)+'</p><p class="small">'+(x.audioName?'✅ Ses kaydı var':'◌ Seslendirme bekliyor')+'</p><div class="row"><button data-rec="'+i+'" '+(!supported?'disabled':'')+'>🎙️ Kaydet</button><button data-stop="'+i+'" disabled>Durdur</button></div><div id="audio-'+i+'"></div></article>').join(''):'<p class="muted small">Henüz replik eklenmedi.</p>';
+ $('lines').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.del,1);persist();render()});
  $('lines').querySelectorAll('[data-rec]').forEach(b=>b.onclick=()=>record(+b.dataset.rec));
  $('lines').querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>activeRecorder?.stop());
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('add').onclick=()=>{const t=$('dialogue').value.trim();if(!t)return alert('Önce repliği yaz.');items.push({character:$('character').value,text:t,audioName:null});$('dialogue').value='';render()};
+$('add').onclick=()=>{const t=$('dialogue').value.trim();if(!t)return alert('Önce repliği yaz.');items.push({character:$('character').value,kind:$('kind').value,text:t,audioName:null});persist();$('dialogue').value='';render()};
 async function record(index){
  if(activeRecorder)return alert('Önce açık kaydı durdur.');
  try{
@@ -74,7 +82,7 @@ async function record(index){
   activeRecorder.ondataavailable=e=>{if(e.data.size)activeChunks.push(e.data)};
   activeRecorder.onstop=()=>{
    const blob=new Blob(activeChunks,{type:activeRecorder.mimeType||'audio/webm'}),url=URL.createObjectURL(blob);
-   const name='Tourus-'+items[index].character+'-'+(index+1)+'.webm';items[index].audioName=name;
+   const name='Tourus-'+items[index].character+'-'+(index+1)+'.webm';items[index].audioName=name;persist();
    $('audio-'+index).innerHTML='<audio controls src="'+url+'"></audio><p class="small muted">Kayıt hazır: '+esc(name)+'</p><a download="'+esc(name)+'" href="'+url+'" style="color:#b8b1ff">Ses dosyasını indir</a>';
    stream.getTracks().forEach(t=>t.stop());activeRecorder=null;activeChunks=[];
    start.disabled=false;stop.disabled=true;
@@ -83,10 +91,11 @@ async function record(index){
  }catch(e){activeRecorder=null;alert('Mikrofon açılamadı. Tarayıcı izinlerini ve güvenli bağlantıyı kontrol et.')}
 }
 $('export').onclick=()=>{
- const payload={format:'aic-voice-notebook',version:1,project:$('project').value,scene:$('scene').value,createdAt:new Date().toISOString(),lines:items.map((x,i)=>({order:i+1,character:x.character,text:x.text,audioFile:x.audioName}))};
+ const payload={format:'aic-voice-notebook',version:1,project:$('project').value,scene:$('scene').value,createdAt:new Date().toISOString(),lines:items.map((x,i)=>({order:i+1,character:x.character,type:x.kind||'dialogue',text:x.text,audioFile:x.audioName}))};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='tourus-ses-defteri.json';a.click();URL.revokeObjectURL(url);
 };
+$('filter').addEventListener('change',render);
 render();
 </script>
 </body>
