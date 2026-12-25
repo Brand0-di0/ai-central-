@@ -355,10 +355,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <div class="studio-pack" id="aicWorkshopPanel">
         <b>⚙️ AIC Atölyesi · Otomasyon taslakları</b>
-        <p class="small muted">AIC elle başlatılan doğrulanmış iş akışlarını seçtiğin modelle raporlayabilir. Zamanlanmış/olay tetiklemeli akışlar kapalı kalır; bu sürüm dış sistemlerde işlem yapmaz.</p>
+        <p class="small muted">AIC elle başlatılan doğrulanmış iş akışlarını seçtiğin modelle raporlayabilir. Zamanlı akışlar özel rapor üretir ve yalnızca açık onayla etkinleşir. Olay tetikleyicileri henüz desteklenmez; hiçbir akış dış sistemlerde işlem yapmaz.</p>
         <label class="field">Otomasyon adı<input id="aicAutomationName" maxlength="80" placeholder="Örn. Yeni proje kontrol listesi"></label>
         <label class="field">Açıklama<input id="aicAutomationDescription" maxlength="1200" placeholder="Bu otomasyon ne yapmalı?"></label>
-        <label class="field">Tetikleyici<select id="aicAutomationTrigger"><option value="manual">Elle başlat</option><option value="schedule">Zamanlanmış (taslak)</option><option value="event">Olay gerçekleşince (taslak)</option></select></label>
+        <label class="field">Tetikleyici<select id="aicAutomationTrigger"><option value="manual">Elle başlat · rapor üret</option><option value="schedule">Zamanlanmış · özel rapor</option><option value="event" disabled>Olay gerçekleşince · henüz desteklenmiyor</option></select></label><label class="field">Rapor aralığı<select id="aicAutomationInterval"><option value="60">Her saat</option><option value="360">6 saatte bir</option><option value="720">12 saatte bir</option><option value="1440">Günde bir</option></select></label>
         <label class="field">Adımlar · her satıra bir adım<textarea id="aicAutomationSteps" maxlength="3600" rows="3" placeholder="1. Proje bilgilerini kontrol et&#10;2. Eksikleri listele&#10;3. Bana rapor hazırla"></textarea></label>
         <button type="button" id="btnAicAutomationCreate">Otomasyon taslağı kaydet</button>
         <div id="aicAutomationList" class="studio-selected-tools"><div class="empty">Otomasyon taslakları yükleniyor…</div></div><div id="aicAutomationRunHistory" class="studio-selected-tools" aria-live="polite"></div>
@@ -900,10 +900,17 @@ function bind() {
   $('btnAicBotCreate').addEventListener('click', createAicBotBlueprint);
   $('btnAicAutomationCreate').addEventListener('click', createAicAutomation);
   $('aicAutomationList').addEventListener('click', async e => {
-    const run=e.target.closest('[data-aic-automation-run]');
-    if(run){await runAicAutomation(run.dataset.aicAutomationRun);return;}
+    const run=e.target.closest('[data-aic-automation-run]');if(run){await runAicAutomation(run.dataset.aicAutomationRun);return;}
+    const hist=e.target.closest('[data-aic-automation-history]');if(hist){await loadAicAutomationRuns(hist.dataset.aicAutomationHistory);return;}
+    const toggle=e.target.closest('[data-aic-automation-toggle]');
+    if(toggle){
+      const enabled=toggle.dataset.enabled==='true';
+      if(!confirm(enabled?'Bu zamanlanmış rapor akışını etkinleştirmek istiyor musun? Her seçilen aralıkta kendi API anahtarın kullanılarak özel rapor oluşturulacak.':'Zamanlanmış raporları durdurmak istiyor musun?'))return;
+      try{await aicCoreCall('automation.set_enabled',{id:toggle.dataset.aicAutomationToggle,enabled,confirmed:true});await loadAicCorePanel();toast(enabled?'Zamanlanmış rapor akışı açıldı.':'Zamanlama durduruldu.');}
+      catch(err){toast('Zamanlama değiştirilemedi: '+err.message);}return;
+    }
     const b=e.target.closest('[data-aic-automation-validate]');if(!b)return;
-    try{const d=await aicCoreCall('automation.validate',{id:b.dataset.aicAutomationValidate});toast(d.valid?'Otomasyon adımları doğrulandı.':'Otomasyon taslağı doğrulanamadı.');await loadAicCorePanel();}
+    try{const d=await aicCoreCall('automation.validate',{id:b.dataset.aicAutomationValidate});toast(d.valid?'Otomasyon doğrulandı.':'Otomasyon doğrulanamadı.');await loadAicCorePanel();}
     catch(err){toast('Doğrulama başarısız: '+err.message);}
   });
   $('btnGuardianSaveSettings').addEventListener('click', saveGuardianSettings);
@@ -1787,7 +1794,7 @@ function renderAicTools(rows) {
 
 function renderAicAutomations(rows) {
   const host=$('aicAutomationList');if(!host)return;
-  host.innerHTML=rows.length?rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.name)+'</b><br><small>'+esc(a.description||'')+' · '+esc(a.trigger_type)+' · '+(a.steps||[]).length+' adım</small></span><span class="studio-tag '+(a.status==='validated'?'ready':'pending')+'">'+esc(aicStatusLabel(a.status))+(a.enabled?' · Açık':' · Kapalı')+'</span>'+(a.status==='validated'&&a.trigger_type==='manual'?'<button type="button" data-aic-automation-run="'+esc(a.id)+'">Elle çalıştır</button>':'<button type="button" data-aic-automation-validate="'+esc(a.id)+'">Taslağı doğrula</button>')+'</article>').join(''):'<div class="empty">Henüz otomasyon taslağı yok.</div>';
+  host.innerHTML=rows.length?rows.map(a=>'<article class="studio-selected-tool"><span><b>'+esc(a.name)+'</b><br><small>'+esc(a.description||'')+' · '+esc(a.trigger_type)+' · '+(a.steps||[]).length+' adım</small>'+(a.next_run_at?'<br><small>Sonraki rapor: '+esc(new Date(a.next_run_at).toLocaleString('tr-TR'))+'</small>':'')+'</span><span class="studio-tag '+(a.status==='validated'?'ready':'pending')+'">'+esc(aicStatusLabel(a.status))+(a.enabled?' · Açık':' · Kapalı')+'</span>'+(a.status==='validated'&&a.trigger_type==='manual'?'<button type="button" data-aic-automation-run="'+esc(a.id)+'">Elle çalıştır</button>':(a.status==='validated'&&a.trigger_type==='schedule'?'<button type="button" data-aic-automation-toggle="'+esc(a.id)+'" data-enabled="'+(!a.enabled)+'">'+(a.enabled?'Durdur':'Zamanlamayı aç')+'</button>':'<button type="button" data-aic-automation-validate="'+esc(a.id)+'">Taslağı doğrula</button>'))+'<button type="button" data-aic-automation-history="'+esc(a.id)+'">Rapor geçmişi</button></article>').join(''):'<div class="empty">Henüz otomasyon taslağı yok.</div>';
 }
 function aicAgentMode(slug) {
   return ({'project-manager':'project-manager',research:'research',developer:'developer',creative:'creator',community:'community'})[slug]||'balanced';
@@ -1817,6 +1824,12 @@ async function executeAicTask(taskId) {
     toast('AIC görev çıktısını üretti ve kaydetti.');await loadAicCorePanel();
   }catch(e){try{await aicCoreCall('tasks.update',{id:taskId,status:'blocked',result_summary:'Yürütme tamamlanamadı: '+String(e.message||e).slice(0,1000)});}catch{}toast('AIC görevi yürütemedi: '+e.message);await loadAicCorePanel();}
 }
+async function loadAicAutomationRuns(id) {
+  try{
+    const history=await aicCoreCall('automation.runs.list',{automation_id:id});
+    $('aicAutomationRunHistory').innerHTML=(history.runs||[]).map(r=>'<article class="studio-selected-tool"><span><b>'+esc(r.status==='completed'?'Rapor hazır':'Başarısız')+'</b><br><small>'+esc(r.model_provider||'AI')+' · '+esc(r.model_id||'')+' · '+esc(new Date(r.created_at).toLocaleString('tr-TR'))+'</small><br><small>'+esc(r.output.slice(0,900))+'</small></span></article>').join('')||'<div class="empty">Bu otomasyon için henüz rapor yok.</div>';
+  }catch(e){$('aicAutomationRunHistory').textContent='Rapor geçmişi yüklenemedi: '+e.message;}
+}
 async function runAicAutomation(automationId) {
   const b=$('aicAutomationList').querySelector('[data-aic-automation-run="'+automationId+'"]');
   if(b){b.disabled=true;b.textContent='Rapor hazırlanıyor…';}
@@ -1834,9 +1847,15 @@ async function runAicAutomation(automationId) {
   finally{if(b){b.disabled=false;b.textContent='Elle çalıştır';}}
 }
 async function createAicAutomation() {
+  const trigger=$('aicAutomationTrigger').value;
   const steps=$('aicAutomationSteps').value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  try{await aicCoreCall('automation.create',{name:$('aicAutomationName').value,description:$('aicAutomationDescription').value,trigger_type:$('aicAutomationTrigger').value,steps});$('aicAutomationName').value='';$('aicAutomationDescription').value='';$('aicAutomationSteps').value='';toast('Otomasyon taslağı kaydedildi; çalıştırılmadı.');await loadAicCorePanel();}
-  catch(e){toast('Otomasyon taslağı kaydedilemedi: '+e.message);}
+  const model=$('aiModelSelect')?.value||'';
+  if(trigger==='schedule'&&(!aiModelsLoaded||!model||aiCredentialSource!=='user'))return toast('Zamanlama için önce AI Çalışma Alanı’nda kendi API bağlantını ve modelini seçmelisin. Zamanlı raporlar senin anahtarını kullanır.');
+  try{
+    await aicCoreCall('automation.create',{name:$('aicAutomationName').value,description:$('aicAutomationDescription').value,trigger_type:trigger,steps,schedule_minutes:Number($('aicAutomationInterval').value||60),model_provider:aiProvider,model_id:model});
+    $('aicAutomationName').value='';$('aicAutomationDescription').value='';$('aicAutomationSteps').value='';
+    toast(trigger==='schedule'?'Zamanlanmış otomasyon taslağı kaydedildi. Doğrula ve sonra açıkça etkinleştir.':'Otomasyon taslağı kaydedildi.');await loadAicCorePanel();
+  }catch(e){toast('Otomasyon taslağı kaydedilemedi: '+e.message);}
 }
 async function loadAicChangeHistory() {
   try{const d=await aicCoreCall('change.records.list');$('aicChangeHistoryPanel').hidden=false;$('aicChangeHistoryList').innerHTML=(d.records||[]).map(r=>'<article class="studio-selected-tool"><span><b>'+esc(r.summary)+'</b><br><small>'+esc(r.change_kind)+' · '+esc(r.status)+' · Test: '+esc(r.test_status)+'</small></span><small>'+new Date(r.created_at).toLocaleDateString('tr-TR')+'</small></article>').join('')||'<div class="empty">Henüz değişiklik kaydı yok.</div>';}
