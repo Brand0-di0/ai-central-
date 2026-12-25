@@ -369,7 +369,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       </div>
       <div class="studio-pack" id="aicBotBlueprintPanel">
         <b>🤖 Sunucu bot taslakları</b>
-        <p class="small muted">Sunucu yöneticileri moderasyon, duyuru, spam koruması ve karşılama botlarının taslağını oluşturabilir. Bu aşamada botlar kapalı kalır; bot tokenı veya canlı izin verilmez.</p>
+        <p class="small muted">Sunucu yöneticileri uygulama içi AIC botları oluşturup açıkça etkinleştirebilir. Botlar yalnızca @botadı ile etiketlenince bağlı AI modelin üzerinden yanıt verir; moderasyon yetkileri uyarı/öneriyle sınırlıdır.</p>
         <label class="field">Sunucu<select id="aicBotServer"><option value="">Sunucular yükleniyor…</option></select></label>
         <label class="field">Bot adı<input id="aicBotName" maxlength="64" placeholder="Örn. AIC Moderasyon"></label>
         <label class="field">Görevi<textarea id="aicBotPurpose" maxlength="600" rows="2" placeholder="Sunucuda hangi işi yapacağını açıkla."></textarea></label>
@@ -917,6 +917,13 @@ function bind() {
   setupAicOrb();
 
   $('aicBotServer').addEventListener('change', loadAicBotBlueprints);
+  $('aicBotList').addEventListener('click', async e=>{
+    const b=e.target.closest('[data-aic-bot-toggle]');if(!b)return;
+    const enabled=b.dataset.enabled==='true';
+    if(!confirm(enabled?'Bu botu sunucuda etkinleştirmek istiyor musun? Yalnızca @botadı ile etiketlenince yanıt verir; mesaj silme veya ceza uygulamaz.':'Bu botu durdurmak istiyor musun?'))return;
+    try{await aicCoreCall('bots.set_enabled',{id:b.dataset.aicBotToggle,enabled,confirmed:true});await loadAicBotBlueprints();toast(enabled?'Sunucu botu etkinleştirildi.':'Sunucu botu durduruldu.');}
+    catch(err){toast('Bot ayarı değiştirilemedi: '+err.message);}
+  });
   $('aicMemoryList').addEventListener('click', async e => {
     const b=e.target.closest('[data-aic-memory-delete]');if(!b)return;
     try{await aicCoreCall('memory.delete',{id:b.dataset.aicMemoryDelete});await loadAicCorePanel();toast('Hafıza notu silindi.');}catch(err){toast('Silinemedi: '+err.message);}
@@ -1855,8 +1862,10 @@ async function loadAicBotServers() {
 }
 async function loadAicBotBlueprints() {
   const serverId=$('aicBotServer')?.value;if(!serverId)return;
-  try{const d=await aicCoreCall('bots.list',{server_id:serverId});$('aicBotList').innerHTML=(d.blueprints||[]).map(b=>'<article class="studio-selected-tool"><span><b>'+esc(b.name)+'</b><br><small>'+esc(b.purpose)+'</small><br><small>'+esc((b.capabilities||[]).join(' · '))+'</small></span><span class="studio-tag pending">Taslak · Kapalı</span></article>').join('')||'<div class="empty">Bu sunucuda bot taslağı yok.</div>';}
-  catch(e){$('aicBotList').textContent=e.message;}
+  try{
+    const d=await aicCoreCall('bots.list',{server_id:serverId});
+    $('aicBotList').innerHTML=(d.blueprints||[]).map(b=>'<article class="studio-selected-tool"><span><b>'+esc(b.name)+'</b><br><small>'+esc(b.purpose)+'</small><br><small>'+esc((b.capabilities||[]).join(' · '))+'</small></span><span class="studio-tag '+(b.enabled?'ready':'pending')+'">'+(b.enabled?'Aktif':'Kapalı')+'</span><button type="button" data-aic-bot-toggle="'+esc(b.id)+'" data-enabled="'+(!b.enabled)+'">'+(b.enabled?'Durdur':'Etkinleştir')+'</button></article>').join('')||'<div class="empty">Bu sunucuda bot taslağı yok.</div>';
+  }catch(e){$('aicBotList').textContent=e.message;}
 }
 async function saveAicMemory() {
   try{await aicCoreCall('memory.save',{memory_type:$('aicMemoryType').value,content:$('aicMemoryInput').value,importance:3});$('aicMemoryInput').value='';toast('Not AIC hafızasına kaydedildi.');await loadAicCorePanel();}
@@ -2295,17 +2304,40 @@ async function loadAicServerMessages() {
   const target = $('serverMessageList');
   target.innerHTML = '<div class="empty">Mesajlar yükleniyor...</div>';
   const {data,error} = await sb.from('aic_server_messages')
-    .select('id,sender_id,content,created_at')
+    .select('id,sender_id,sender_kind,sender_label,content,created_at')
     .eq('channel_id',activeServerChannelId)
     .order('created_at',{ascending:true})
     .limit(100);
   if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
   target.innerHTML = data && data.length ? data.map(m => {
     const mine = m.sender_id === session.user.id;
-    return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (mine ? 'Sen' : 'Üye') + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
+    return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (m.sender_kind==='bot' ? '🤖 '+esc(m.sender_label||'AIC Bot') : (mine ? 'Sen' : 'Üye')) + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
   }).join('') : '<div class="empty">Henüz mesaj yok.</div>';
 }
 
+async function runAicServerBots(userContent) {
+  if(!activeServerId||!activeServerChannelId||!session||!betaAccess)return;
+  try{
+    const {bots=[]}=await aicCoreCall('bots.active',{server_id:activeServerId});
+    if(!bots.length)return;
+    const lower=userContent.toLocaleLowerCase('tr-TR');
+    let selected=bots.filter(bot=>lower.includes('@'+String(bot.name||'').toLocaleLowerCase('tr-TR')));
+    if(!selected.length&&/@aic\b/i.test(userContent))selected=bots.slice(0,1);
+    if(!selected.length)return;
+    if(!aiModelsLoaded)await loadAiModels();
+    if(!aiModelsLoaded||!$('aiModelSelect')?.value){toast('Bot etkin; yanıt için önce AI Çalışma Alanı’nda bir model bağla.');return;}
+    const {data:recent}=await sb.from('aic_server_messages').select('sender_kind,sender_label,content').eq('channel_id',activeServerChannelId).order('created_at',{ascending:false}).limit(10);
+    const context=(recent||[]).reverse().map(m=>(m.sender_kind==='bot'?(m.sender_label||'Bot'):'Üye')+': '+m.content).join('\n');
+    for(const bot of selected){
+      const caps=Array.isArray(bot.capabilities)?bot.capabilities.join(', '):'';
+      const prompt='Sunucu içi AIC botu olarak yanıt ver. Bot adı: '+bot.name+'. Amaç: '+bot.purpose+'. Yetkinlikler: '+caps+'. Yalnızca bu kanalda doğrudan sana yöneltilen mesajı yanıtla. Moderasyon/spam/kural filtresi yetkinlikleri yalnızca bilgilendirici uyarı ve öneri içindir; mesaj silme, kullanıcı susturma, yasaklama veya ceza uyguladığını söyleme. Duyuru oluştururken metin taslağı sun; kendiliğinden yayınlama. Kısa, nazik ve Türkçe yanıt ver.\n\nSon konuşmalar:\n'+context+'\n\nSon mesaj: '+userContent;
+      const result=await runAicModelPrompt(prompt,'community');
+      const {error}=await sb.from('aic_server_messages').insert({channel_id:activeServerChannelId,sender_id:session.user.id,sender_kind:'bot',sender_label:String(bot.name||'AIC Bot').slice(0,64),content:result.answer.slice(0,1800)});
+      if(error)throw error;
+    }
+    await loadAicServerMessages();
+  }catch(e){console.warn('AIC server bot response failed:',e);toast('AIC sunucu botu yanıt veremedi: '+(e.message||'Bağlantı hatası'));}
+}
 async function sendAicServerMessage() {
   if (!activeServerChannelId || !session || !betaAccess) return toast('Önce bir sunucu kanalı seç.');
   const content = $('serverMessageInput').value.trim();
@@ -2315,6 +2347,7 @@ async function sendAicServerMessage() {
   if (error) return toast('Mesaj gönderilemedi: ' + error.message);
   $('serverMessageInput').value = '';
   await loadAicServerMessages();
+  await runAicServerBots(content);
 }
 
 async function leaveAicServer() {
