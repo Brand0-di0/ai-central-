@@ -165,7 +165,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "automation.list") {
     const { data, error } = await admin.from("aic_automation_blueprints")
-      .select("id,name,description,trigger_type,steps,status,enabled,requires_approval,created_at,updated_at")
+      .select("id,name,description,trigger_type,steps,status,enabled,requires_approval,schedule_minutes,next_run_at,last_run_at,model_provider,model_id,created_at,updated_at")
       .eq("user_id", userId).order("updated_at", { ascending: false }).limit(50);
     if (error) return reply({ error: "automation_list_failed" }, 500);
     return reply({ ok: true, automations: data || [] });
@@ -175,15 +175,42 @@ Deno.serve(async (req: Request) => {
     const description = typeof body.description === "string" ? body.description.trim() : "";
     const trigger = String(body.trigger_type || "manual");
     const steps = Array.isArray(body.steps) ? body.steps.slice(0, 12).map((x: unknown) => String(x).trim().slice(0, 300)).filter(Boolean) : [];
+    const scheduleMinutes = Number(body.schedule_minutes || 60);
+    const provider = typeof body.model_provider === "string" ? body.model_provider : "";
+    const modelId = typeof body.model_id === "string" ? body.model_id : "";
     if (name.length < 2 || name.length > 80 || description.length > 1200 ||
-      !["manual","schedule","event"].includes(trigger) || !steps.length) return reply({ error: "invalid_automation_blueprint" }, 400);
+      !["manual","schedule","event"].includes(trigger) || !steps.length ||
+      (trigger === "schedule" && (!([60,360,720,1440].includes(scheduleMinutes)) || !["openai","anthropic","gemini","openrouter"].includes(provider) || !/^[a-z0-9._:/-]{2,180}$/i.test(modelId)))) return reply({ error: "invalid_automation_blueprint" }, 400);
     const { data, error } = await admin.from("aic_automation_blueprints")
-      .insert({ user_id: userId, name, description, trigger_type: trigger, steps, status: "draft", enabled: false, requires_approval: true })
-      .select("id,name,description,trigger_type,steps,status,enabled,requires_approval,created_at").single();
+      .insert({ user_id: userId, name, description, trigger_type: trigger, steps, status: "draft", enabled: false, requires_approval: true,
+        schedule_minutes: trigger === "schedule" ? scheduleMinutes : null,
+        model_provider: trigger === "schedule" ? provider : null, model_id: trigger === "schedule" ? modelId : null })
+      .select("id,name,description,trigger_type,steps,status,enabled,requires_approval,schedule_minutes,model_provider,model_id,created_at").single();
     if (error) return reply({ error: "automation_create_failed" }, 500);
     await audit(admin, userId, "automation.blueprint.created", "AIC automation blueprint created.", "automation", data.id);
-    return reply({ ok: true, automation: data, note: "Draft only. No schedule or automation runner was activated." });
+    return reply({ ok: true, automation: data, note: trigger === "schedule" ? "Schedule draft saved disabled. A server manager/user must validate and explicitly enable it." : "Draft only. No automation runner was activated." });
   }
+  if (action === "automation.set_enabled") {
+    const id = String(body.id || "");
+    const enabled = body.enabled === true;
+    if (!uuid.test(id) || typeof body.enabled !== "boolean" || body.confirmed !== true) return reply({ error: "explicit_confirmation_required" }, 400);
+    const { data: blueprint, error: readError } = await admin.from("aic_automation_blueprints")
+      .select("id,name,trigger_type,status,schedule_minutes,model_provider,model_id").eq("id", id).eq("user_id", userId).maybeSingle();
+    if (readError || !blueprint) return reply({ error: "automation_not_found" }, 404);
+    if (enabled && (blueprint.trigger_type !== "schedule" || blueprint.status !== "validated" || !blueprint.schedule_minutes || !blueprint.model_provider || !blueprint.model_id)) {
+      return reply({ error: "scheduled_automation_not_ready" }, 409);
+    }
+    const nextRun = enabled ? new Date(Date.now() + Number(blueprint.schedule_minutes) * 60000).toISOString() : null;
+    const { data, error } = await admin.from("aic_automation_blueprints")
+      .update({ enabled, requires_approval: !enabled, next_run_at: nextRun, updated_at: new Date().toISOString() })
+      .eq("id", id).eq("user_id", userId)
+      .select("id,name,enabled,next_run_at,schedule_minutes").single();
+    if (error) return reply({ error: "automation_toggle_failed" }, 500);
+    await audit(admin, userId, enabled ? "automation.schedule.enabled" : "automation.schedule.disabled",
+      enabled ? "User explicitly enabled a scheduled AIC report workflow." : "User disabled a scheduled AIC workflow.", "automation", id);
+    return reply({ ok: true, automation: data, note: enabled ? "Scheduled report workflow enabled. It only generates private reports using the selected user-owned provider key; no external actions are performed." : "Scheduled workflow disabled." });
+  }
+
   if (action === "automation.runs.list") {
     const automationId = String(body.automation_id || "");
     if (!uuid.test(automationId)) return reply({ error: "valid_automation_id_required" }, 400);
@@ -221,17 +248,19 @@ Deno.serve(async (req: Request) => {
   if (action === "automation.validate") {
     const id = String(body.id || "");
     if (!uuid.test(id)) return reply({ error: "valid_automation_id_required" }, 400);
-    const { data, error } = await admin.from("aic_automation_blueprints").select("id,steps")
+    const { data, error } = await admin.from("aic_automation_blueprints")
+      .select("id,steps,trigger_type,schedule_minutes,model_provider,model_id")
       .eq("id", id).eq("user_id", userId).maybeSingle();
     if (error) return reply({ error: "automation_validation_failed" }, 500);
     if (!data) return reply({ error: "automation_not_found" }, 404);
     const valid = Array.isArray(data.steps) && data.steps.length > 0 && data.steps.length <= 12 &&
-      data.steps.every((x: unknown) => typeof x === "string" && x.length > 0 && x.length <= 300);
+      data.steps.every((x: unknown) => typeof x === "string" && x.length > 0 && x.length <= 300) &&
+      (data.trigger_type === "manual" || (data.trigger_type === "schedule" && [60,360,720,1440].includes(Number(data.schedule_minutes)) && !!data.model_provider && !!data.model_id));
     const { error: updateError } = await admin.from("aic_automation_blueprints")
       .update({ status: valid ? "validated" : "draft", updated_at: new Date().toISOString() })
       .eq("id", id).eq("user_id", userId);
     if (updateError) return reply({ error: "automation_validation_save_failed" }, 500);
-    return reply({ ok: true, valid, status: valid ? "validated" : "draft", note: "Structure validation only; the automation was not executed." });
+    return reply({ ok: true, valid, status: valid ? "validated" : "draft", note: valid ? "Workflow structure validated. Manual runs generate reports; scheduled runs require explicit enablement." : "Check steps and schedule/model settings. Event triggers are not supported in this release." });
   }
   if (action === "change.records.list") {
     if (!isOwner) return reply({ error: "owner_only" }, 403);
