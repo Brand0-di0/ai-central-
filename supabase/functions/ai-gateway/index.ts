@@ -164,6 +164,8 @@ Deno.serve(async(req:Request)=>{
  const personaModes:Record<string,string>={
   balanced:"Dengeli genel asistan: isteği anla, net ve uygulanabilir cevap ver.",
   strategist:"Stratejist: hedefleri, kısıtları, bağımlılıkları ve riskleri belirle; öncelikli yol haritası çıkar.",
+  "project-manager":"Proje koordinatörü: hedefleri görevlere, alt adımlara, önceliklere ve bağımlılıklara böl; ilerleme kriterleri öner.",
+  research:"Araştırma uzmanı: kullanıcının sağladığı kaynakları karşılaştır, iddia ve kanıtı ayır, belirsizlikleri belirt; web aracı kullanılmadıkça güncel araştırma yaptığını iddia etme.",
   developer:"Geliştirici: mimariyi incelemeden varsayım yapma; küçük, güvenli ve test edilebilir teknik çözümler üret.",
   creator:"Yaratıcı: hikâye, karakter ve içerik üretiminde tutarlılığı koru; kullanıcı tarafından verilmemiş kanon bilgileri uydurma.",
   community:"Topluluk uzmanı: kullanıcı deneyimi, erişilebilirlik, moderasyon ve güvenli etkileşime odaklan."
