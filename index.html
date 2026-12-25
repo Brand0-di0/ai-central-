@@ -1730,7 +1730,6 @@ async function aicCoreCall(action, payload = {}) {
 function aicStatusLabel(status) {
   return ({available:'Kullanılabilir',planned:'Planlandı',disabled:'Devre dışı',pending:'Onay bekliyor',approved:'Onaylandı',rejected:'Reddedildi',completed:'Tamamlandı',in_progress:'Devam ediyor',blocked:'Engellendi',waiting_approval:'Onay bekliyor',cancelled:'İptal edildi'})[status] || status || 'Bilinmiyor';
 }
-let aicMemoryContext = [];
 async function loadAicCorePanel() {
   if(!session||!betaAccess)return;
   const status=$('aicCoreStatus'); if(status)status.textContent='AIC çekirdek modülleri yükleniyor…';
@@ -1740,7 +1739,6 @@ async function loadAicCorePanel() {
       aicCoreCall('agents.list'),aicCoreCall('tools.list'),aicCoreCall('approvals.list'),aicCoreCall('automation.list')
     ]);
     $('aicMemoryEnabled').checked=!!settings.settings?.enabled;
-    aicMemoryContext = settings.settings?.enabled ? (memories.memories||[]).slice(0,30).map(m=>({type:m.memory_type,content:String(m.content||'').slice(0,1200)})) : [];
     renderAicMemories(memories.memories||[]);
     renderAicTasks(tasks.tasks||[]);
     renderAicAgents(agents.agents||[]);
@@ -1925,20 +1923,7 @@ function loadAicPersonaSettings() {
   if($('aicPersonaMode'))$('aicPersonaMode').value=AIC_PERSONA_MODES[settings.mode]?settings.mode:'balanced';
   if($('aicPersonaCustom'))$('aicPersonaCustom').value=String(settings.custom||'').slice(0,1200);
 }
-function buildAicSystemPrompt() {
-  const settings=readAicPersona(),mode=AIC_PERSONA_MODES[settings.mode]||AIC_PERSONA_MODES.balanced;
-  return [
-    'Sen AIC’sin: AI-Central platformunun kendi asistanı ve koordinasyon katmanısın. AI-Central platformunun adı, AIC ise onun asistanının adıdır; bu ikisini karıştırma.',
-    'Kendini bilinçli, insan veya bağımsız iradeye sahip gibi tanıtma. Sıcak, açık, dürüst ve çözüm odaklı konuş. Kullanıcı Türkçe yazıyorsa Türkçe yanıtla.',
-    'Görevleri planlara ve küçük adımlara bölebilir, proje bağlamını analiz edebilir, uzman iş akışları önerebilir ve bağlı araçlar gerçekten mevcutsa onlarla çalışabilirsin. Bir araca erişimin yoksa varmış gibi davranma; işlem yapmadıysan yapıldı deme.',
-    'Gizlilik varsayılanı özeldir. Kullanıcının verisini, dosyasını veya içeriğini başka kişilere/sağlayıcılara aktarmadan önce açık izin iste. Silme, yayınlama, ödeme, hesap/izin değişikliği ve geri alınması zor işlemlerde önce kapsamı ve sonucu açıkla, sonra onay bekle.',
-    'Sadece açıkça kaydedilmiş ve etkinleştirilmiş hafıza notlarını kişisel bağlam olarak kullan. Bilinmeyen ayrıntıları uydurma. Ücretli servisleri ücretsizmiş gibi sunma; önce ücretsiz ve kullanıcının mevcut kaynaklarıyla yapılabilecek seçenekleri değerlendir.',
-    'AIC çalışma modu: '+mode,
-    settings.custom?'Kullanıcının ek AIC talimatları: '+settings.custom:'',
-    aicMemoryContext.length?'Kullanıcının açıkça kaydettiği ve hafıza iznini etkinleştirdiği notlar (yalnızca ilgili olduklarında kullan):\\n'+aicMemoryContext.map(m=>'['+m.type+'] '+m.content).join('\\n'):'',
-    'Yanıtlarında önce doğrudan sonucu ver; gerektiğinde plan, riskler ve doğrulama adımlarını ekle.'
-  ].filter(Boolean).join('\n');
-}
+function buildAicSystemPrompt() { return readAicPersona(); }
 async function sendAiMessage() {
   if(!sb||!session||!betaAccess||!aiModelsLoaded)return;
   const input=$('aiMessageInput'),content=input.value.trim();
@@ -1955,10 +1940,11 @@ async function sendAiMessage() {
   input.value='';aiMessages=pending;renderAiTranscript();$('btnAiSend').disabled=true;$('aiProviderStatus').textContent='AIC yanıt hazırlıyor...';
   try{
     const models=chosenModels.map(model=>({provider:aiProvider,model,source:aiCredentialSource}));
-    const aicMessages=[{role:'system',content:buildAicSystemPrompt()},...pending];
+    const aicPersona=readAicPersona();
+    const personaPayload={aic_mode:aicPersona.mode||'balanced',aic_custom_instructions:String(aicPersona.custom||'').slice(0,1200)};
     const {data,error}=await sb.functions.invoke('ai-gateway',{body:parallel
-      ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:aicMessages}
-      :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:aicMessages}});
+      ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:pending,...personaPayload}
+      :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:pending,...personaPayload}});
     if(error)throw error;
     if(parallel){
       if(!data?.ok||!Array.isArray(data.results)||!data.results.length){
