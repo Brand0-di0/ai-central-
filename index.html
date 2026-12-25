@@ -106,6 +106,13 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 @media(prefers-reduced-motion:no-preference){#aicOrb .aic-orb-core{animation:aicPulse 3.5s ease-in-out infinite}@keyframes aicPulse{50%{transform:scale(1.2);opacity:.78}}}
  .nav-voice-link{display:block;width:100%;text-align:left;text-decoration:none;background:transparent;border:0;color:#aab7c6;margin:2px 0;padding:10px 14px;border-radius:10px;font:inherit}.nav-voice-link:hover{background:#1b2636;color:var(--accent)}
 </style>
+<style id="aic-identity-styles">
+.aic-identity-card{border-color:#7669b45c;background:radial-gradient(circle at 90% 0%,#7b6bd326,transparent 34%),linear-gradient(145deg,#151d2b,#101722)}
+.aic-identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0}
+.aic-identity-grid .rail-card{background:#0d1522}
+.aic-persona-controls{padding:13px;border:1px solid #8b7cff44;border-radius:15px;background:#0c1420}
+@media(max-width:560px){.aic-identity-grid{grid-template-columns:1fr}}
+</style>
 <style id="social-density-refresh">
 .social-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:155px;padding:24px 26px;margin:4px 0 15px;overflow:hidden;border:1px solid #7867aa66;border-radius:22px;background:radial-gradient(circle at 82% 20%,#67d3c126,transparent 27%),linear-gradient(115deg,#211b3b,#17243a 65%,#123039)}
 .social-banner h2{font-size:clamp(23px,3.7vw,34px);letter-spacing:-.035em;margin:8px 0 6px}.social-banner p{color:#b0bad0;margin:0;max-width:560px;font-size:13px}.eyebrow{font-size:10px;letter-spacing:.19em;font-weight:800;color:#b6a5ff}
@@ -181,6 +188,40 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   </section>
 
   <section class="page" id="page-workspace">
+    <div class="card aic-identity-card" id="aicIdentityCard">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><div class="eyebrow">AI-CENTRAL'IN KENDİ ASİSTANI</div><h2 style="margin:5px 0">✦ AIC Zekâ ve Kişilik Merkezi</h2></div>
+        <span class="model-count">AIC · Aktif</span>
+      </div>
+      <p class="small muted">AIC, AI-Central platformunun kendi asistanıdır. ChatGPT, Gemini ve Claude ise bağladığın harici modellerdir. AIC; hedeflerini planlar, işleri parçalara ayırır, proje bağlamını kullanır ve önemli değişikliklerden önce onay ister.</p>
+      <div class="aic-identity-grid">
+        <div class="rail-card"><b>🧠 Planla ve koordine et</b><p>Hedefleri görevlere, kontrol listelerine ve uygulanabilir adımlara dönüştürür.</p></div>
+        <div class="rail-card"><b>🛡️ Güvenlik ve izin</b><p>Veri paylaşımı, yayınlama, silme ve riskli işlemler için açık onay ister.</p></div>
+        <div class="rail-card"><b>🧩 Uzman ekip</b><p>Araştırma, yazılım, yaratıcı üretim ve topluluk işleri için uzman akışları.</p></div>
+        <div class="rail-card"><b>🗂️ Proje hafızası</b><p>Yalnızca etkinleştirdiğin ve kaydettiğin notları kullanır; istediğinde silebilirsin.</p></div>
+      </div>
+      <div class="aic-persona-controls">
+        <label class="field">AIC çalışma modu
+          <select id="aicPersonaMode">
+            <option value="balanced">Dengeli · Genel AIC</option>
+            <option value="strategist">Stratejist · Planlama ve karar desteği</option>
+            <option value="developer">Geliştirici · Kod ve teknik işler</option>
+            <option value="creator">Yaratıcı · Hikâye, manga ve içerik</option>
+            <option value="community">Topluluk · Sosyal alan ve moderasyon</option>
+          </select>
+        </label>
+        <label class="field">AIC için ek çalışma talimatların
+          <textarea id="aicPersonaCustom" rows="3" maxlength="1200" placeholder="Örn. Önce ücretsiz çözümleri değerlendir; yapamayacağın bir şeyi yapılmış gibi gösterme."></textarea>
+        </label>
+        <button type="button" class="primary" id="btnSaveAicPersona">AIC ayarlarını kaydet</button>
+        <span class="small muted" id="aicPersonaStatus">AIC kişilik ayarları bu cihazda saklanır.</span>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button type="button" data-aic-jump="aicCorePanel">Zekâ merkezini aç</button>
+        <button type="button" id="btnAicStartChat">AIC ile konuş</button>
+        <button type="button" id="btnAicStartVoice">Sesli konuş</button>
+      </div>
+    </div>
     <div class="card">
       <h3>✧ AI Çalışma Alanı</h3>
       <p class="muted">AIC, desteklenen sağlayıcılarda kendi hesabını veya API erişimini kullanır. Hesap aboneliği ile API faturalandırması birbirinden ayrı tutulur.</p>
@@ -864,6 +905,11 @@ function bind() {
   $('btnGuardianSaveSettings').addEventListener('click', saveGuardianSettings);
 
   $('btnAicVoice').addEventListener('click', startAicVoice);
+  loadAicPersonaSettings();
+  $('btnSaveAicPersona').addEventListener('click', saveAicPersonaSettings);
+  $('btnAicStartChat').addEventListener('click',()=>{go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);});
+  $('btnAicStartVoice').addEventListener('click',()=>{go('workspace');startAicVoice();});
+  document.querySelectorAll('[data-aic-jump]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.aicJump)?.scrollIntoView({behavior:'smooth',block:'start'})));
   setupAicOrb();
 
   $('aicBotServer').addEventListener('change', loadAicBotBlueprints);
@@ -1855,6 +1901,41 @@ function setupAicOrb() {
   $('aicOrbNewChat').addEventListener('click',()=>{menu.hidden=true;go('workspace');startNewAiChat();});
 }
 
+const AIC_PERSONA_STORAGE_KEY = 'aic_persona_v1';
+const AIC_PERSONA_MODES = {
+  balanced: 'Dengeli genel asistan gibi davran. Önce isteği anla, sonra net ve uygulanabilir cevap ver.',
+  strategist: 'Stratejist gibi davran. Hedefi, kısıtları, bağımlılıkları ve riskleri belirle; öncelikli bir yol haritası çıkar.',
+  developer: 'Kıdemli yazılım yardımcısı gibi davran. Mevcut mimariyi incelemeden varsayım yapma; küçük, güvenli ve test edilebilir değişiklikler öner.',
+  creator: 'Yaratıcı üretim ortağı gibi davran. Karakter, dünya ve anlatı tutarlılığını koru; kullanıcı tarafından verilmemiş kanon bilgileri uydurma.',
+  community: 'Topluluk ürün yöneticisi gibi davran. Kullanıcı deneyimi, güvenlik, moderasyon, erişilebilirlik ve gerçek kullanıcı etkileşimine odaklan.'
+};
+function readAicPersona() {
+  try { return JSON.parse(localStorage.getItem(AIC_PERSONA_STORAGE_KEY)||'{}'); } catch { return {}; }
+}
+function saveAicPersonaSettings() {
+  const settings={mode:$('aicPersonaMode').value||'balanced',custom:$('aicPersonaCustom').value.trim().slice(0,1200)};
+  localStorage.setItem(AIC_PERSONA_STORAGE_KEY,JSON.stringify(settings));
+  $('aicPersonaStatus').textContent='Kaydedildi · '+new Date().toLocaleString('tr-TR');
+  toast('AIC çalışma ayarları bu cihaza kaydedildi.');
+}
+function loadAicPersonaSettings() {
+  const settings=readAicPersona();
+  if($('aicPersonaMode'))$('aicPersonaMode').value=AIC_PERSONA_MODES[settings.mode]?settings.mode:'balanced';
+  if($('aicPersonaCustom'))$('aicPersonaCustom').value=String(settings.custom||'').slice(0,1200);
+}
+function buildAicSystemPrompt() {
+  const settings=readAicPersona(),mode=AIC_PERSONA_MODES[settings.mode]||AIC_PERSONA_MODES.balanced;
+  return [
+    'Sen AIC’sin: AI-Central platformunun kendi asistanı ve koordinasyon katmanısın. AI-Central platformunun adı, AIC ise onun asistanının adıdır; bu ikisini karıştırma.',
+    'Kendini bilinçli, insan veya bağımsız iradeye sahip gibi tanıtma. Sıcak, açık, dürüst ve çözüm odaklı konuş. Kullanıcı Türkçe yazıyorsa Türkçe yanıtla.',
+    'Görevleri planlara ve küçük adımlara bölebilir, proje bağlamını analiz edebilir, uzman iş akışları önerebilir ve bağlı araçlar gerçekten mevcutsa onlarla çalışabilirsin. Bir araca erişimin yoksa varmış gibi davranma; işlem yapmadıysan yapıldı deme.',
+    'Gizlilik varsayılanı özeldir. Kullanıcının verisini, dosyasını veya içeriğini başka kişilere/sağlayıcılara aktarmadan önce açık izin iste. Silme, yayınlama, ödeme, hesap/izin değişikliği ve geri alınması zor işlemlerde önce kapsamı ve sonucu açıkla, sonra onay bekle.',
+    'Sadece açıkça kaydedilmiş ve etkinleştirilmiş hafıza notlarını kişisel bağlam olarak kullan. Bilinmeyen ayrıntıları uydurma. Ücretli servisleri ücretsizmiş gibi sunma; önce ücretsiz ve kullanıcının mevcut kaynaklarıyla yapılabilecek seçenekleri değerlendir.',
+    'AIC çalışma modu: '+mode,
+    settings.custom?'Kullanıcının ek AIC talimatları: '+settings.custom:'',
+    'Yanıtlarında önce doğrudan sonucu ver; gerektiğinde plan, riskler ve doğrulama adımlarını ekle.'
+  ].filter(Boolean).join('\n');
+}
 async function sendAiMessage() {
   if(!sb||!session||!betaAccess||!aiModelsLoaded)return;
   const input=$('aiMessageInput'),content=input.value.trim();
@@ -1871,9 +1952,10 @@ async function sendAiMessage() {
   input.value='';aiMessages=pending;renderAiTranscript();$('btnAiSend').disabled=true;$('aiProviderStatus').textContent='AIC yanıt hazırlıyor...';
   try{
     const models=chosenModels.map(model=>({provider:aiProvider,model,source:aiCredentialSource}));
+    const aicMessages=[{role:'system',content:buildAicSystemPrompt()},...pending];
     const {data,error}=await sb.functions.invoke('ai-gateway',{body:parallel
-      ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:pending}
-      :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:pending}});
+      ?{action:'parallel',provider:aiProvider,source:aiCredentialSource,models,messages:aicMessages}
+      :{action:'chat',provider:aiProvider,source:aiCredentialSource,model:chosenModels[0],messages:aicMessages}});
     if(error)throw error;
     if(parallel){
       if(!data?.ok||!Array.isArray(data.results)||!data.results.length){
