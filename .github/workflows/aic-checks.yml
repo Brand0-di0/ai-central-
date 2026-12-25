@@ -33,3 +33,7 @@ jobs:
         run: deno check supabase/functions/ai-chat/index.ts
       - name: Type-check multi-provider AI gateway
         run: deno check supabase/functions/ai-gateway/index.ts
+      - name: Type-check AIC core service
+        run: deno check supabase/functions/aic-core/index.ts
+      - name: Type-check scheduled automation worker
+        run: deno check supabase/functions/aic-automation-worker/index.ts
