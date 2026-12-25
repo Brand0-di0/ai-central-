@@ -106,6 +106,16 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 @media(prefers-reduced-motion:no-preference){#aicOrb .aic-orb-core{animation:aicPulse 3.5s ease-in-out infinite}@keyframes aicPulse{50%{transform:scale(1.2);opacity:.78}}}
  .nav-voice-link{display:block;width:100%;text-align:left;text-decoration:none;background:transparent;border:0;color:#aab7c6;margin:2px 0;padding:10px 14px;border-radius:10px;font:inherit}.nav-voice-link:hover{background:#1b2636;color:var(--accent)}
 </style>
+<style id="social-density-refresh">
+.social-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:155px;padding:24px 26px;margin:4px 0 15px;overflow:hidden;border:1px solid #7867aa66;border-radius:22px;background:radial-gradient(circle at 82% 20%,#67d3c126,transparent 27%),linear-gradient(115deg,#211b3b,#17243a 65%,#123039)}
+.social-banner h2{font-size:clamp(23px,3.7vw,34px);letter-spacing:-.035em;margin:8px 0 6px}.social-banner p{color:#b0bad0;margin:0;max-width:560px;font-size:13px}.eyebrow{font-size:10px;letter-spacing:.19em;font-weight:800;color:#b6a5ff}
+.social-banner-mark{width:82px;height:82px;flex:none;border-radius:26px;display:grid;place-items:center;font-size:38px;color:#d7d0ff;background:linear-gradient(145deg,#b4a0ff33,#59cec41a);border:1px solid #beb4ff40;box-shadow:0 0 45px #8f7ae52e;transform:rotate(7deg)}
+.story-rail{display:flex;gap:10px;overflow-x:auto;padding:3px 2px 15px;margin-bottom:8px}.story-tile{min-width:88px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 8px;border:1px solid #8c9ac226;border-radius:16px;background:linear-gradient(150deg,#151d30,#101624)}.story-ring{width:47px;height:47px;border-radius:50%;display:grid;place-items:center;font-size:19px;color:#d8d0ff;background:linear-gradient(145deg,#5b4c9e,#246b72);border:2px solid #b3a4f5;box-shadow:0 0 0 3px #20233b}.story-tile b{font-size:11px}.story-tile small{font-size:9px;color:#8996af}
+.community-rails,.server-rails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.rail-card{padding:16px;border:1px solid #8c9ac226;border-radius:17px;background:linear-gradient(145deg,#151e30,#101623)}.rail-card h3{font-size:15px;margin:8px 0}.rail-card p{font-size:12px;color:#9ba7bd;line-height:1.65;margin:0}.topic-chip-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.topic-chip-list span,.market-category-rail i{font-style:normal;font-size:10px;padding:7px 9px;border:1px solid #38415b;border-radius:30px;background:#1a2134;color:#c7c1e8}.rail-action{width:100%;text-align:left;margin-top:12px;border:1px solid #8c9ac22b;background:#151d2d;color:#c9c2f7;border-radius:12px;padding:11px;font-size:12px}.channel-preview{display:grid;gap:7px;margin-top:10px;color:#aab5ca;font-size:12px}.channel-preview span{padding:8px 10px;background:#0d1421;border-radius:9px}
+.market-category-rail{display:flex;align-items:center;gap:8px;overflow:auto;padding:3px 0 15px;white-space:nowrap}.market-category-rail span{font-size:11px;color:#9ba7bd;font-weight:700;margin-right:4px}
+#page-community #postList,#page-servers #serverDirectory,#page-messages #conversationList,#page-friends #friendSearchResults,#page-friends #friendList,#page-projects #projectList{background:linear-gradient(145deg,#141c2c,#0e1522);border-color:#8c9ac226;border-radius:18px;padding:16px}
+@media(max-width:560px){.social-banner{min-height:140px;padding:19px 17px;border-radius:18px}.social-banner h2{font-size:24px;max-width:90%}.social-banner p{font-size:12px;max-width:90%}.social-banner-mark{width:62px;height:62px;border-radius:20px;font-size:29px;opacity:.8}.community-rails,.server-rails{grid-template-columns:1fr}.story-tile{min-width:82px}}
+</style>
 </head>
 <body>
 
@@ -522,6 +532,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   </section>
 
   <section class="page" id="page-community">
+    <div class="social-banner"><div><span class="eyebrow">AI-C SOCIAL</span><h2>Topluluğun nabzı burada.</h2><p>Üreticileri takip et, fikirlerini paylaş, projeler üzerine konuş.</p></div><div class="social-banner-mark">◎</div></div><div class="story-rail"><div class="story-tile"><span class="story-ring">＋</span><b>Hikâyeler</b><small>Yakında</small></div><div class="story-tile"><span class="story-ring">✦</span><b>Üretim</b><small>Topluluk konusu</small></div><div class="story-tile"><span class="story-ring">⌘</span><b>Yapay zekâ</b><small>Topluluk konusu</small></div><div class="story-tile"><span class="story-ring">🎮</span><b>Oyun</b><small>Topluluk konusu</small></div><div class="story-tile"><span class="story-ring">✎</span><b>Sanat</b><small>Topluluk konusu</small></div></div><div class="community-rails"><div class="rail-card"><span class="eyebrow">KEŞFET</span><h3>Konuşma başlıkları</h3><div class="topic-chip-list"><span># AIÜretim</span><span># OyunGeliştirme</span><span># Tourus</span><span># Tasarım</span><span># Kodlama</span></div></div><div class="rail-card"><span class="eyebrow">TOPLULUK</span><h3>Paylaş, keşfet, birlikte üret.</h3><p>Gönderiler gerçek hesaplardan gelir. Akışta henüz içerik yoksa burada boş demo kullanıcılar gösterilmez.</p><button class="rail-action" data-page="servers">Sunucuları keşfet →</button></div></div>
     <div class="card">
       <h3>Gönderi paylaş</h3>
       <textarea id="postInput" maxlength="800" placeholder="Aklındaki fikri paylaş..." disabled></textarea>
@@ -576,6 +587,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 
 
   <section class="page" id="page-projects">
+    <div class="social-banner"><div><span class="eyebrow">CREATOR MARKET</span><h2>Fikirden ürüne, üreticiden üreticiye.</h2><p>Yapay zekâ araçlarını, oyunları, çizgi romanları ve bağımsız projeleri keşfet.</p></div><div class="social-banner-mark">✧</div></div><div class="market-category-rail"><span>Keşif alanları</span><i>AI araçları</i><i>Oyun</i><i>Manga & çizgi roman</i><i>Yazılım</i><i>3D & tasarım</i><i>Eğitim</i></div>
     <div class="card">
       <h3>✧ AI-C Proje Pazarı</h3>
       <p class="muted">Oyunlar, yapay zekâ projeleri, web uygulamaları, manga, animasyon, 3D çalışmalar ve daha fazlasını keşfet.</p>
@@ -618,6 +630,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   </section>
 
   <section class="page" id="page-friends">
+    <div class="social-banner"><div><span class="eyebrow">YOUR NETWORK</span><h2>İyi fikirler birlikte büyür.</h2><p>Yeni üreticiler keşfet, arkadaşlık kur ve birlikte projeler geliştir.</p></div><div class="social-banner-mark">♧</div></div><div class="rail-card"><span class="eyebrow">AI-C NETWORK</span><h3>Birlikte daha fazlası</h3><p>Arkadaşlarını bul, kabul edilmiş bağlantılarınla mesajlaş ve topluluklarda buluş.</p></div>
     <div class="card">
       <h3>♧ Arkadaş bul</h3>
       <p class="small muted">Kullanıcı adını arat. Yalnızca görünürlüğü herkese açık profiller listelenir.</p>
@@ -636,6 +649,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   </section>
 
   <section class="page" id="page-messages">
+    <div class="social-banner"><div><span class="eyebrow">DIRECT MESSAGES</span><h2>Konuşmaların tek yerde.</h2><p>Arkadaşlarınla özel sohbet et, dosya paylaş ve kaldığın yerden devam et.</p></div><div class="social-banner-mark">✉</div></div><div class="rail-card"><span class="eyebrow">GİZLİ SOHBET</span><p>Mesajların yalnızca sohbet katılımcılarına açıktır. Arkadaşlarını bulmak için <a href="#" data-page="friends">Arkadaşlar</a> alanını kullan.</p></div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <h3>✉ Mesajlar</h3><button id="btnReloadConversations">Yenile</button>
@@ -657,6 +671,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
   </section>
 
   <section class="page" id="page-servers">
+    <div class="social-banner"><div><span class="eyebrow">AI-C COMMUNITIES</span><h2>Bir sunucu seç. Kendi alanını kur.</h2><p>Konulara göre topluluklara katıl, kanallarda sohbet et ve birlikte üret.</p></div><div class="social-banner-mark">▦</div></div><div class="server-rails"><div class="rail-card"><span class="eyebrow">KANAL FİKİRLERİ</span><h3>Sunucunu düzenle</h3><div class="channel-preview"><span># genel-sohbet</span><span># duyurular</span><span># proje-paylaşımı</span><span># yardım</span><span>Sesli odalar · yakında</span></div></div><div class="rail-card"><span class="eyebrow">TOPLULUK REHBERİ</span><h3>Birlikte üret</h3><p>Bir konu seç, kanallarını düzenle ve üyelerini davet et. Sunucu ve üyelik bilgileri gerçek veritabanından yüklenir.</p></div></div>
     <div class="card">
       <h3>▦ Sunucular</h3>
       <p class="small muted">Topluluk sunucularına katıl veya kendi sunucunu oluştur. Sunucular beta üyelerine açıktır.</p>
