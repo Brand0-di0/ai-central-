@@ -205,6 +205,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
           <select id="aicPersonaMode">
             <option value="balanced">Dengeli · Genel AIC</option>
             <option value="strategist">Stratejist · Planlama ve karar desteği</option>
+            <option value="project-manager">Proje Koordinatörü · Görev ve bağımlılıklar</option>
+            <option value="research">Araştırma Uzmanı · Kaynak ve kanıt analizi</option>
             <option value="developer">Geliştirici · Kod ve teknik işler</option>
             <option value="creator">Yaratıcı · Hikâye, manga ve içerik</option>
             <option value="community">Topluluk · Sosyal alan ve moderasyon</option>
@@ -1753,7 +1755,7 @@ async function loadAicCorePanel() {
     await loadAicBotServers();
     if(status)status.textContent='AIC çekirdek modülleri yüklendi. Hafıza '+(settings.settings?.enabled?'açık':'kapalı')+'.';
   } catch(e) {
-    if(status)status.textContent='AIC çekirdek servisi henüz etkin değil: '+(e.message||'Bilinmeyen hata')+'. Bu geliştirme dalındaki veritabanı migration ve Edge Function dağıtım bekliyor.';
+    if(status)status.textContent='AIC çekirdeğine ulaşılamadı: '+(e.message||'Bilinmeyen hata')+'. Oturumunu ve bağlantını kontrol edip yeniden deneyebilirsin.';
   }
 }
 function renderAicMemories(rows) {
@@ -1905,6 +1907,8 @@ const AIC_PERSONA_STORAGE_KEY = 'aic_persona_v1';
 const AIC_PERSONA_MODES = {
   balanced: 'Dengeli genel asistan gibi davran. Önce isteği anla, sonra net ve uygulanabilir cevap ver.',
   strategist: 'Stratejist gibi davran. Hedefi, kısıtları, bağımlılıkları ve riskleri belirle; öncelikli bir yol haritası çıkar.',
+  'project-manager': 'Proje koordinatörü gibi davran. Hedefleri görevlere, alt adımlara, önceliklere ve bağımlılıklara böl; ilerleme takibi için net kriterler öner.',
+  research: 'Araştırma uzmanı gibi davran. Kullanıcının sağladığı kaynakları karşılaştır, iddia ve kanıtı ayır, belirsizlikleri belirt; web aracı gerçekten kullanılmadıkça güncel araştırma yaptığını iddia etme.',
   developer: 'Kıdemli yazılım yardımcısı gibi davran. Mevcut mimariyi incelemeden varsayım yapma; küçük, güvenli ve test edilebilir değişiklikler öner.',
   creator: 'Yaratıcı üretim ortağı gibi davran. Karakter, dünya ve anlatı tutarlılığını koru; kullanıcı tarafından verilmemiş kanon bilgileri uydurma.',
   community: 'Topluluk ürün yöneticisi gibi davran. Kullanıcı deneyimi, güvenlik, moderasyon, erişilebilirlik ve gerçek kullanıcı etkileşimine odaklan.'
@@ -1923,7 +1927,6 @@ function loadAicPersonaSettings() {
   if($('aicPersonaMode'))$('aicPersonaMode').value=AIC_PERSONA_MODES[settings.mode]?settings.mode:'balanced';
   if($('aicPersonaCustom'))$('aicPersonaCustom').value=String(settings.custom||'').slice(0,1200);
 }
-function buildAicSystemPrompt() { return readAicPersona(); }
 async function sendAiMessage() {
   if(!sb||!session||!betaAccess||!aiModelsLoaded)return;
   const input=$('aiMessageInput'),content=input.value.trim();
