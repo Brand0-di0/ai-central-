@@ -1730,6 +1730,7 @@ async function aicCoreCall(action, payload = {}) {
 function aicStatusLabel(status) {
   return ({available:'Kullanılabilir',planned:'Planlandı',disabled:'Devre dışı',pending:'Onay bekliyor',approved:'Onaylandı',rejected:'Reddedildi',completed:'Tamamlandı',in_progress:'Devam ediyor',blocked:'Engellendi',waiting_approval:'Onay bekliyor',cancelled:'İptal edildi'})[status] || status || 'Bilinmiyor';
 }
+let aicMemoryContext = [];
 async function loadAicCorePanel() {
   if(!session||!betaAccess)return;
   const status=$('aicCoreStatus'); if(status)status.textContent='AIC çekirdek modülleri yükleniyor…';
@@ -1739,6 +1740,7 @@ async function loadAicCorePanel() {
       aicCoreCall('agents.list'),aicCoreCall('tools.list'),aicCoreCall('approvals.list'),aicCoreCall('automation.list')
     ]);
     $('aicMemoryEnabled').checked=!!settings.settings?.enabled;
+    aicMemoryContext = settings.settings?.enabled ? (memories.memories||[]).slice(0,30).map(m=>({type:m.memory_type,content:String(m.content||'').slice(0,1200)})) : [];
     renderAicMemories(memories.memories||[]);
     renderAicTasks(tasks.tasks||[]);
     renderAicAgents(agents.agents||[]);
@@ -1933,6 +1935,7 @@ function buildAicSystemPrompt() {
     'Sadece açıkça kaydedilmiş ve etkinleştirilmiş hafıza notlarını kişisel bağlam olarak kullan. Bilinmeyen ayrıntıları uydurma. Ücretli servisleri ücretsizmiş gibi sunma; önce ücretsiz ve kullanıcının mevcut kaynaklarıyla yapılabilecek seçenekleri değerlendir.',
     'AIC çalışma modu: '+mode,
     settings.custom?'Kullanıcının ek AIC talimatları: '+settings.custom:'',
+    aicMemoryContext.length?'Kullanıcının açıkça kaydettiği ve hafıza iznini etkinleştirdiği notlar (yalnızca ilgili olduklarında kullan):\\n'+aicMemoryContext.map(m=>'['+m.type+'] '+m.content).join('\\n'):'',
     'Yanıtlarında önce doğrudan sonucu ver; gerektiğinde plan, riskler ve doğrulama adımlarını ekle.'
   ].filter(Boolean).join('\n');
 }
