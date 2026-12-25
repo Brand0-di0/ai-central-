@@ -303,6 +303,36 @@ Deno.serve(async (req: Request) => {
     return reply({ ok: true, events: data || [] });
   }
 
+  if (action === "bots.active") {
+    const serverId = String(body.server_id || "");
+    if (!uuid.test(serverId)) return reply({ error: "valid_server_id_required" }, 400);
+    const { data: membership, error: memberError } = await admin.from("aic_server_members")
+      .select("role").eq("server_id", serverId).eq("user_id", userId).maybeSingle();
+    if (memberError || !membership) return reply({ error: "server_membership_required" }, 403);
+    const { data, error } = await admin.from("aic_server_bot_configs")
+      .select("id,name,purpose,capabilities,created_by")
+      .eq("server_id", serverId).eq("enabled", true).limit(10);
+    if (error) return reply({ error: "active_bots_read_failed" }, 500);
+    return reply({ ok: true, bots: data || [] });
+  }
+  if (action === "bots.set_enabled") {
+    const id = String(body.id || "");
+    const enabled = body.enabled === true;
+    if (!uuid.test(id) || typeof body.enabled !== "boolean" || body.confirmed !== true) return reply({ error: "explicit_confirmation_required" }, 400);
+    const { data: bot, error: botError } = await admin.from("aic_server_bot_configs")
+      .select("id,server_id,name,created_by,enabled").eq("id", id).maybeSingle();
+    if (botError || !bot) return reply({ error: "bot_not_found" }, 404);
+    const { data: membership, error: memberError } = await admin.from("aic_server_members")
+      .select("role").eq("server_id", bot.server_id).eq("user_id", userId).maybeSingle();
+    if (memberError || !membership || !["owner","admin"].includes(membership.role)) return reply({ error: "server_manager_required" }, 403);
+    const { data, error } = await admin.from("aic_server_bot_configs")
+      .update({ enabled, requires_owner_approval: !enabled, updated_at: new Date().toISOString() })
+      .eq("id", id).select("id,name,enabled,requires_owner_approval,updated_at").single();
+    if (error) return reply({ error: "bot_update_failed" }, 500);
+    await audit(admin, userId, enabled ? "bot.enabled" : "bot.disabled", enabled ? "In-app server bot enabled by a server manager." : "In-app server bot disabled by a server manager.", "server_bot", id, { server_id: bot.server_id });
+    return reply({ ok: true, bot: data, note: enabled ? "Bot only replies when directly mentioned. It cannot delete messages, mute members, or take moderation actions." : "Bot disabled." });
+  }
+
   if (action === "bots.list" || action === "bots.create") {
     const serverId = String(body.server_id || "");
     if (!uuid.test(serverId)) return reply({ error: "valid_server_id_required" }, 400);
@@ -314,7 +344,7 @@ Deno.serve(async (req: Request) => {
         .select("id,name,purpose,capabilities,enabled,requires_owner_approval,created_at,updated_at")
         .eq("server_id", serverId).order("created_at", { ascending: false }).limit(50);
       if (error) return reply({ error: "bot_blueprints_read_failed" }, 500);
-      return reply({ ok: true, blueprints: data || [], note: "Blueprints only; no bot process is running." });
+      return reply({ ok: true, blueprints: data || [], note: "In-app bots can be enabled by a server manager. They respond only to direct mentions and do not perform enforcement actions." });
     }
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const purpose = typeof body.purpose === "string" ? body.purpose.trim() : "";
@@ -326,7 +356,7 @@ Deno.serve(async (req: Request) => {
       .select("id,name,purpose,capabilities,enabled,requires_owner_approval,created_at").single();
     if (error) return reply({ error: "bot_blueprint_create_failed" }, 500);
     await audit(admin, userId, "bot.blueprint.created", "Server bot blueprint created.", "server_bot", data.id, { server_id: serverId });
-    return reply({ ok: true, blueprint: data, note: "Blueprint saved disabled. No bot token or live permissions were created." });
+    return reply({ ok: true, blueprint: data, note: "Blueprint saved disabled. A server manager must explicitly enable it before it can respond to direct mentions." });
   }
 
   return reply({ error: "unsupported_action" }, 400);
