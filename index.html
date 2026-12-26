@@ -1405,7 +1405,7 @@ async function createBetaAccount() {
     $('betaSignupPass').value = '';
     return toast('Bu parola bilinen veri sızıntılarında bulunmuş. Farklı ve benzersiz bir parola seç.');
   }
-  const {data, error} = await sb.auth.signUp({email, password});
+  const {data, error} = await sb.auth.signUp({email, password, options: { emailRedirectTo: 'https://brand0-di0.github.io/ai-central-/' }});
   $('btnSignup').disabled = false;
   if (error) return toast('Hesap oluşturulamadı: ' + error.message);
   $('betaSignupPass').value = '';
