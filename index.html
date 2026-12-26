@@ -176,6 +176,8 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <button class="primary" id="btnLogin">Giriş yap</button>
       <label class="field">Yeni hesap için parola<input id="betaSignupPass" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></label>
       <button id="btnSignup">Hesap oluştur (beta onayı gerekir)</button>
+      <button type="button" id="btnResendConfirmation">Doğrulama e-postasını yeniden gönder</button>
+      <p class="small muted">E-posta gelmiyorsa birkaç kez art arda deneme yapma. Gönderim servisi kısıtlıysa SMTP yapılandırması gerekir.</p>
       <button id="btnBetaLogout" class="hide">Bu hesaptan çıkış yap</button>
       <button id="btnOwnerAdmin" class="hide">AI-C Yönetim Paneli</button>
       <p class="small muted">Hesap oluşturabilirsin; ancak topluluğa giriş için AI-C kurucusunun beta onayı gerekir. Parolanı kimseyle paylaşma.</p>
@@ -876,6 +878,7 @@ function bind() {
   $('btnImportSettings').addEventListener('click', importAicSettings);
   $('btnLogin').addEventListener('click', login);
   $('btnSignup').addEventListener('click', createBetaAccount);
+  $('btnResendConfirmation').addEventListener('click', resendConfirmationEmail);
   $('btnBetaLogout').addEventListener('click', logout);
   $('btnOwnerAdmin').addEventListener('click', () => go('beta-admin'));
   $('btnOwnerAdminAccount').addEventListener('click', () => go('beta-admin'));
@@ -1405,7 +1408,7 @@ async function createBetaAccount() {
     $('betaSignupPass').value = '';
     return toast('Bu parola bilinen veri sızıntılarında bulunmuş. Farklı ve benzersiz bir parola seç.');
   }
-  const {data, error} = await sb.auth.signUp({email, password, options: { emailRedirectTo: 'https://brand0-di0.github.io/ai-central-/' }});
+  const {data, error} = await sb.auth.signUp({email, password, options: { emailRedirectTo: window.location.origin + window.location.pathname }});
   $('btnSignup').disabled = false;
   if (error) return toast('Hesap oluşturulamadı: ' + error.message);
   $('betaSignupPass').value = '';
@@ -1413,6 +1416,37 @@ async function createBetaAccount() {
     toast('Hesap oluşturuldu. Erişim için kurucu beta onayı bekleniyor.');
   } else {
     toast('Hesap oluşturuldu. E-postanı doğrula; ardından kurucu beta onayı gerekecek.');
+  }
+}
+
+async function resendConfirmationEmail() {
+  if (!sb) return toast('Bağlantı ayarlı değil.');
+  const email = $('betaLoginEmail').value.trim().toLowerCase();
+  if (!email) return toast('Önce e-posta alanına kayıt olduğun adresi yaz.');
+  const button = $('btnResendConfirmation');
+  button.disabled = true;
+  try {
+    const { error } = await sb.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname }
+    });
+    if (error) {
+      const message = String(error.message || '');
+      if (/rate|too many|frequency/i.test(message)) {
+        toast('Çok sık e-posta istendi. Bir süre bekleyip tekrar dene.');
+      } else if (/already confirmed/i.test(message)) {
+        toast('Bu e-posta zaten doğrulanmış. Giriş yapmayı dene.');
+      } else {
+        toast('Doğrulama e-postası gönderilemedi: ' + message);
+      }
+    } else {
+      toast('Yeniden gönderim isteği alındı. Gelen kutusu ve Spam klasörünü kontrol et.');
+    }
+  } catch (error) {
+    toast('E-posta isteği tamamlanamadı: ' + (error.message || 'Bilinmeyen hata'));
+  } finally {
+    button.disabled = false;
   }
 }
 
