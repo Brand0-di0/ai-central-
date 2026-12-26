@@ -1,11 +1,14 @@
 # AIC Core Foundation
 
-## Beta rollout status (2026-12-25)
+## Live deployment status (2026-12-26)
 
-- The additive database migration `aic_core_foundation` and follow-up `aic_core_rls_hardening` are applied to the AI-Central Supabase beta project.
-- Edge Functions `aic-core` (JWT verification enabled), `ai-gateway` and `system-guardian` are deployed to that project.
-- The frontend changes are held in the `aic-core-foundation` pull request until the web beta update is merged and its Pages deployment is verified.
-- Live provider response tests remain unavailable until a user provider connection is configured.
+- The additive migrations `aic_core_foundation` and `aic_core_rls_hardening` are present in the live AI-Central Supabase project.
+- Live Edge Functions: `aic-core` v4 (JWT verification enabled), `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, and `system-guardian` v17.
+- The AIC frontend is present in the `main` branch. GitHub Pages deployment and the AIC frontend-check workflow both succeeded for commit `a46d2152c7cc9f2e2594d036316b7cf59ec3383e` on 2026-12-26.
+- Implemented and deployed: AIC identity/persona rules, opt-in private memory, task planning and provider-backed task execution, specialist profiles, tool catalog, approval/audit records, report-only automations, draggable orb, browser speech I/O, consent-based screenshot analysis, and mention-triggered in-app server bots.
+- Runtime constraints: specialist profiles are modes/profiles, not independent agents; tool catalog entries marked planned are not connected tools; automations generate reports only; server bots reply to direct mentions and cannot perform moderation enforcement; no general web research, repository editing, arbitrary code execution, production repair, or autonomous deployment is enabled.
+- Live provider generation still requires an eligible user-owned or platform-managed provider credential. No provider credential was exposed or tested during this review.
+- Remaining release gates: authenticated founder-session smoke test, two-account end-to-end testing, live provider-generation test, and remaining Auth/security review. Do not declare the wider beta ready until these pass.
 
 This branch prepares the next AIC layer for AI-Central. AI-Central is the platform; AIC (AI Central Intelligence) is its native assistant and coordination layer.
 
