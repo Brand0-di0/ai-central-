@@ -4,11 +4,15 @@
 
 AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
-## Current deployment snapshot — 2026-12-23
+## Current deployment snapshot — 2026-12-26
 
-The closed-beta app and backend foundations are deployed. The canonical hourly System Guardian schedule runs through Supabase pg_cron with a Vault-held secret; GitHub Actions is retained as a manual-only fallback. The community supports likes, comments, follows, notifications, and private image/video uploads. The AI Gateway and AI Chat functions use the locked `aic_owner_identity` row for founder authorization. System Guardian v15 checks 26 core public tables and their RLS posture; its latest live scan completed with zero findings and automatically resolved 68 stale review proposals without applying production changes. The latest frontend CI run passed. The beta is **not yet cleared for a wider tester cohort**: owner-session smoke tests, two-account end-to-end tests, Auth hardening, and a real provider-generation test remain outstanding.
+The closed-beta app, AIC core foundation, and backend services are deployed. The latest GitHub Pages deployment and AIC frontend-check workflow both succeeded for commit `a46d2152c7cc9f2e2594d036316b7cf59ec3383e`. Live Supabase functions currently include `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, and `beta-admin` v7.
 
-See [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md) for the live verification results, blockers, and exact stop point. AIC's actual intelligence/personality implementation has deliberately not started.
+AIC now has a distinct system identity and operating rules, provider-backed persona modes, opt-in private memory, task planning and model-backed task execution, specialist profiles, a capability-accurate tool catalog, approval records, audit history, report-only automation, a draggable orb, browser speech input/output, consent-based screen analysis, and mention-triggered in-app server bots. The multi-provider gateway supports OpenAI, Anthropic, Gemini, and OpenRouter, subject to a valid user-owned or platform-managed provider credential and provider eligibility.
+
+These capabilities must not be overstated: specialist profiles are not independent agent runtimes; AIC does not yet have general web research, repository/code editing, an automated test runner, autonomous external tool execution, or production repair/deployment. Scheduled automations generate private reports only. Server bots reply to direct mentions but cannot enforce moderation. Provider-backed features cannot be live-tested until an eligible provider connection is configured.
+
+The wider beta is **not yet cleared**. Founder-session and two-account end-to-end tests, provider-generation tests, and remaining Auth/security checks still require verification. See [AIC Core status](docs/AIC-CORE.md), [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md), and [Closed Beta Test Matrix](docs/CLOSED-BETA-TEST-MATRIX.md).
 
 
 ## Multi-provider AI gateway
