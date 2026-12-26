@@ -1217,13 +1217,6 @@ function renderAuth() {
     : (isAicOwner ? 'Plan: Süresiz kurucu erişimi ve tekil ana yönetici yetkisi.' : 'Plan: Beta erişimi');
   $('btnOwnerAdmin').classList.toggle('hide', !isAicOwner);
   $('btnOwnerAdminAccount').classList.toggle('hide', !isAicOwner);
-  if (session?.user?.email?.toLowerCase()==='isimsizronin@gmail.com') {
-    const list=getSavedAccounts();
-    if(!list.some(x=>x.email.toLowerCase()==='isimsizronin@gmail.com')) {
-      list.unshift({email:'isimsizronin@gmail.com',alias:'Ronin · Seri yayın hesabı',lastUsed:new Date().toISOString()});
-      localStorage.setItem(ACCOUNT_LIST_KEY,JSON.stringify(list.slice(0,8)));
-    }
-  }
   renderSavedAccounts();
   $('profileGuest').classList.toggle('hide', !on);
   $('profileForm').classList.toggle('hide', !on);
@@ -1359,9 +1352,16 @@ async function loadBetaFeedback() {
 
 async function login() {
   if (!sb) return toast('Bağlantı ayarlı değil.');
-  const {error} = await sb.auth.signInWithPassword({email: $('betaLoginEmail').value.trim(), password: $('betaLoginPass').value});
+  const email = $('betaLoginEmail').value.trim().toLowerCase();
+  const {error} = await sb.auth.signInWithPassword({email, password: $('betaLoginPass').value});
   if (error) return toast(/confirm/i.test(error.message) ? 'Önce e-postanı doğrula.' : 'Giriş yapılamadı: ' + error.message);
-  toast('Giriş yapıldı.');
+  // Remember only the account identifier on this device; never persist passwords or tokens here.
+  const list = getSavedAccounts().filter(x => x.email.toLowerCase() !== email);
+  list.unshift({email, alias: email.split('@')[0], lastUsed: new Date().toISOString()});
+  localStorage.setItem(ACCOUNT_LIST_KEY, JSON.stringify(list.slice(0,8)));
+  renderSavedAccounts();
+  $('betaLoginPass').value = '';
+  toast('Giriş yapıldı. Hesap bu cihazın kayıtlı hesaplarına eklendi.');
 }
 
 
