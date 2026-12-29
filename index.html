@@ -548,7 +548,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         </div>
         <button class="primary" id="btnGuardianScan">Şimdi tara</button>
         <p class="small muted" id="guardianStatus">Saatlik otomatik tarama Supabase pg_cron üzerinden çalışır. GitHub Actions yalnızca manuel yedek tarama içindir.</p>
-        <h3>Kurucu bildirimleri</h3>
+        <div class="row" style="justify-content:space-between;align-items:center"><h3>Kurucu bildirimleri</h3><button type="button" id="btnMarkGuardianAlertsRead">Tümünü okundu işaretle</button></div>
         <div id="guardianOwnerAlerts" class="card"><div class="empty">Bildirimleri yükle.</div></div>
         <div id="guardianRuns" class="card"><div class="empty">Henüz tarama raporu yok.</div></div>
         <h3>Bulunan sorunlar</h3>
@@ -903,6 +903,7 @@ function bind() {
   $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
   $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
+  $('btnMarkGuardianAlertsRead').addEventListener('click', markGuardianAlertsRead);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
   $('btnAiSend').addEventListener('click', sendAiMessage);
   $('btnAicCoreRefresh').addEventListener('click', loadAicCorePanel);
@@ -2230,6 +2231,21 @@ async function loadGuardianReports() {
     );
   } catch (e) {
     $('guardianStatus').textContent = 'Guardian raporları alınamadı: ' + (e.message || 'Bilinmeyen hata');
+  }
+}
+
+async function markGuardianAlertsRead(){
+  if(!session||!isAicOwner)return toast('Bildirimleri yalnızca kurucu işaretleyebilir.');
+  const button=$('btnMarkGuardianAlertsRead');
+  button.disabled=true;
+  try{
+    const data=await guardianCall({action:'mark_alerts_read'});
+    toast((data.updated||0)+' bildirim okundu olarak işaretlendi.');
+    await loadGuardianReports();
+  }catch(e){
+    toast('Bildirimler güncellenemedi: '+(e.message||'Bilinmeyen hata'));
+  }finally{
+    button.disabled=false;
   }
 }
 
