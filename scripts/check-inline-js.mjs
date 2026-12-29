@@ -200,3 +200,14 @@ assert.match(automationWorker, /select\("id,user_id,name,description,steps,sched
 assert.match(automationWorker, /eq\("next_run_at",job\.next_run_at\)/, 'Scheduled worker must claim only the exact due schedule row it read.');
 assert.match(automationWorker, /eq\("next_run_at",leaseUntil\)/, 'Scheduled worker must only finalize the lease it successfully claimed.');
 assert.match(automationWorker, /already_claimed/, 'Concurrent duplicate workers must skip jobs claimed by another invocation.');
+
+const serverAttachmentMigration = readFileSync('supabase/migrations/20261230120000_aic_server_message_attachments.sql', 'utf8');
+assert.match(html, /id="serverMessageFile"/, 'Server chat must expose a file attachment input.');
+assert.match(html, /async function sendAicServerFile\(/, 'Server chat must upload private file attachments.');
+assert.match(html, /aic-server-files/, 'Server chat files must use a dedicated private storage bucket.');
+assert.match(html, /create_aic_server_attachment_message/, 'Server attachments must create a message and metadata through the guarded RPC.');
+assert.match(html, /aic_server_message_attachments/, 'Server chat must load message attachment metadata.');
+assert.match(serverAttachmentMigration, /alter table public\.aic_server_message_attachments enable row level security/, 'Server attachment metadata must have RLS enabled.');
+assert.match(serverAttachmentMigration, /Server members can read private files/, 'Only server members may read private server files.');
+assert.match(serverAttachmentMigration, /Members can attach files to their own messages/, 'Only members may attach files to their own server messages.');
+assert.match(serverAttachmentMigration, /p_size_bytes not between 1 and 8388608/, 'Server attachment size must be validated by the database.');
