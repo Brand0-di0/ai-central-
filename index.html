@@ -105,6 +105,14 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 .aic-orb-menu button{white-space:nowrap;text-align:left}
 @media(prefers-reduced-motion:no-preference){#aicOrb .aic-orb-core{animation:aicPulse 3.5s ease-in-out infinite}@keyframes aicPulse{50%{transform:scale(1.2);opacity:.78}}}
  .nav-voice-link{display:block;width:100%;text-align:left;text-decoration:none;background:transparent;border:0;color:#aab7c6;margin:2px 0;padding:10px 14px;border-radius:10px;font:inherit}.nav-voice-link:hover{background:#1b2636;color:var(--accent)}
+
+.short-video-feed{display:grid;gap:16px;scroll-snap-type:y proximity}
+.short-video-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;scroll-snap-align:start;overflow:hidden}
+.short-video-card video{display:block;width:100%;max-height:min(72dvh,760px);aspect-ratio:9/16;object-fit:contain;background:#05070b;border-radius:14px;margin:10px auto}
+.short-video-card .video-copy{overflow-wrap:anywhere}
+.short-video-card .row{gap:8px}
+@media(min-width:700px){.short-video-feed{max-width:520px;margin:0 auto}.short-video-card video{max-height:760px}}
+
 </style>
 <style id="aic-identity-styles">
 .aic-identity-card{border-color:#7669b45c;background:radial-gradient(circle at 90% 0%,#7b6bd326,transparent 34%),linear-gradient(145deg,#151d2b,#101722)}
@@ -141,6 +149,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button data-page="pricing">✦ Planlar</button>
     <button data-page="profile">♙ Profilim</button>
     <button data-page="community">◎ Topluluk</button>
+    <button data-page="reels">▶ Kısa videolar</button>
     <button data-page="feedback">✎ Beta geri bildirimi</button>
     <button data-page="customize">✦ Arayüz</button>
     <div class="navlabel">Üretim ve keşif</div>
@@ -596,6 +605,12 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button id="btnReload">Yenile</button>
   </section>
 
+  <section class="page" id="page-reels">
+    <div class="social-banner"><div><span class="eyebrow">AI-C VIDEO</span><h2>Kısa videoları keşfet.</h2><p>Toplulukta paylaşılan videoları dikey akışta izle. Yeni video yüklemek için Topluluk alanını kullan.</p></div><div class="social-banner-mark">▶</div></div>
+    <div class="row" style="justify-content:space-between;margin:12px 0"><span class="small muted" id="shortVideoCount">Video akışı</span><button type="button" id="btnReloadShortVideos">Yenile</button></div>
+    <div id="shortVideoFeed" class="short-video-feed"><div class="empty">Videolar yükleniyor...</div></div>
+  </section>
+
   <section class="page" id="page-feedback">
     <div class="card">
       <h3>✎ Beta geri bildirimi</h3>
@@ -794,7 +809,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', pricing: 'Planlar', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular', data: 'Verilerim'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', pricing: 'Planlar', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', reels: 'Kısa videolar', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular', data: 'Verilerim'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -1018,6 +1033,13 @@ function bind() {
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnUploadAvatar').addEventListener('click', uploadProfileAvatar);
   $('btnPost').addEventListener('click', addPost);
+  $('shortVideoFeed').addEventListener('click', async e => {
+    const like=e.target.closest('[data-like]'),repost=e.target.closest('[data-repost]'),comments=e.target.closest('[data-comments]'),send=e.target.closest('[data-send-comment]');
+    if(like){await togglePostLike(like.dataset.like);await loadShortVideoFeed();}
+    else if(repost){await togglePostRepost(repost.dataset.repost);await loadShortVideoFeed();}
+    else if(comments){await loadPostComments(comments.dataset.comments);}
+    else if(send){await sendPostComment(send.dataset.sendComment);await loadPostComments(send.dataset.sendComment);await loadShortVideoFeed();}
+  });
   $('postList').addEventListener('click', e => {
     const like=e.target.closest('[data-like]'), repost=e.target.closest('[data-repost]'), follow=e.target.closest('[data-follow]'), comments=e.target.closest('[data-comments]'), send=e.target.closest('[data-send-comment]'), del=e.target.closest('[data-del]');
     if(like)togglePostLike(like.dataset.like);
@@ -1032,6 +1054,7 @@ function bind() {
     if(repost)togglePostRepost(repost.dataset.repost);
   });
   $('btnReload').addEventListener('click', loadPosts);
+  $('btnReloadShortVideos').addEventListener('click', loadShortVideoFeed);
   $('btnNotifications').addEventListener('click', () => { const p=$('notificationPanel'); if(p.hidden)loadNotifications(); else p.hidden=true; });
   $('btnFriendSearch').addEventListener('click', searchAicUsers);
   $('friendSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchAicUsers(); });
@@ -2748,6 +2771,38 @@ async function loadHomePosts(){
   const enriched=await enrichPosts(list);
   $('homePosts').innerHTML=enriched.length?enriched.map(p=>postHtml(p,names,false)).join(''):'<div class="empty">Henüz gönderi yok.</div>';
 }
+
+async function loadShortVideoFeed(){
+  if(!session||!betaAccess){$('shortVideoFeed').innerHTML='<div class="empty">Video akışını görmek için beta hesabınla giriş yapmalısın.</div>';return;}
+  const target=$('shortVideoFeed');
+  target.innerHTML='<div class="empty">Videolar yükleniyor...</div>';
+  const {data,error}=await sb.from('posts')
+    .select('id,user_id,content,created_at,media_path,media_type')
+    .eq('media_type','video').not('media_path','is',null)
+    .order('created_at',{ascending:false}).limit(60);
+  if(error){target.innerHTML='<div class="empty">Video akışı yüklenemedi: '+esc(error.message)+'</div>';return;}
+  const rows=data||[];
+  if(!rows.length){$('shortVideoCount').textContent='0 video';target.innerHTML='<div class="empty">Henüz kısa video paylaşılmamış. İlk videoyu Topluluk alanından paylaşabilirsin.</div>';return;}
+  const ids=[...new Set(rows.map(p=>p.user_id))],names={};
+  if(ids.length){
+    const people=await sb.from('profiles').select('id,username,display_name').in('id',ids);
+    if(people.error){target.innerHTML='<div class="empty">Video sahipleri yüklenemedi: '+esc(people.error.message)+'</div>';return;}
+    (people.data||[]).forEach(p=>names[p.id]=p);
+  }
+  const enriched=await enrichPosts(rows);
+  $('shortVideoCount').textContent=enriched.length+' video';
+  target.innerHTML=enriched.map(p=>{
+    const person=names[p.user_id],who=person?(person.display_name||('@'+person.username)):'AIC kullanıcısı';
+    const video=p._mediaUrl?'<video controls playsinline preload="metadata" aria-label="'+esc(who)+' tarafından paylaşılan video" src="'+esc(p._mediaUrl)+'"></video>':'<div class="empty">Video şu anda açılamıyor.</div>';
+    return '<article class="short-video-card" data-post-id="'+esc(p.id)+'"><div class="row" style="justify-content:space-between"><b>'+esc(who)+'</b><span class="small muted">'+esc(new Date(p.created_at).toLocaleDateString('tr-TR'))+'</span></div>'+video+
+      (p.content?'<p class="video-copy">'+esc(p.content)+'</p>':'')+
+      '<div class="row">'+
+      '<button data-like="'+esc(p.id)+'" aria-pressed="'+!!p._liked+'">'+(p._liked?'♥ Beğendin':'♡ Beğen')+' · '+(p._likeCount||0)+'</button>'+
+      '<button data-comments="'+esc(p.id)+'">Yorumlar · '+(p._commentCount||0)+'</button>'+
+      '<button data-repost="'+esc(p.id)+'" aria-pressed="'+!!p._reposted+'">'+(p._reposted?'↻ Paylaşımından kaldır':'↻ Yeniden paylaş')+' · '+(p._repostCount||0)+'</button>'+
+      '</div><div class="post-comments" id="comments-'+esc(p.id)+'" hidden></div></article>';
+  }).join('');
+}
 async function addPost(){
   if(!session||!betaAccess)return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
   const content=$('postInput').value.trim().slice(0,800),file=$('postMediaInput').files?.[0];
@@ -2959,6 +3014,7 @@ function go(id) {
   setSide(false);
   window.scrollTo(0, 0);
   if (id === 'community') loadPosts();
+  if (id === 'reels') loadShortVideoFeed();
   if (id === 'home') loadHomePosts();
   if (id === 'pricing') loadPlanCatalog();
   if (id === 'profile') renderProfile();
