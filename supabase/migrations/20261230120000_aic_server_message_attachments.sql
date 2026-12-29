@@ -33,7 +33,7 @@ using (
   (select private.has_beta_access())
   and exists (
     select 1 from public.aic_server_members m
-    where m.server_id=(select c.server_id from public.aic_server_channels c where c.id=channel_id)
+    where m.server_id=(select c.server_id from public.aic_server_channels c where c.id=aic_server_message_attachments.channel_id)
       and m.user_id=(select auth.uid())
   )
 );
@@ -47,7 +47,7 @@ with check (
   and exists (
     select 1 from public.aic_server_messages m
     join public.aic_server_channels c on c.id=m.channel_id
-    where m.id=message_id and m.channel_id=channel_id
+    where m.id=aic_server_message_attachments.message_id and m.channel_id=aic_server_message_attachments.channel_id
       and m.sender_id=(select auth.uid())
       and (select private.is_aic_server_member(c.server_id))
   )
@@ -126,6 +126,7 @@ with check (
     select 1 from public.aic_server_channels c
     where c.id::text=(storage.foldername(name))[1]
       and (select private.is_aic_server_member(c.server_id))
+      and (not c.read_only or (select private.is_aic_server_manager(c.server_id)))
   )
 );
 drop policy if exists "Senders can remove own server files" on storage.objects;
