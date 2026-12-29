@@ -42,12 +42,26 @@ Deno.serve(async(req:Request)=>{
   if(secretError||valid!==true)return reply({error:"scheduled_worker_unauthorized"},401);
   const now=new Date().toISOString();
   const {data:jobs,error}=await admin.from("aic_automation_blueprints")
-    .select("id,user_id,name,description,steps,schedule_minutes,model_provider,model_id")
+    .select("id,user_id,name,description,steps,schedule_minutes,model_provider,model_id,next_run_at")
     .eq("enabled",true).eq("status","validated").eq("trigger_type","schedule").lte("next_run_at",now)
     .order("next_run_at",{ascending:true}).limit(8);
   if(error)return reply({error:"scheduled_jobs_read_failed"},500);
   const results=[];
   for(const job of jobs||[]){
+    // Claim the due row with compare-and-swap. Only one worker can replace the
+    // original due timestamp; a short lease lets a later invocation recover
+    // jobs if this worker exits unexpectedly.
+    const claimedAt=Date.now();
+    const leaseUntil=new Date(claimedAt+5*60*1000+Math.floor(Math.random()*60000)).toISOString();
+    const {data:claim,error:claimError}=await admin.from("aic_automation_blueprints")
+      .update({next_run_at:leaseUntil,updated_at:new Date(claimedAt).toISOString()})
+      .eq("id",job.id).eq("enabled",true).eq("status","validated")
+      .eq("trigger_type","schedule").eq("next_run_at",job.next_run_at)
+      .lte("next_run_at",now).select("id").maybeSingle();
+    if(claimError||!claim){
+      results.push({automation_id:job.id,status:"skipped",reason:claimError?"claim_failed":"already_claimed"});
+      continue;
+    }
     let status:"completed"|"failed"="failed",output="";
     try{
       const provider=job.model_provider as Provider;
@@ -64,10 +78,11 @@ Deno.serve(async(req:Request)=>{
       automation_id:job.id,user_id:job.user_id,status,output,
       model_provider:job.model_provider,model_id:job.model_id
     });
+    const finishedAt=new Date().toISOString();
     const next=new Date(Date.now()+Math.max(60,Number(job.schedule_minutes)||60)*60000).toISOString();
     const {error:updateError}=await admin.from("aic_automation_blueprints").update({
-      last_run_at:new Date().toISOString(),next_run_at:next,updated_at:new Date().toISOString()
-    }).eq("id",job.id).eq("enabled",true);
+      last_run_at:finishedAt,next_run_at:next,updated_at:finishedAt
+    }).eq("id",job.id).eq("enabled",true).eq("next_run_at",leaseUntil);
     await admin.from("aic_audit_events").insert({
       actor_id:job.user_id,event_type:status==="completed"?"automation.schedule.run.completed":"automation.schedule.run.failed",
       target_type:"automation",target_id:job.id,
