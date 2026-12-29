@@ -214,3 +214,6 @@ assert.match(serverAttachmentMigration, /p_size_bytes not between 1 and 8388608/
 
 assert.match(serverAttachmentMigration, /aic_server_message_attachments\.channel_id/, 'Attachment RLS must bind message metadata to its explicit channel.');
 assert.match(serverAttachmentMigration, /not c\.read_only or \(select private\.is_aic_server_manager/, 'Read-only announcement channels must reject member file uploads.');
+
+assert.match(guardian, /"aic_server_message_attachments"/, 'System Guardian must monitor the server attachment metadata table.');
+assert.match(guardian, /getBucket\("aic-server-files"\)/, 'System Guardian must verify that server attachment storage remains private.');
