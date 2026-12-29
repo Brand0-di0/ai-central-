@@ -1038,7 +1038,7 @@ function bind() {
     if(like){await togglePostLike(like.dataset.like);await loadShortVideoFeed();}
     else if(repost){await togglePostRepost(repost.dataset.repost);await loadShortVideoFeed();}
     else if(comments){await loadPostComments(comments.dataset.comments);}
-    else if(send){await sendPostComment(send.dataset.sendComment);await loadPostComments(send.dataset.sendComment);await loadShortVideoFeed();}
+    else if(send){await sendPostComment(send.dataset.sendComment);await loadShortVideoFeed();await loadPostComments(send.dataset.sendComment);}
   });
   $('postList').addEventListener('click', e => {
     const like=e.target.closest('[data-like]'), repost=e.target.closest('[data-repost]'), follow=e.target.closest('[data-follow]'), comments=e.target.closest('[data-comments]'), send=e.target.closest('[data-send-comment]'), del=e.target.closest('[data-del]');
