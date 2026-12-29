@@ -118,6 +118,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_server_members",
     "aic_server_channels",
     "aic_server_messages",
+    "aic_server_message_attachments",
     "aic_ai_conversations",
     "aic_ai_messages",
     "aic_ai_usage_events",
@@ -200,6 +201,18 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
       detail: "community-media deposu bulunamadı veya private/50 MB ayarı doğrulanamadı.",
       recommendation: "Supabase Storage bölümünde community-media deposunun private olduğunu, dosya boyutu sınırını ve nesne RLS politikalarını elle kontrol et.",
       fingerprint: "community-media-bucket-private",
+    });
+  }
+
+  const { data: serverFilesBucket, error: serverFilesBucketError } = await admin.storage.getBucket("aic-server-files");
+  if (serverFilesBucketError || !serverFilesBucket || serverFilesBucket.public || Number(serverFilesBucket.file_size_limit) !== 8388608) {
+    add({
+      severity: "warning",
+      category: "storage",
+      title: "Sunucu eki deposu beklenen özel ayarda değil",
+      detail: "aic-server-files deposu bulunamadı, public durumda veya 8 MB sınırı doğrulanamadı.",
+      recommendation: "Sunucu eki deposunun private olduğunu, 8 MB dosya sınırını ve nesne RLS politikalarını kontrol et.",
+      fingerprint: "server-files-bucket-private",
     });
   }
 
