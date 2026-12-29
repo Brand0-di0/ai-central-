@@ -66,10 +66,12 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Profile editing, public/friends/private visibility, founder-only visibility allowlist, and private visibility-aware profile photo uploads.
 - Server-side username and display-name change limits.
 - Community posts with likes, comments, follow actions, activity notifications, and private image/video uploads (50 MB per file; JPEG/PNG/WebP/GIF/MP4/WebM).
+- A separate vertical short-video feed that reads existing community video posts and supports likes, comments, and reposts.
 - Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
 - AI Workspace parallel responses from up to three verified free models, with atomic rolling-hour quota reservations and private persistent conversation history.
 - Private direct-message file attachments in a non-public Storage bucket, limited to 8 MB and JPEG/PNG/WebP/GIF/PDF/plain text.
 - Hourly System Guardian scheduling through pg_cron + pg_net, with the schedule token stored in Supabase Vault and validated server-side.
+- Scheduled AIC report jobs use a compare-and-swap lease on their due timestamp to avoid duplicate processing by concurrent worker invocations.
 - Friend search against visible public profiles.
 - Friend request send, accept, decline, cancel, and remove flows.
 - Private one-to-one conversations between accepted friends, with RLS-protected message history.
