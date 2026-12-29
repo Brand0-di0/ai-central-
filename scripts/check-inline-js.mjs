@@ -211,3 +211,6 @@ assert.match(serverAttachmentMigration, /alter table public\.aic_server_message_
 assert.match(serverAttachmentMigration, /Server members can read private files/, 'Only server members may read private server files.');
 assert.match(serverAttachmentMigration, /Members can attach files to their own messages/, 'Only members may attach files to their own server messages.');
 assert.match(serverAttachmentMigration, /p_size_bytes not between 1 and 8388608/, 'Server attachment size must be validated by the database.');
+
+assert.match(serverAttachmentMigration, /aic_server_message_attachments\.channel_id/, 'Attachment RLS must bind message metadata to its explicit channel.');
+assert.match(serverAttachmentMigration, /not c\.read_only or \(select private\.is_aic_server_manager/, 'Read-only announcement channels must reject member file uploads.');
