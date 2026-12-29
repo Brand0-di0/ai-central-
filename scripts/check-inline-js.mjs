@@ -183,3 +183,13 @@ assert.match(html, /Ronin · Seri yayın hesabı/, 'Creator publishing account m
 assert.match(betaAdmin, /update_plan_config/, 'Owner-only server must support plan configuration.');
 assert.match(betaAdmin, /sales_enabled = false/, 'Plan edits must never silently enable checkout.');
 assert.match(betaAdmin, /invalid_monthly_price/, 'Plan prices must be validated server-side.');
+
+
+assert.match(html, /reels:\s*'Kısa videolar'/, 'Short-video feed must be registered in the page router.');
+assert.match(html, /id="page-reels"/, 'A dedicated short-video page must exist.');
+assert.match(html, /async function loadShortVideoFeed\(/, 'Short-video feed must load its own video posts.');
+assert.match(html, /\.eq\('media_type','video'\)/, 'Short-video feed must query only video posts.');
+assert.match(html, /id="btnReloadShortVideos"/, 'Short-video feed must be refreshable.');
+assert.match(html, /data-repost=/, 'Video feed must preserve repost interactions.');
+assert.match(html, /aic_friendship_streaks/, 'Friend list must read the mutual friendship streak.');
+assert.match(html, /gün seri \(rekor/, 'Friend list must display the current and longest streak.');
