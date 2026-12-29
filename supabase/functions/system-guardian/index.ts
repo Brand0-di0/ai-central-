@@ -405,7 +405,7 @@ Deno.serve(async (req: Request) => {
     return await runScan(admin, "hourly", ownerConfigured, anonKey || "");
   }
 
-  if (!["run_scan", "list_reports", "review_proposal", "settings_get", "settings_update"].includes(String(action))) {
+  if (!["run_scan", "list_reports", "mark_alerts_read", "review_proposal", "settings_get", "settings_update"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (!anonKey || !ownerConfigured) return json({ error: "owner_setup_required" }, 503);
@@ -452,6 +452,21 @@ Deno.serve(async (req: Request) => {
     if (runs.error || findings.error || proposals.error) return json({ error: "guardian_reports_read_failed" }, 500);
     if (alerts.error) return json({ error: "guardian_alerts_read_failed" }, 500);
     return json({ ok: true, runs: runs.data ?? [], findings: findings.data ?? [], proposals: proposals.data ?? [], alerts: alerts.data ?? [] });
+  }
+
+  if (action === "mark_alerts_read") {
+    const { data, error } = await admin.from("aic_owner_alerts")
+      .update({ read_at: new Date().toISOString() })
+      .eq("owner_id", ownerUserId).is("read_at", null)
+      .select("id");
+    if (error) return json({ error: "guardian_alerts_mark_read_failed" }, 500);
+    await admin.from("aic_audit_events").insert({
+      actor_id: ownerUserId,
+      event_type: "guardian.alerts.marked_read",
+      summary: "Owner marked Guardian alerts as read.",
+      metadata: { updated_count: data?.length ?? 0 },
+    });
+    return json({ ok: true, updated: data?.length ?? 0 });
   }
 
   const proposalId = typeof body.proposal_id === "string" ? body.proposal_id : "";
