@@ -77,6 +77,7 @@ begin
   if p_channel_id is null
      or p_file_name is null or char_length(p_file_name) not between 1 and 180
      or p_size_bytes is null or p_size_bytes not between 1 and 8388608
+     or p_mime_type is null
      or p_mime_type not in ('image/jpeg','image/png','image/webp','image/gif','application/pdf','text/plain')
      or p_object_path is null
      or p_object_path not like p_channel_id::text||'/'||auth.uid()::text||'/%'
