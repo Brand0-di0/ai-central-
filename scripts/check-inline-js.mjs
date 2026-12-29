@@ -193,3 +193,10 @@ assert.match(html, /id="btnReloadShortVideos"/, 'Short-video feed must be refres
 assert.match(html, /data-repost=/, 'Video feed must preserve repost interactions.');
 assert.match(html, /aic_friendship_streaks/, 'Friend list must read the mutual friendship streak.');
 assert.match(html, /gün seri \(rekor/, 'Friend list must display the current and longest streak.');
+
+
+const automationWorker = readFileSync('supabase/functions/aic-automation-worker/index.ts', 'utf8');
+assert.match(automationWorker, /select\("id,user_id,name,description,steps,schedule_minutes,model_provider,model_id,next_run_at"\)/, 'Scheduled worker must read the due timestamp for compare-and-swap claims.');
+assert.match(automationWorker, /eq\("next_run_at",job\.next_run_at\)/, 'Scheduled worker must claim only the exact due schedule row it read.');
+assert.match(automationWorker, /eq\("next_run_at",leaseUntil\)/, 'Scheduled worker must only finalize the lease it successfully claimed.');
+assert.match(automationWorker, /already_claimed/, 'Concurrent duplicate workers must skip jobs claimed by another invocation.');
