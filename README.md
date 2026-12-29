@@ -70,6 +70,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
 - AI Workspace parallel responses from up to three verified free models, with atomic rolling-hour quota reservations and private persistent conversation history.
 - Private direct-message file attachments in a non-public Storage bucket, limited to 8 MB and JPEG/PNG/WebP/GIF/PDF/plain text.
+- Private server-channel file attachments (8 MB; JPEG/PNG/WebP/GIF/PDF/plain text) are implemented on the functional-completion branch with member-scoped RLS; apply the new migration before deploying the frontend.
 - Hourly System Guardian scheduling through pg_cron + pg_net, with the schedule token stored in Supabase Vault and validated server-side.
 - Scheduled AIC report jobs use a compare-and-swap lease on their due timestamp to avoid duplicate processing by concurrent worker invocations.
 - Friend search against visible public profiles.
