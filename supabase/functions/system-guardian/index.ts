@@ -205,7 +205,11 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
   }
 
   const { data: serverFilesBucket, error: serverFilesBucketError } = await admin.storage.getBucket("aic-server-files");
-  if (serverFilesBucketError || !serverFilesBucket || serverFilesBucket.public || Number(serverFilesBucket.file_size_limit) !== 8388608) {
+  const serverFilesMimeTypes = ["image/jpeg","image/png","image/webp","image/gif","application/pdf","text/plain"];
+  const serverFilesMimeTypesValid = Array.isArray(serverFilesBucket?.allowed_mime_types)
+    && serverFilesMimeTypes.every((mime) => serverFilesBucket.allowed_mime_types.includes(mime));
+  if (serverFilesBucketError || !serverFilesBucket || serverFilesBucket.public ||
+      Number(serverFilesBucket.file_size_limit) !== 8388608 || !serverFilesMimeTypesValid) {
     add({
       severity: "warning",
       category: "storage",
