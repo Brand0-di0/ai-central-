@@ -217,3 +217,8 @@ assert.match(serverAttachmentMigration, /not c\.read_only or \(select private\.i
 
 assert.match(guardian, /"aic_server_message_attachments"/, 'System Guardian must monitor the server attachment metadata table.');
 assert.match(guardian, /getBucket\("aic-server-files"\)/, 'System Guardian must verify that server attachment storage remains private.');
+
+assert.match(html, /id="btnMarkGuardianAlertsRead"/, 'Owner Guardian panel must allow marking alerts as read.');
+assert.match(html, /async function markGuardianAlertsRead\(/, 'Owner must be able to mark Guardian alerts as read.');
+assert.match(guardian, /action === "mark_alerts_read"/, 'System Guardian must expose the owner-authenticated mark-read action.');
+assert.match(guardian, /\.eq\("owner_id", ownerUserId\)\.is\("read_at", null\)/, 'Guardian mark-read must be scoped to the verified owner and unread alerts.');
