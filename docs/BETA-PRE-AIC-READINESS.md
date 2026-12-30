@@ -107,9 +107,9 @@ PR #16 is merged into `main` as `625b793db1ffecc529ff8ab8eb71a4975a164e8b`. Main
 
 A fresh comparison of the live Supabase migration history against the `main` branch's `supabase/migrations` directory found:
 
-- 51 migration records live and 43 versioned migration SQL files in the repository.
+- 52 migration records live and 44 versioned migration SQL files in the repository.
 - 9 applied migration names have no matching source file in the repository.
-- 9 same-named migration sources use a different version number than the live migration record, including the new attachment migration whose source timestamp differs from its applied timestamp.
+- 9 same-named migration sources use a different version number than the live migration record, including the attachment migration whose source timestamp differs from its applied timestamp. The new friendship-activity privilege-tightening migration has an exact source/ledger version match.
 - The repository contains an orphaned `20261214000300_owner_private_allowlist.sql` file whose design does not match the current live implementation.
 - The attachment migration is already applied successfully; the mismatch remains a blocker for future schema pushes/replays.
 
