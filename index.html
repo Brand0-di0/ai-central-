@@ -119,6 +119,13 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 .aic-identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0}
 .aic-identity-grid .rail-card{background:#0d1522}
 .aic-persona-controls{padding:13px;border:1px solid #8b7cff44;border-radius:15px;background:#0c1420}
+.aic-orb-settings{display:grid;gap:11px;margin-top:13px;padding:14px;border:1px solid #6b83a044;border-radius:15px;background:linear-gradient(145deg,#101a2a,#0d1521)}
+.aic-orb-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.aic-orb-action-grid .field{margin:0}
+.aic-orb-menu{max-width:min(260px,calc(100vw - 28px));max-height:min(65dvh,420px);overflow:auto}
+.aic-orb-menu-items{display:grid;gap:6px}
+.aic-orb-menu button{width:100%;text-align:left}
+@media(max-width:420px){.aic-orb-action-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.aic-identity-grid{grid-template-columns:1fr}}
 </style>
 <style id="social-density-refresh">
@@ -228,6 +235,31 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         </label>
         <button type="button" class="primary" id="btnSaveAicPersona">AIC ayarlarını kaydet</button>
         <span class="small muted" id="aicPersonaStatus">AIC kişilik ayarları bu cihazda saklanır.</span>
+      </div>
+      <div class="aic-orb-settings" id="aicOrbSettings">
+        <div>
+          <h3 style="margin:0 0 5px">AIC hızlı erişim</h3>
+          <p class="small muted" style="margin:0">Küreyi sürükleyerek ekrandaki yerini değiştir. Basılı tutarak menüyü aç. Dört kısayolu sırala veya kullanmadıklarını kapat.</p>
+        </div>
+        <div class="aic-orb-action-grid">
+          <label class="field">1. kısayol<select id="aicOrbAction1">
+            <option value="voice">Sesli konuş</option><option value="screen">Ekranımı analiz et</option><option value="new-chat">Yeni sohbet</option><option value="workspace">Sohbet alanı</option><option value="page-help">Bu sayfada yardım</option><option value="">Kapalı</option>
+          </select></label>
+          <label class="field">2. kısayol<select id="aicOrbAction2">
+            <option value="voice">Sesli konuş</option><option value="screen">Ekranımı analiz et</option><option value="new-chat">Yeni sohbet</option><option value="workspace">Sohbet alanı</option><option value="page-help">Bu sayfada yardım</option><option value="">Kapalı</option>
+          </select></label>
+          <label class="field">3. kısayol<select id="aicOrbAction3">
+            <option value="voice">Sesli konuş</option><option value="screen">Ekranımı analiz et</option><option value="new-chat">Yeni sohbet</option><option value="workspace">Sohbet alanı</option><option value="page-help">Bu sayfada yardım</option><option value="">Kapalı</option>
+          </select></label>
+          <label class="field">4. kısayol<select id="aicOrbAction4">
+            <option value="voice">Sesli konuş</option><option value="screen">Ekranımı analiz et</option><option value="new-chat">Yeni sohbet</option><option value="workspace">Sohbet alanı</option><option value="page-help">Bu sayfada yardım</option><option value="">Kapalı</option>
+          </select></label>
+        </div>
+        <div class="row">
+          <button type="button" class="primary" id="btnSaveAicOrbSettings">Kısayolları kaydet</button>
+          <button type="button" id="btnResetAicOrbSettings">Varsayılana dön</button>
+        </div>
+        <span class="small muted" id="aicOrbSettingsStatus">Kısayollar ve küre konumu bu cihazda saklanır.</span>
       </div>
       <div class="row" style="margin-top:12px">
         <button type="button" data-aic-jump="aicCorePanel">Zekâ merkezini aç</button>
@@ -940,6 +972,7 @@ function bind() {
   $('btnAicVoice').addEventListener('click', startAicVoice);
   loadAicPersonaSettings();
   $('btnSaveAicPersona').addEventListener('click', saveAicPersonaSettings);
+  loadAicOrbSettings();
   $('btnAicStartChat').addEventListener('click',()=>{go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);});
   $('btnAicStartVoice').addEventListener('click',()=>{go('workspace');startAicVoice();});
   document.querySelectorAll('[data-aic-jump]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.aicJump)?.scrollIntoView({behavior:'smooth',block:'start'})));
@@ -2019,25 +2052,126 @@ async function analyzeAicScreen() {
     else toast('Ekran analizi başarısız: '+(e.message||'Bilinmeyen hata'));
   } finally {if(stream)stream.getTracks().forEach(track=>track.stop());}
 }
-function setupAicOrb() {
-  const orb=$('aicOrb'),wrap=$('aicOrbWrap'),menu=$('aicOrbMenu');if(!orb||!wrap)return;
+const AIC_ORB_STORAGE_KEY='aic_orb_settings_v1';
+const AIC_ORB_POSITION_KEY='aic_orb_position_v1';
+const AIC_ORB_DEFAULT_ACTIONS=['voice','screen','new-chat','page-help'];
+const AIC_ORB_ACTIONS={
+  voice:{label:'🎙️ Sesli konuş',run:()=>{go('workspace');startAicVoice();}},
+  screen:{label:'▣ Ekranımı analiz et',run:()=>{go('workspace');analyzeAicScreen();}},
+  'new-chat':{label:'＋ Yeni sohbet',run:()=>{go('workspace');startNewAiChat();}},
+  workspace:{label:'✦ Sohbet alanı',run:()=>{go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}},
+  'page-help':{label:'❔ Bu sayfada yardım',run:()=>{
+    const pageName=TITLES[currentPage]||'AI Central';
+    go('workspace');
+    setTimeout(()=>{
+      const input=$('aiMessageInput');
+      if(!input)return;
+      input.value='Şu anda AI-Central içinde "'+pageName+'" sayfasındayım. Bu sayfada ne yapabileceğimi anlamama yardım et. Sayfanın özel içeriğini otomatik paylaşma; önce benden hangi ayrıntıya ihtiyacın olduğunu sor.';
+      input.focus();
+    },140);
+  }}
+};
+function readAicOrbSettings(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(AIC_ORB_STORAGE_KEY)||'{}');
+    const actions=Array.isArray(saved.actions)?saved.actions:[...AIC_ORB_DEFAULT_ACTIONS];
+    return {actions:actions.filter((x,i)=>Object.prototype.hasOwnProperty.call(AIC_ORB_ACTIONS,x)&&actions.indexOf(x)===i).slice(0,4)};
+  }catch{return {actions:[...AIC_ORB_DEFAULT_ACTIONS]};}
+}
+function saveAicOrbSettings(){
+  const selected=[1,2,3,4].map(i=>$('aicOrbAction'+i)?.value||'').filter((x,i,a)=>x&&Object.prototype.hasOwnProperty.call(AIC_ORB_ACTIONS,x)&&a.indexOf(x)===i);
+  const settings={actions:selected.slice(0,4)};
+  localStorage.setItem(AIC_ORB_STORAGE_KEY,JSON.stringify(settings));
+  renderAicOrbMenu();
+  $('aicOrbSettingsStatus').textContent='Kaydedildi · '+new Date().toLocaleString('tr-TR');
+  toast('AIC kısayolları kaydedildi.');
+}
+function loadAicOrbSettings(){
+  const settings=readAicOrbSettings();
+  const actions=settings.actions;
+  [1,2,3,4].forEach((slot,i)=>{const el=$('aicOrbAction'+slot);if(el)el.value=actions[i]||'';});
+  renderAicOrbMenu();
+}
+function renderAicOrbMenu(){
+  const target=$('aicOrbMenuItems');if(!target)return;
+  const actions=readAicOrbSettings().actions;
+  target.innerHTML=actions.length?actions.map(action=>'<button type="button" data-aic-orb-action="'+action+'">'+esc(AIC_ORB_ACTIONS[action].label)+'</button>').join(''):'<div class="small muted">Henüz kısayol seçilmedi. Ayarlardan ekleyebilirsin.</div>';
+}
+function saveAicOrbPosition(wrap){
+  const left=parseFloat(wrap.style.left),top=parseFloat(wrap.style.top);
+  if(!Number.isFinite(left)||!Number.isFinite(top))return;
+  localStorage.setItem(AIC_ORB_POSITION_KEY,JSON.stringify({left,top}));
+}
+function clampAicOrbPosition(wrap){
+  const left=parseFloat(wrap.style.left),top=parseFloat(wrap.style.top);
+  if(!Number.isFinite(left)||!Number.isFinite(top))return;
+  wrap.style.left=Math.min(Math.max(4,left),Math.max(4,window.innerWidth-70))+'px';
+  wrap.style.top=Math.min(Math.max(4,top),Math.max(4,window.innerHeight-70))+'px';
+}
+function loadAicOrbPosition(wrap){
+  try{
+    const saved=JSON.parse(localStorage.getItem(AIC_ORB_POSITION_KEY)||'null');
+    if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top)){
+      wrap.style.left=saved.left+'px';wrap.style.top=saved.top+'px';
+      wrap.style.right='auto';wrap.style.bottom='auto';clampAicOrbPosition(wrap);
+    }
+  }catch{}
+}
+function setupAicOrb(){
+  const orb=$('aicOrb'),wrap=$('aicOrbWrap'),menu=$('aicOrbMenu'),items=$('aicOrbMenuItems');
+  if(!orb||!wrap||!menu||!items)return;
   let timer=null,moved=false,longPressed=false,startX=0,startY=0;
+  loadAicOrbPosition(wrap);
+  renderAicOrbMenu();
+  [1,2,3,4].forEach(i=>$('aicOrbAction'+i)?.addEventListener('change',()=>{
+    const value=$('aicOrbAction'+i).value;
+    if(!value)return;
+    [1,2,3,4].forEach(j=>{if(j!==i&&$('aicOrbAction'+j)?.value===value)$('aicOrbAction'+j).value='';});
+  }));
+  $('btnSaveAicOrbSettings')?.addEventListener('click',saveAicOrbSettings);
+  $('btnResetAicOrbSettings')?.addEventListener('click',()=>{
+    [1,2,3,4].forEach((i)=>{const el=$('aicOrbAction'+i);if(el)el.value=AIC_ORB_DEFAULT_ACTIONS[i-1]||'';});
+    saveAicOrbSettings();
+  });
   orb.addEventListener('pointerdown',e=>{
+    if(e.button!==undefined&&e.button!==0)return;
     moved=false;longPressed=false;startX=e.clientX;startY=e.clientY;
     try{orb.setPointerCapture(e.pointerId);}catch{}
-    timer=setTimeout(()=>{longPressed=true;menu.hidden=false;},550);
+    timer=setTimeout(()=>{longPressed=true;renderAicOrbMenu();menu.hidden=false;},550);
   });
   orb.addEventListener('pointermove',e=>{
-    if(Math.abs(e.clientX-startX)>8||Math.abs(e.clientY-startY)>8){moved=true;clearTimeout(timer);
-      const x=Math.min(window.innerWidth-70,Math.max(4,e.clientX-31)),y=Math.min(window.innerHeight-70,Math.max(4,e.clientY-31));
+    if(Math.abs(e.clientX-startX)>10||Math.abs(e.clientY-startY)>10){
+      moved=true;clearTimeout(timer);
+      const x=Math.min(Math.max(4,e.clientX-31),Math.max(4,window.innerWidth-70));
+      const y=Math.min(Math.max(4,e.clientY-31),Math.max(4,window.innerHeight-70));
       wrap.style.left=x+'px';wrap.style.top=y+'px';wrap.style.right='auto';wrap.style.bottom='auto';
     }
   });
-  const finish=()=>{clearTimeout(timer);if(!moved&&!longPressed){go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}};
-  orb.addEventListener('pointerup',finish);orb.addEventListener('pointercancel',()=>clearTimeout(timer));
-  $('aicOrbVoice').addEventListener('click',()=>{menu.hidden=true;go('workspace');startAicVoice();});
-  $('aicOrbScreen').addEventListener('click',()=>{menu.hidden=true;go('workspace');analyzeAicScreen();});
-  $('aicOrbNewChat').addEventListener('click',()=>{menu.hidden=true;go('workspace');startNewAiChat();});
+  const finish=()=>{
+    clearTimeout(timer);
+    if(moved){clampAicOrbPosition(wrap);saveAicOrbPosition(wrap);}
+    if(!moved&&!longPressed){menu.hidden=true;go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}
+  };
+  orb.addEventListener('pointerup',finish);
+  orb.addEventListener('pointercancel',()=>{clearTimeout(timer);if(moved)saveAicOrbPosition(wrap);});
+  menu.addEventListener('click',e=>{
+    const actionButton=e.target.closest('[data-aic-orb-action]');
+    if(actionButton){
+      const action=AIC_ORB_ACTIONS[actionButton.dataset.aicOrbAction];
+      if(!action)return;
+      menu.hidden=true;action.run();return;
+    }
+    if(e.target.closest('#aicOrbCustomize')){
+      menu.hidden=true;go('workspace');
+      setTimeout(()=>$('aicOrbSettings')?.scrollIntoView({behavior:'smooth',block:'center'}),140);
+    }
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(menu.hidden)return;
+    if(!wrap.contains(e.target))menu.hidden=true;
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.hidden=true;});
+  window.addEventListener('resize',()=>{clampAicOrbPosition(wrap);saveAicOrbPosition(wrap);});
 }
 
 const AIC_PERSONA_STORAGE_KEY = 'aic_persona_v1';
@@ -3261,13 +3395,12 @@ async function publishProject() {
   updateCommissionPreview(); toast('Projen yayınlandı!'); loadProjects();
 }
 
-init();
+document.addEventListener('DOMContentLoaded',init,{once:true});
 </script>
   <div id="aicOrbWrap" aria-label="AIC hızlı erişim">
     <div id="aicOrbMenu" class="aic-orb-menu" hidden>
-      <button type="button" id="aicOrbVoice">🎙️ Sesli konuş</button>
-      <button type="button" id="aicOrbScreen">▣ Ekranımı analiz et</button>
-      <button type="button" id="aicOrbNewChat">＋ Yeni sohbet</button>
+      <div id="aicOrbMenuItems" class="aic-orb-menu-items"></div>
+      <button type="button" id="aicOrbCustomize">⚙️ Kısayolları düzenle</button>
     </div>
     <button type="button" id="aicOrb" aria-label="AIC'yi aç; sürükle veya basılı tut">
       <span class="aic-orb-core"></span><span class="aic-orb-label">AIC</span>
