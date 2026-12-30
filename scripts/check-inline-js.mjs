@@ -66,6 +66,8 @@ assert.match(html, /Add-Padding/, 'Breach screening must request padded response
 assert.match(html, /password.length < 8/, 'Beta signup must require at least eight characters.');
 assert.ok(html.includes('Parola büyük/küçük harf, rakam ve sembol içermeli'), 'Beta signup must enforce mixed character classes.');
 assert.match(html, /createBetaAccount/, 'Beta users must be able to create accounts before owner approval.');
+assert.ok(html.includes('emailRedirectTo: window.location.origin + window.location.pathname'), 'Signup confirmation must return to the current GitHub Pages app path, not the repository host root.');
+assert.match(html, /detectSessionInUrl:\\s*true/, 'Supabase Auth must process the confirmation callback on the app landing page.');
 assert.match(html, /beta onayı gerekir/, 'New accounts must remain gated pending owner approval.');
 assert.match(html, /isEmail/, 'Owner beta admin must accept a tester email as the target.');
 assert.match(html, /friends:\s*'Arkadaşlar'/, 'Friend page must be registered.');
