@@ -70,8 +70,6 @@ PR #16 is merged and its frontend is live on GitHub Pages. Main CI and Pages dep
 
 ## 6. Prepare a provider connection test — NOT YET VERIFIED
 
-## 6. Prepare a provider connection test — NOT YET VERIFIED
-
 The provider gateway is deployed, but no saved user-provider connection or live provider generation has been verified.
 
 1. Use only a provider account you are eligible to hold under that provider's terms. If adult account ownership or guardian consent is required, a parent or guardian must handle that connection.
@@ -90,7 +88,7 @@ A model list loading is not proof that generation works. Consumer AI subscriptio
 - Review the first real account flow and any non-secret error evidence.
 - Run independent two-account privacy tests when a second authorized session is available.
 - Verify a real provider request only after an eligible provider connection is configured.
-- Apply PR #16 migration, deploy its functions, and merge/deploy its frontend only after the rollout review and production approval.
+- PR #16 is already merged; the attachment migration, Guardian v18, worker v2, and GitHub Pages frontend are deployed. Verify live behavior only with the intended authenticated account(s).
 
 ## Stop conditions
 
