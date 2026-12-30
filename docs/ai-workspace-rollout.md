@@ -1,6 +1,10 @@
 # AIC AI Workspace — Secure Data and Provider Design
 
-**Status:** architecture proposal for the next implementation slice. No AI provider is connected and no AI request is sent by the current app.
+**Status:** historical architecture proposal, superseded by the live implementation snapshot below (2026-12-30).
+
+The AI Workspace and provider gateway are deployed. Live functions: `ai-gateway` v7 and `ai-chat` v6. Implemented: private per-user AI conversations/messages, model catalogue, single/parallel model calls (up to three), atomic rolling-hour quotas, user-managed provider API-key storage through Supabase Vault, and honest missing-credential/provider errors. The gateway has OpenAI, Anthropic, Gemini and OpenRouter adapters. No saved user-provider connection or successful live generation has been verified.
+
+The actual deployed tables are `aic_ai_conversations`, `aic_ai_messages`, `aic_user_provider_connections`, and related private Vault RPCs; the generic schema below remains a historical design outline, not a migration to apply.
 
 ## 1. Product behavior
 
@@ -93,6 +97,6 @@ Require a user action for each new external handoff or a clearly scoped reusable
 3. Add one provider adapter after its official API and account requirements are verified.
 4. Add secure provider connection and secret storage.
 5. Add context grants and multi-agent orchestration only after single-provider chat is secure.
-6. Add quotas, abuse controls, audit events, and deletion/export flows before inviting testers to use AI features.
+6. Remaining work: per-task context-grant ledger, consent UI for every new external handoff, provider usage/latency reporting where available, and independent cross-account privacy tests.
 
-No provider is enabled by this document. The current frontend must continue to label AI runtime as unavailable until the server implementation is deployed and tested.
+Provider adapters are deployed, but actual provider generation remains unverified until an eligible credential is connected and one real request succeeds. Do not label a provider as connected solely because its model catalogue loads.
