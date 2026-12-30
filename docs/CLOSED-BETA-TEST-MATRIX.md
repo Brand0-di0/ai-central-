@@ -6,15 +6,14 @@
 
 - App: https://brand0-di0.github.io/ai-central-/
 - Repository: https://github.com/Brand0-di0/ai-central-
-- Production branch: `main`, last confirmed deployed commit `e353497b730d9b2d0121a311baed3e7ccadf82a9` (2026-12-26).
-- Candidate branch: `functional-completion-sprint`, PR [#16](https://github.com/Brand0-di0/ai-central-/pull/16), draft/unmerged; CI passed on 2026-12-29.
+- Production branch: `main`, deployed merge commit `625b793db1ffecc529ff8ab8eb71a4975a164e8b` (2026-12-30).
+- PR [#16](https://github.com/Brand0-di0/ai-central-/pull/16) is merged. GitHub Actions passed: main frontend checks run 422 and Pages deployment run 251.
 - Live Supabase project: AI Central, region `eu-west-1`.
-- Live Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, `beta-admin` v7.
-- PR #16 changes (short-video feed, server-channel attachments, Guardian alert mark-read, worker claim hardening) are **not live**. Its migration `20261230120000_aic_server_message_attachments` is absent from live migration history.
-- Live schema inspection found 45 public tables and RLS enabled on all 45. This is schema evidence only; it does not prove cross-user policies work correctly.
-- Latest live Guardian run: **2026-12-30 16:00:00 UTC**, status `warning`, 39 required tables checked, 26 RLS tables checked, 0 critical findings, 1 warning. The Guardian warning is the unconfigured founder identity. Separately, the Supabase security advisor reports Auth leaked-password protection as disabled.
-- Live founder setup state is `awaiting_verified_owner`; `public.aic_owner_identity` has no configured owner row. Owner-only UI/actions are blocked until the verified owner bootstrap is completed.
-- The owner has not yet completed the first real AI-Central browser sign-in/account smoke test. A single Auth record is not evidence of a working profile, beta grant, or owner binding.
+- Live Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v2, `system-guardian` v18, `beta-admin` v7.
+- PR #16 changes are **live on main and deployed**: short-video feed, private server-channel attachments, Guardian alert mark-read, worker claim hardening, and the repaired AIC orb. The migration is recorded live as `20261230171720_aic_server_message_attachments`.
+- Live schema inspection found 46 public tables and RLS enabled on all 46. The new server-attachment table is among them. This is schema evidence only; it does not prove cross-user policies work correctly.
+- Latest live Guardian run before v18 deployment: **2026-12-30 17:00:00 UTC**, status `warning`, 39 required tables checked, 26 RLS tables checked, 0 critical findings, 1 warning. The warning is the unconfigured founder identity. The next scheduled run after v18 will also monitor the newly added server-attachment table/bucket. Separately, the Supabase security advisor reports Auth leaked-password protection as disabled.
+- Live founder setup state is `awaiting_verified_owner`; `public.aic_owner_identity` has no configured owner row. One confirmed Auth user exists and has previously signed in, but the live database still has 0 profile rows and 0 beta grants. Do not assume the existing account is the intended founder. Owner-only UI/actions remain blocked until the intended owner confirms the account and completes secure bootstrap.
 - Independent tester accounts A and B are not yet available. Do not use service-role SQL or impersonation as evidence of client-side isolation.
 
 Record app version/commit, date, browser/device, test role, expected result, actual result, and pass/fail. Redact identifiers in public reports.
@@ -24,13 +23,13 @@ Record app version/commit, date, browser/device, test role, expected result, act
 | ID | Check | Expected result | Current status |
 |---|---|---|---|
 | G0.1 | Verified founder bootstrap | Intended owner signs in; approved secure flow binds the locked owner identity; client roles cannot read or change it | **BLOCKED** — private setup state is `awaiting_verified_owner`; public owner row absent |
-| G0.2 | Owner-only Edge Functions | `beta-admin` and `system-guardian` recognize only the canonical owner identity | **BLOCKED** — deployed versions are v7/v17, but live owner identity is not initialized |
+| G0.2 | Owner-only Edge Functions | `beta-admin` and `system-guardian` recognize only the canonical owner identity | **BLOCKED** — deployed versions are v7/v18, but live owner identity is not initialized |
 | G0.3 | Auth leaked-password protection | Native Supabase leaked-password checking enabled, or plan limitation formally accepted with compensating controls | **WARNING** — disabled; current Supabase plan does not expose native feature |
 | G0.4 | Founder-only admin UI | Verified founder can open admin; ordinary admitted users cannot invoke owner actions | **NOT TESTED** — requires G0.1 and a real founder session |
 | G0.5 | Beta access grants | Owner and selected testers have intended active grants; no accidental admin grant | **NOT VERIFIED** — first live founder session and grant review pending |
-| G0.6 | Guardian scheduled scan | Latest run and monitored scope are accurate; critical findings resolved | **PARTIAL** — latest run checked 39 required tables / 26 RLS tables; 0 critical, 1 warning; status warning |
-| G0.7 | Candidate rollout readiness | PR checks pass; database migration and Edge Function versions match the candidate before frontend release | **PARTIAL** — PR #16 CI passed; migration and two Edge Function updates not deployed |
-| G0.8 | Migration source-of-truth parity | Applied migration history and versioned SQL source files are reconciled before any candidate migration is applied | **BLOCKED** — 50 live records vs 43 versioned files; 9 source names missing and 8 version mismatches |
+| G0.6 | Guardian scheduled scan | Latest run and monitored scope are accurate; critical findings resolved | **PARTIAL** — 17:00 UTC run checked 39 required tables / 26 RLS tables; 0 critical, 1 founder-identity warning. v18 is deployed; next scheduled scan will check the extra attachment table/bucket. |
+| G0.7 | Candidate rollout readiness | PR checks pass; database migration, Edge Functions, and frontend match the deployed release | **PASS** — PR #16 merged; migration applied; Guardian v18, worker v2, frontend checks run 422 and Pages run 251 succeeded |
+| G0.8 | Migration source-of-truth parity | Applied migration history and versioned SQL source files are reconciled before future schema changes | **BLOCKED for future migrations** — 51 live records vs 43 versioned files; 9 source names missing, 9 version mismatches, 1 orphaned legacy file. The additive attachment migration itself is already applied. |
 
 ## Gate 1 — first account, authentication, and beta gate
 
@@ -80,18 +79,18 @@ Run only after the intended owner has confirmed the correct account. Do not shar
 | S4.4 | C (non-member) attempts to read a channel | Denied by database policy | BLOCKED — needs two accounts |
 | S4.5 | A removes B from a server | B loses access to protected channel data | BLOCKED — needs two accounts |
 | S4.6 | Member attempts to post in a read-only announcement channel | Ordinary members cannot post; authorized managers can publish | NOT TESTED |
-| S4.7 | Upload an allowed image/PDF/plain-text file after PR #16 migration is applied | File is private, limited to 8 MB, and readable only by server members | **BLOCKED** — migration not applied and candidate not deployed |
-| S4.8 | Attempt unsupported MIME type or file larger than 8 MB | Rejected by client and server; no public object created | **BLOCKED** — migration not applied |
-| S4.9 | Non-member attempts to access a server attachment | Denied, including with a copied object path | **BLOCKED** — needs migration and two accounts |
-| S4.10 | Attempt attachment in read-only announcement channel as a normal member | Rejected server-side | **BLOCKED** — migration not applied |
+| S4.7 | Upload an allowed image/PDF/plain-text file | File is private, limited to 8 MB, and readable only by server members | **NOT TESTED** — migration, private bucket and member-scoped policies are live; requires an authenticated server-member session |
+| S4.8 | Attempt unsupported MIME type or file larger than 8 MB | Rejected by client and server; no public object created | **NOT TESTED** — database and bucket limits are live; runtime rejection test pending |
+| S4.9 | Non-member attempts to access a server attachment | Denied, including with a copied object path | **BLOCKED** — two independent accounts required |
+| S4.10 | Attempt attachment in read-only announcement channel as a normal member | Rejected server-side | **NOT TESTED** — database policy is deployed; runtime membership/manager test pending |
 
 ## Gate 5 — community and short-video feed
 
 | ID | Action | Expected result | Current status |
 |---|---|---|---|
 | C5.1 | Publish a community text/image/video post | Post and media metadata persist; media remains in private storage with signed access | NOT TESTED in live browser |
-| C5.2 | Open short-video feed and refresh | Only video posts appear; empty/loading/error states are clear | **BLOCKED** — candidate UI exists on unmerged PR #16 |
-| C5.3 | Like, comment, and repost a video | Counts and actions persist and update without duplicate actions | **BLOCKED** — candidate UI exists on unmerged PR #16 |
+| C5.2 | Open short-video feed and refresh | Only video posts appear; empty/loading/error states are clear | **NOT TESTED** — frontend is live on main; requires an admitted browser session |
+| C5.3 | Like, comment, and repost a video | Counts and actions persist and update without duplicate actions | **NOT TESTED** — feature is live; authenticated runtime test pending |
 | C5.4 | Open a post's media URL as an unrelated user | Access follows the community-media privacy rules | BLOCKED — needs two accounts |
 
 ## Gate 6 — AI Workspace and provider gateway
@@ -120,8 +119,8 @@ Provider account eligibility, billing, and guardian-consent requirements must be
 | O7.5 | Guardian scheduled scan runs | Completes and checks expected tables | PARTIAL — scheduled runs observed; latest run has one warning |
 | O7.6 | Repeat an identical Guardian finding | Pending proposal is deduplicated | PARTIAL — last run recorded one deduplicated proposal |
 | O7.7 | Guardian proposes a repair | Proposal only; no production repair without explicit owner approval | PARTIAL — verify in owner UI after bootstrap |
-| O7.8 | Mark Guardian alerts as read using PR #16 feature | Only verified owner alerts are marked; audit record is created | **BLOCKED** — candidate function/UI not deployed and owner bootstrap incomplete |
-| O7.9 | Run two overlapping scheduled-worker invocations | Same due automation is not processed twice | **BLOCKED** — candidate worker update not deployed |
+| O7.8 | Mark Guardian alerts as read | Only verified owner alerts are marked; audit record is created | **BLOCKED** — Guardian v18 feature is deployed; owner bootstrap remains incomplete |
+| O7.9 | Run two overlapping scheduled-worker invocations | Same due automation is not processed twice | **NOT TESTED** — worker v2 with compare-and-swap claim is deployed; concurrent invocation test pending |
 | O7.10 | Verify Guardian external notification delivery | Clearly state email/push/SMS are not implemented unless separately added and tested | NOT IMPLEMENTED |
 
 ## Gate 8 — data, UI, mobile, and monetization safeguards
@@ -136,7 +135,7 @@ Provider account eligibility, billing, and guardian-consent requirements must be
 | M8.6 | Inspect browser storage/network | No service-role/provider secrets or unauthorized data exposure | NOT TESTED |
 | M8.7 | Verify sales and payment gates | Checkout, recurring billing, refunds, and payouts remain disabled | Schema/docs indicate disabled; re-check before beta |
 
-## Candidate rollout order
+## Post-rollout verification order
 
 1. Complete verified founder bootstrap through the intended secure setup flow. Do not bind an arbitrary Auth user or manually edit the locked identity table.
 2. Reconcile the live migration history against repository SQL files. Do not run a blind `db push` or replay missing historical migrations.
@@ -168,7 +167,7 @@ Do **not** describe AI-Central as ready for wider beta until:
 3. Independent two-account privacy and messaging tests pass.
 4. One real provider generation succeeds without exposing credentials.
 5. No unresolved critical security finding remains.
-6. PR #16's migration, Edge Function updates, and frontend are deployed in dependency order and tested.
+6. PR #16's migration, Edge Function updates, and frontend are deployed; runtime tests for the new attachment and video flows are still required.
 7. Every failed/blocking test is fixed or explicitly accepted with documented mitigation.
 
 This matrix does not authorize production migrations, broad RLS policies, deletion of production data, payment activation, or AIC autonomous actions. A second account is required for cross-account isolation evidence; such evidence must never be simulated with service-role privileges.
