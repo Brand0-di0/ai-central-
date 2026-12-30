@@ -1,6 +1,6 @@
 # AIC Social, Creator & Discovery Platform
 
-Status: product specification; not yet implemented or deployed.
+Status: product specification with a substantial social foundation now deployed (2026-12-30). Live: creator profiles, follows, posts with private media, likes/comments/reposts, notifications, private one-to-one DMs and attachments, public beta servers/channels, server chat, short-video feed, projects, and friendship streaks. Remaining items below are a mix of future product scope and runtime verification; they must not be described as already complete.
 
 ## Product direction
 
@@ -126,6 +126,23 @@ Each project card should show: project type, creator, short description, preview
 ## Release stages
 
 ### Stage 1 — Working social foundation
+
+**Deployed foundation (2026-12-30):**
+- Account/profile management, profile visibility, and private avatar storage.
+- Community posts with private image/video media, likes, comments, follows, reposts and notifications.
+- Dedicated short-video feed over video posts.
+- Private one-to-one direct messages, friendship lifecycle, DM attachments and mutual friendship streaks.
+- Public beta servers, memberships, text channels, read-only announcement channels, and server chat.
+- Private server-channel file attachments (8 MB; allowed image/PDF/plain-text types), deployed with member-scoped RLS and private Storage.
+- Project listings, beta feedback and owner-only admin foundations.
+- Mobile themes and the AIC companion orb.
+
+**Still to build or verify:**
+- Two-account authorization tests across DMs, profiles, server membership, media and attachments.
+- Group DMs, invitations/deeper role permissions and richer moderation controls.
+- Saved collections, richer creator discovery/search and creator analytics.
+- Stickers, per-chat themes and provider-authorized music link cards/embeds.
+- Temporary story-like updates only after moderation, expiry and privacy controls are ready.
 - Preserve and test login, profile, current posts and theme settings.
 - Add follows, typed content records, creator profiles, likes/comments/saves and separate Images, Animation, Games and AI Projects feeds.
 - Add one-to-one and group DMs with text, reactions and attachments.
