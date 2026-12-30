@@ -12,7 +12,7 @@
 - Live Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, `beta-admin` v7.
 - PR #16 changes (short-video feed, server-channel attachments, Guardian alert mark-read, worker claim hardening) are **not live**. Its migration `20261230120000_aic_server_message_attachments` is absent from live migration history.
 - Live schema inspection found 45 public tables and RLS enabled on all 45. This is schema evidence only; it does not prove cross-user policies work correctly.
-- Latest live Guardian run: **2026-12-30 16:00:00 UTC**, status `warning`, 39 required tables checked, 26 RLS tables checked, 0 critical findings, 1 warning. The warning is leaked-password protection disabled.
+- Latest live Guardian run: **2026-12-30 16:00:00 UTC**, status `warning`, 39 required tables checked, 26 RLS tables checked, 0 critical findings, 1 warning. The Guardian warning is the unconfigured founder identity. Separately, the Supabase security advisor reports Auth leaked-password protection as disabled.
 - Live founder setup state is `awaiting_verified_owner`; `public.aic_owner_identity` has no configured owner row. Owner-only UI/actions are blocked until the verified owner bootstrap is completed.
 - The owner has not yet completed the first real AI-Central browser sign-in/account smoke test. A single Auth record is not evidence of a working profile, beta grant, or owner binding.
 - Independent tester accounts A and B are not yet available. Do not use service-role SQL or impersonation as evidence of client-side isolation.
