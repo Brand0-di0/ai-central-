@@ -1,100 +1,74 @@
 # AIC Closed-Beta Admin Operations
 
-**Status:** source code exists at `supabase/functions/beta-admin/index.ts` on `aic-foundation`. It is not deployed. It requires the beta tables from `docs/closed-beta-rollout.md`; do not invoke it until those tables and RLS policies have been reviewed and installed in a development database.
+**Live status (2026-12-30):** `beta-admin` v7 is deployed and uses the locked canonical owner row in `public.aic_owner_identity`. The owner identity is not currently initialized: `private.aic_founder_setup` remains `awaiting_verified_owner`. The owner panel and owner-only operations therefore remain blocked until the intended founder account is confirmed and the secure one-time bootstrap is completed.
 
-## What the function can do
+**Important correction:** older versions of this document referred to an `AIC_OWNER_USER_ID` Edge Function secret. That is obsolete. Do **not** create or set that secret, and do not edit `public.aic_owner_identity` manually. Current owner verification reads the locked canonical database identity; client fields, profile names and mutable metadata do not grant ownership.
 
-The function accepts only authenticated requests from the AIC GitHub Pages origin and only the single owner account configured server-side.
+## What is deployed
 
-## Single-owner root authority
+The `beta-admin` Edge Function accepts authenticated owner actions after validating the JWT and comparing the signed-in user ID with the canonical owner identity. When correctly initialized, the owner-only panel supports:
 
-AIC has exactly one root owner: the Auth user whose UUID is stored in the server-side `AIC_OWNER_USER_ID` secret. This identity is not assigned by a browser field, profile name, email display value, client-side role, or database row writable by a tester.
+- Tester beta access grants (1–90 days) and revocations.
+- Temporary Pro trials and Plus gift entitlement records.
+- Plan catalogue management while sales remain forcibly disabled.
+- Private-profile viewer allowlist management.
+- Beta feedback review.
+- Server-side owner checks independent of the UI.
 
-- Only that authenticated account can call owner actions. All other accounts are rejected by the Edge Function before any privileged operation.
-- There are no co-owners, moderators with root privileges, delegated superadmins, or AI-agent superadmin identities.
-- The root owner's beta access is permanent and does not depend on a tester grant or expiry date. The frontend only enables this bypass after the Edge Function verifies the signed-in account.
-- Owner-targeted grant/revoke actions are rejected, preventing accidental removal of the root owner's authority.
-- AI features and automation must never receive the service-role key or the root owner's identity token. They may prepare proposals, but cannot silently exercise root privileges.
-- The owner can grant or revoke ordinary tester access and temporary Pro trials. Additional owner powers must be implemented as explicit server-verified actions, not as client-only buttons.
+The edge function fails closed while the canonical owner identity is absent. An Auth account existing or having signed in is not by itself evidence that it is the intended founder.
 
-**Important:** “Root owner” means sole application administrator, not immunity from the hosting provider, Supabase organization owner controls, account recovery rules, or applicable law. Keep account recovery and MFA under the owner's control; do not share the owner login or service-role secret.
+## Single-owner authority and security boundary
 
+- There is one application root owner. The owner ID is stored in the locked `public.aic_owner_identity` row and can be read only by privileged server-side code.
+- The founder setup record is in the private `private.aic_founder_setup` table. It currently reports `awaiting_verified_owner`.
+- No browser form, profile name, email display label, localStorage value, or client-selected account role may grant owner privileges.
+- Do not make any AI agent, automation, bot or ordinary tester a root owner.
+- Guardian is report-only: a proposal review is not a production repair. Scheduled AIC automations generate private reports only and do not execute external actions.
+- Never expose service-role keys, provider secrets, auth tokens or the founder's account credentials to the frontend, an AI model, a repository, or chat.
 
-Supported actions:
+## Current live Edge Functions
 
-- `grant_access`: grant an existing Auth user beta access for 1–90 days.
-- `grant_pro`: grant an existing Auth user a Pro trial for 1–30 days.
-- `revoke_access`: revoke an existing user's beta access.
-- `revoke_pro`: revoke active Pro entitlements for an existing user.
+- `beta-admin` v7 — owner-only beta administration.
+- `system-guardian` v18 — scheduled/manual health scans, report list, owner alerts and read-state actions; owner interface requires founder bootstrap.
+- `aic-core` v4 — per-user memory, task planning/status, automation blueprints/runs, approvals/audit and server bot blueprints.
+- `ai-gateway` v7 and `ai-chat` v6 — provider model catalogue, user-managed secret storage, single/parallel model calls and persistent chat support.
 
-It does not invite users, create Auth accounts, or grant access to anonymous visitors. The owner first invites a selected tester through Supabase Auth, then uses the tester's Auth user UUID for the grant operation. The branch frontend includes an owner-only Beta Management page; it appears only after the Edge Function confirms the signed-in user against `AIC_OWNER_USER_ID`.
+## Founder bootstrap — required before admin use
 
-## Server secrets
+1. Confirm which existing Auth account is intended to own AI-Central. The live project has one email-confirmed Auth user that previously signed in, but the application must not assume this account belongs to the intended founder.
+2. Complete the reviewed one-time secure bootstrap for that confirmed account.
+3. Verify that `public.aic_owner_identity` contains exactly one locked owner row and that `private.aic_founder_setup` records its completion.
+4. Verify that `beta-admin` `check_owner` and the owner-only UI work for that account.
+5. Use an independent non-owner account to confirm that owner actions return forbidden.
+6. Never send passwords, email confirmation codes, session tokens, service-role keys, or provider API keys in chat.
 
-Supabase Edge Functions provide `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the function runtime. Confirm these are available in the project secrets before deployment.
+The live project currently has 1 Auth user, 0 profile rows, 0 beta-access rows and 0 owner-identity rows. Do not bind that account without explicit confirmation and the reviewed secure setup path.
 
-Set one additional secret:
+## Supported owner actions
 
-- `AIC_OWNER_USER_ID`: the UUID of the AIC owner account from Supabase Auth.
+The deployed function validates each action server-side. Current action families include:
 
-Never place the service-role key or any of these secrets in `index.html`, browser storage, GitHub source, screenshots, or chat messages. The function fails closed if the owner UUID is missing or invalid.
+- `check_owner`, `list_feedback`, `list_private_viewers`, `add_private_viewer`, `remove_private_viewer`.
+- `list_plans`, `update_plan_config` (sales remain disabled).
+- `grant_access`, `revoke_access`, `grant_pro`, `revoke_pro`, `grant_plus_gift`, `revoke_plus_gift`.
 
-## Example request from an authenticated AIC client
+The function does not create Auth users, send email invitations, enable checkout, charge payments, or give the AI system unrestricted production authority.
 
-The call must be made only from an owner-only admin interface after the owner signs in. The function independently verifies the JWT and compares the authenticated user ID with `AIC_OWNER_USER_ID`; hiding the UI button is not the security boundary.
+## Beta and privacy rules
 
-```js
-const { data, error } = await supabase.functions.invoke("beta-admin", {
-  body: {
-    action: "grant_access",
-    user_id: "EXISTING_AUTH_USER_UUID",
-    days: 14
-  }
-});
-if (error) throw error;
-```
+- Beta access is separate from Pro/Plus entitlements. A user can have an Auth account but no beta access.
+- Tester access must be granted/revoked through the verified owner UI once bootstrap is complete.
+- Private-profile visibility and allowlist controls are checked server-side.
+- Username changes are limited to once per rolling 7 days; display-name changes are limited to twice per rolling 3 days. PostgreSQL constraints/triggers enforce the limits.
+- A beta grant does not imply access to someone else's private profile, DMs, files, provider credentials, or project data.
 
-Use `grant_pro` with a `days` value from 1 to 30 to issue a Pro trial. The example UUID above is a placeholder, not a real user.
+## Runtime verification still required
 
-## Deployment checklist
+- Founder sign-in, profile creation, beta access and owner panel.
+- Non-owner denial for every owner-only operation.
+- Grant/revoke behavior with a second test account.
+- Cross-account DM, server-channel, attachment and private-profile isolation.
+- One actual provider response using an eligible credential.
+- Review of remaining Supabase Auth leaked-password-protection warning.
 
-1. Create a Supabase development branch only after reviewing its quoted cost.
-2. Create and apply the beta schema through the official Supabase migration workflow in that isolated branch.
-3. Test all four actions with a non-owner JWT and confirm each is rejected.
-4. Test the four actions with the owner JWT against a test Auth user.
-5. Verify expired and revoked beta access is rejected by RLS and the frontend.
-6. Configure `AIC_OWNER_USER_ID` as an Edge Function secret.
-7. Deploy with JWT verification enabled.
-8. Only then add an owner-only admin panel to the AIC UI.
-
-The current production database has no `beta_access` or `beta_entitlements` tables, and the production function is not deployed. This source file alone does not grant anyone access.
-
-
-## Dedicated founder account and name-change policy
-
-- Create the separate founder Auth account manually in Supabase Auth; the app/assistant never creates, guesses, or stores its password.
-- Set the server-side Edge Function secret `AIC_OWNER_USER_ID` to that account's Auth UUID. The first successful `check_owner` request bootstraps the protected `aic_owner_identity` row.
-- The founder profile is always hidden from ordinary profile searches and profile/post reads. Only the founder and Auth users explicitly added through the owner-only allowlist can view it.
-- The founder's own profile and posts remain available to the founder. The founder's verified identity is exempt from beta expiry and profile-name cooldowns.
-- Regular accounts can change their username once every 7 days. They can change their display name at most twice in any rolling 3-day window. PostgreSQL triggers enforce these rules; browser-side checks are not trusted.
-- The founder allowlist accepts an existing AIC Auth account email. It does not create accounts or send invitations.
-
-
-## Live beta activation checklist
-
-1. Create the dedicated founder user yourself in Supabase Dashboard → Authentication → Users. Choose the email and password there; do not send the password in chat.
-2. Copy that user's Auth UUID.
-3. In Supabase Dashboard → Edge Functions → Secrets, add `AIC_OWNER_USER_ID` with the Auth UUID as its value. Never put this UUID or any service-role key into the frontend.
-4. Sign in to AIC with the founder account. The authenticated `check_owner` action initializes the single founder identity once. The database prevents later identity replacement or deletion.
-5. Add invited testers through the owner-only Beta Management panel by granting their existing Auth UUID beta access. Add private-profile viewers from the founder privacy controls by their AIC account email.
-6. Normal users: username once per rolling 7 days; display name at most twice per rolling 3 days. Database trigger checks are serialized to prevent concurrent requests bypassing the limits.
-
-The current beta is a functional foundation for sign-in, profiles, community posts, project listings, beta feedback, founder controls and theming. AI provider runtime, direct messages, servers/channels, uploads and marketplace checkout/payouts are not yet implemented; these areas remain clearly marked as unavailable rather than simulated.
-
-
-### Tester self-registration
-
-- Testers may create their own AIC Auth account from the beta entry screen with an email and password.
-- Account creation does not grant beta access. The account remains behind the beta gate until the founder approves it.
-- The founder can grant or revoke beta access using either the tester's email address or Auth UUID in the Beta Management panel.
-- Email confirmation follows the Supabase Auth project's configured email-confirmation setting.
+No database passwords, service-role keys, provider keys, session tokens or recovery codes belong in this document.
