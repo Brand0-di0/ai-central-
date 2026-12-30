@@ -69,14 +69,14 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 
 - GitHub Pages source is configured on `main`.
 - Supabase Auth email/password sign-in and beta-gated account creation.
-- Server-verified founder identity and owner-only beta administration.
+- Server-verified owner-only beta administration; secure founder identity bootstrap is still pending.
 - Beta access grants/revocations and temporary Pro entitlement records.
 - Profile editing, public/friends/private visibility, founder-only visibility allowlist, and private visibility-aware profile photo uploads.
 - Server-side username and display-name change limits.
 - Community posts with likes, comments, follow actions, activity notifications, and private image/video uploads (50 MB per file; JPEG/PNG/WebP/GIF/MP4/WebM).
 - A separate vertical short-video feed that reads existing community video posts and supports likes, comments, and reposts.
 - Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
-- AI Workspace parallel responses from up to three verified free models, with atomic rolling-hour quota reservations and private persistent conversation history.
+- AI Workspace single/parallel responses from up to three selected models, with atomic rolling-hour quota reservations and private persistent conversation history; live provider requests require valid credentials and may incur provider charges.
 - Private direct-message file attachments in a non-public Storage bucket, limited to 8 MB and JPEG/PNG/WebP/GIF/PDF/plain text.
 - Private server-channel file attachments are live (8 MB; JPEG/PNG/WebP/GIF/PDF/plain text) with member-scoped RLS, private Storage and Realtime.
 - Hourly System Guardian scheduling through pg_cron + pg_net, with the schedule token stored in Supabase Vault and validated server-side.
@@ -88,6 +88,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - Generated Supabase database types committed at `supabase/database.types.ts`.
+- AIC orb with tap/long-press/drag, saved screen position and four configurable quick-action slots (hidden before beta access).
 - System Guardian v18 read-only health scans, owner report dashboard, RLS checks, attachment-storage monitoring and stale-proposal resolution. Owner controls require the verified founder bootstrap.
 
 ## Production database
@@ -120,6 +121,8 @@ The following migrations have been applied to the linked Supabase project (inclu
 - `guardian_rls_posture_check`
 - `guardian_rls_rpc_api_exposure_fix`
 - `guardian_auto_resolve_stale_proposals`
+- `aic_server_message_attachments` (live ledger version `20261230171720`)
+- `tighten_friendship_activity_client_privileges` (live ledger version `20261230172551`)
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
