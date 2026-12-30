@@ -11,7 +11,7 @@
 > - Founder setup is still blocked: one confirmed Auth account exists and has signed in before, but there are no profile rows, no beta-access grants, and no configured owner-identity row. The existing account must not be assumed to be the intended founder.
 > - Separately, Supabase's security advisor still reports native leaked-password protection disabled. The frontend k-anonymity check is defense-in-depth only.
 > - No eligible provider connection or real provider-backed generation has been verified; two-account privacy tests remain outstanding.
-> - Migration source-history drift remains a blocker for future schema changes: 51 live records, 43 versioned repository SQL files, 9 missing applied source names, 9 timestamp mismatches, and one orphaned legacy file.
+> - Migration source-history drift remains a blocker for future schema changes: 52 live records, 44 versioned repository SQL files, 9 missing applied source names, 9 timestamp mismatches, and one orphaned legacy file.
 >
 > Historical notes below are retained as an audit trail; the deployed state above is authoritative.
 
