@@ -1,86 +1,100 @@
 # Founder setup and closed-beta handoff
 
-This guide contains only steps that require the founder's own Supabase account, provider account, or independent browser session. It does not authorize production changes beyond the specific settings described.
+This guide contains only steps that require the founder's own account or independent browser session. It does not authorize production migrations, data changes, provider billing, or unrelated Auth setting changes.
 
 ## Before starting
 
-- Open the AI Central Supabase project in the dashboard.
-- Do not paste database passwords, service-role keys, provider API keys, access tokens, or recovery codes into ChatGPT, GitHub issues, screenshots, or chat.
-- Use a password manager for secrets.
-- If a provider's terms require an adult account holder, have a parent or guardian handle that provider account. Do not falsify age or bypass eligibility rules.
+- Open the AI Central app from its canonical address: https://brand0-di0.github.io/ai-central-/
+- Never paste passwords, verification codes, database passwords, service-role keys, provider API keys, access tokens, or recovery codes into ChatGPT, GitHub issues, screenshots, or chat.
+- Do not create or share an `AIC_OWNER_USER_ID` secret. The deployed owner functions use the locked database identity, not that secret.
+- Follow the age and guardian-consent requirements of any external provider. Do not falsify age or bypass eligibility requirements.
 
-## 1. Founder identity — already configured
+## 1. First real sign-in and verified founder bootstrap — PENDING
 
-The founder Auth account has already been verified and bound to the single locked row in `public.aic_owner_identity`. The deployed `beta-admin` v5 and `system-guardian` v14 functions read this canonical database identity using the service role.
+The live database currently reports:
 
-- Do not create or set an `AIC_OWNER_USER_ID` secret; it is no longer required by the deployed functions.
-- Do not edit `public.aic_owner_identity` manually.
-- The founder account already has permanent beta access. There is currently one Auth account and no saved user-provider connections.
+- `private.aic_founder_setup.setup_status = awaiting_verified_owner`.
+- No row is currently configured in `public.aic_owner_identity`.
+- The owner-only `beta-admin` v7 and `system-guardian` v17 functions therefore reject owner operations until the canonical identity is initialized.
+- The signup and first founder-session flow has not yet been verified in the live browser.
 
-**Verification performed by the maintainer:** the owner row matches the existing confirmed founder Auth user; client roles cannot read the owner identity table; beta-admin v5 and Guardian v14 are active. The latest live Guardian scan checked 26 tables and all 26 had RLS enabled. It completed with zero findings and resolved 68 stale review proposals without changing production settings.
+Steps:
 
-## 2. Founder admin verification
+1. Open the app at the canonical URL and complete the supported account creation or sign-in flow using the account intended to own AI Central.
+2. Complete email verification if Supabase requests it. The app's signup code requests a redirect back to the full GitHub Pages app path; the Supabase Auth URL configuration must allow that exact path, not only the GitHub Pages domain root.
+3. Confirm that the signed-in session returns to the app and that the account is recognized. A successful signup message alone does not grant closed-beta access or founder privileges.
+4. Stop before trying to bypass the beta gate, grant access to yourself, or edit owner tables. The verified owner identity must be initialized through a reviewed, one-time secure bootstrap after the intended account is verified.
+5. Do not send passwords, email verification codes, session tokens, or account UUIDs in chat. Report only whether the sign-in and verification flow succeeded or the exact non-secret error shown.
 
-1. Sign in to AI Central using the existing founder account.
-2. Open the beta/admin area, if visible.
-3. Confirm owner-only controls load.
-4. Do not grant owner/admin access to any other account.
+**Current verification:** founder bootstrap remains blocked. Do not bind an arbitrary Auth account, create an owner secret, or edit `public.aic_owner_identity` manually. The deployed owner-only admin and Guardian UI actions are not operational until this prerequisite is complete.
 
-**Verification:** maintainer will review server-side owner checks and any safe test result. Do not send passwords, tokens, or UUIDs.
+## 2. Check email redirect configuration if confirmation does not return to the app
 
-## 3. Enable leaked-password protection
+The frontend uses the current page URL as `emailRedirectTo`. For GitHub Pages this should resolve to:
 
-Purpose: improve password security for Supabase Auth.
+`https://brand0-di0.github.io/ai-central-/`
 
-1. In the project dashboard, open **Authentication** and locate the password/security protection settings.
-2. Find **Leaked password protection** (the exact section name can vary by dashboard version).
-3. Enable it and save.
-4. Do not change minimum password length, password requirements, email confirmation, redirect URLs, or other Auth settings as part of this task.
+In Supabase Dashboard → Authentication → URL Configuration, inspect the Site URL and Redirect URLs. Confirm the exact app path is allowlisted. If the email instead returns to `https://brand0-di0.github.io/` and shows a 404, the domain root is not the app path. Do not change unrelated URLs or email templates without reviewing the current values first.
 
-**Verification:** return to the setting and confirm leaked-password protection is enabled. If the setting is unavailable on the current plan, stop and report the exact message; do not change plans or enable unrelated options.
+## 3. Leaked-password protection — PLAN LIMITATION
 
-## 4. Use the existing founder account for initial smoke tests
+The Supabase security advisor reports native leaked-password protection disabled. Supabase documents this feature as available on Pro plan and above. The current app's Pwned Passwords k-anonymity check is defense-in-depth only and is not a replacement for server-side Auth protection.
 
-A second account is not required for the initial single-account checks. Use the existing founder account to verify:
+- Do not change plans, payment settings, or unrelated Auth options as part of this checklist.
+- Record the native feature as unavailable on the current plan, or have the project owner decide separately whether a plan change is appropriate.
+- Do not treat client-side screening as full protection.
 
-- Sign-in, sign-out, beta gate, and mobile navigation.
-- Profile editing and appearance preferences.
-- AI workspace screens and saved conversation UI (without claiming a live provider test).
-- Community, project, server, and messaging screens where the founder account has access.
-- Owner-only beta administration.
+## 4. Initial single-account smoke tests — AFTER VERIFIED ACCESS
 
-Cross-account privacy, friend requests, DM isolation, and server membership tests remain **deferred** until a genuinely separate tester session is available. A SQL/service-role simulation is not a substitute for independent client sessions. Do not create a second account solely to complete the initial smoke test.
+After the intended founder account has been securely bound and granted the correct access, verify:
 
-## 5. Prepare a provider connection test
+- Sign-in, sign-out, email confirmation, beta gate, refresh, and browser Back behavior.
+- Mobile navigation and theme preferences.
+- Profile editing and private avatar upload.
+- Community, project, server, and messaging screens.
+- AI Workspace loading, honest missing-provider errors, and private saved conversation UI.
+- Owner-only beta administration and Guardian reports.
 
-Current state: the provider gateway is deployed, but there are zero saved user-provider connections and no platform provider API keys in Vault. The only Vault secret is the Guardian cron secret. A real generation test remains blocked until an eligible provider credential is added through the secure in-app flow.
+Do not infer that a screen works because it is present in HTML or passes CI. Record each result in the [Closed-Beta Test Matrix](CLOSED-BETA-TEST-MATRIX.md). Cross-account privacy, friend requests, DM isolation, and server membership require a genuinely separate tester session; a SQL/service-role simulation is not a substitute.
 
-Purpose: verify a real AI request through the AI Gateway after a provider key is configured.
+## 5. Candidate rollout is separate from founder sign-in
 
-1. Use a provider account you are eligible to hold under that provider's terms. If adult account ownership is required, ask a parent or guardian to handle it.
-2. In AI Central, open the provider connection/settings area.
-3. Add the provider key only through the intended secure in-app flow. Never send the key in chat or put it in GitHub.
-4. Select a low-cost model and send one harmless, short test prompt.
-5. Confirm a response appears and that the conversation is saved to the signed-in user's history.
-6. Check that usage is attributed to the correct user and that another account cannot see the key or conversation.
+PR #16 is still a draft and is not deployed. It contains a separate short-video feed, private server-channel file attachments, Guardian alert read controls, and scheduled-worker concurrency hardening.
 
-**Verification:** one successful live provider response, saved to the correct account. A model list loading successfully is not proof that generation works. Remove/revoke a test key if it is no longer needed.
+- Its migration `20261230120000_aic_server_message_attachments` is not applied to the live database.
+- Its updated `aic-automation-worker` and `system-guardian` functions are not deployed.
+- Do not use server-channel file attachments or the new Guardian alert controls as live features until the migration, function deployment, and frontend rollout are completed in dependency order.
 
-## What the maintainer will verify after you finish
+## 6. Prepare a provider connection test — NOT YET VERIFIED
 
-- Guardian's next scheduled run is checked for new findings; the current live scan is clean and stale proposals have been resolved.
-- Auth security advisor no longer reports leaked-password protection disabled.
-- Cross-account results are reviewed only when an independent tester session becomes available.
-- A real provider generation request is verified without exposing the provider key.
-- Any failure is documented before making code or database changes.
+The provider gateway is deployed, but no saved user-provider connection or live provider generation has been verified.
+
+1. Use only a provider account you are eligible to hold under that provider's terms. If adult account ownership or guardian consent is required, a parent or guardian must handle that connection.
+2. Add a provider credential only through the secure in-app flow after account access is working. Never share a key in chat or put it in GitHub.
+3. Start with one short, harmless test request.
+4. Confirm the actual provider/model is identified, a real answer is returned, and the conversation is saved to the signed-in account.
+5. Confirm the secret is not returned to the browser, browser storage, logs, or GitHub. Revoke a disposable test credential when it is no longer needed.
+
+A model list loading is not proof that generation works. Consumer AI subscriptions do not automatically grant API access.
+
+## What the maintainer will verify after the founder-side steps
+
+- Review the verified bootstrap without exposing account credentials.
+- Confirm owner-only beta-admin and Guardian routes work only for the canonical owner.
+- Re-run Guardian and Supabase security-advisor checks.
+- Review the first real account flow and any non-secret error evidence.
+- Run independent two-account privacy tests when a second authorized session is available.
+- Verify a real provider request only after an eligible provider connection is configured.
+- Apply PR #16 migration, deploy its functions, and merge/deploy its frontend only after the rollout review and production approval.
 
 ## Stop conditions
 
-Stop and report the exact dashboard message if:
-- the founder account is ambiguous;
-- the setting is unavailable or asks for a plan upgrade;
-- the dashboard asks to rotate or replace unrelated secrets;
-- a test would require sharing credentials;
-- a test account appears to have owner/admin privileges unexpectedly.
+Stop and report only the non-secret error or dashboard message if:
 
-No database migrations, RLS policy changes, production data deletion, or unrelated Auth changes are part of this checklist.
+- the account intended to be the founder is ambiguous;
+- the confirmation email does not arrive or returns to a 404 page;
+- Supabase asks for a plan upgrade or unrelated setting changes;
+- a test appears to require sharing credentials;
+- an ordinary tester appears to receive owner/admin privileges unexpectedly.
+
+No production database migration, broad RLS policy change, production data deletion, payment activation, or AIC autonomous action is authorized by this checklist.
