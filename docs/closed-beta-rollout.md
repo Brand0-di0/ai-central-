@@ -1,11 +1,11 @@
 # AIC Closed Beta and Temporary Pro Access
 
-**Status:** frontend closed-beta gate committed to `aic-foundation`; database enforcement is a reviewed SQL proposal only. The production Supabase project has not been changed. Do not merge/deploy this gate as secure until the SQL below is applied and verified.
+**Status:** historical design proposal; the closed-beta gate and database enforcement are deployed in the live project (verified 2026-12-30). This document's sample SQL is not the source of truth and must not be replayed. Live state: one confirmed Auth user, zero profiles, zero beta grants, no configured owner identity; founder bootstrap is still pending. PR #16 is merged, and GitHub Pages / main CI passed for merge commit `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
 
 ## 1. Launch behavior
 
 - Public visitors see a closed-beta landing page and sign-in form.
-- Public self-registration is removed from the UI. New testers are invited manually by the owner through Supabase Auth.
+- The beta landing page includes email/password account creation. Creating an Auth account does not grant beta access: the account remains behind the closed-beta gate until the verified owner grants access.
 - A signed-in account is admitted only if a valid row exists in `public.beta_access`.
 - Access checks fail closed if the table is missing, the row is absent, the grant is revoked, or its expiry has passed.
 - Only admitted users can see the app pages and query beta-protected social data.
@@ -16,7 +16,7 @@ The browser gate is only a presentation layer. **RLS is the actual security boun
 
 ## 2. Database schema proposal
 
-Use Supabase migration workflow to create and review a migration before applying it. This is a proposal, not yet applied SQL.
+This code block is a historical schema proposal only. The live schema is managed by versioned migrations in `supabase/migrations`; do not paste or replay this older SQL. Some object names and policies differ from the live implementation.
 
 ```sql
 create schema if not exists private;
@@ -146,8 +146,9 @@ When real Pro features are built, every premium action must check entitlement se
 
 ## 6. Current implementation boundary
 
-- `index.html`: closed-beta landing, login-only entry, registration UI removed, beta access query, Pro trial label/expiry display.
-- `beta_access` and `beta_entitlements`: referenced by the frontend but not yet created in the live database.
-- Existing public-read RLS policies on `profiles` and `posts` still exist in production. The SQL proposal above must be applied and verified before the site can be called a secure closed beta.
-- No testers have been invited and no Pro grants have been issued.
-- No live Pro features, payments, or marketplace checkout are enabled.
+- `index.html`: closed-beta landing, sign-in, account creation gated by owner approval, profile/community/social, messaging, server, project, AI workspace, model centre, privacy, data export/settings and AIC surfaces.
+- `beta_access` and `beta_entitlements` exist in the live schema with RLS. The founder has not yet been securely bound and no beta-access row has been granted.
+- Public/profile/post access is protected by live RLS and beta-access checks; do not apply the historical policies above.
+- No tester grants have been verified. Pro entitlement records exist, but premium feature enforcement is incomplete.
+- Real payment processing and marketplace checkout/payouts remain disabled.
+- Live short-video feed and private server-channel file attachments are deployed; runtime verification is tracked in the closed-beta test matrix.
