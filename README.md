@@ -78,7 +78,7 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Project listing creation, browsing, filtering, and owner-only removal. Listings can display a price, but this does not collect money.
 - AI Workspace parallel responses from up to three verified free models, with atomic rolling-hour quota reservations and private persistent conversation history.
 - Private direct-message file attachments in a non-public Storage bucket, limited to 8 MB and JPEG/PNG/WebP/GIF/PDF/plain text.
-- Private server-channel file attachments (8 MB; JPEG/PNG/WebP/GIF/PDF/plain text) are implemented on the functional-completion branch with member-scoped RLS; apply the new migration before deploying the frontend.
+- Private server-channel file attachments are live (8 MB; JPEG/PNG/WebP/GIF/PDF/plain text) with member-scoped RLS, private Storage and Realtime.
 - Hourly System Guardian scheduling through pg_cron + pg_net, with the schedule token stored in Supabase Vault and validated server-side.
 - Scheduled AIC report jobs use a compare-and-swap lease on their due timestamp to avoid duplicate processing by concurrent worker invocations.
 - Friend search against visible public profiles.
@@ -88,11 +88,11 @@ The unified AI gateway is deployed. Live requests remain unavailable for any pro
 - Mobile-first themes and local appearance preferences.
 - GitHub Actions checks for inline JavaScript syntax, beta safeguards, friend/messaging/server/avatar/Guardian wiring, and Edge Function type-checking.
 - Generated Supabase database types committed at `supabase/database.types.ts`.
-- System Guardian v15 read-only health scans, owner report dashboard, RLS checks across the 26 currently deployed public tables; the server-attachment migration adds the 27th monitored table after rollout, and automatic resolution of stale proposals after clean scans.
+- System Guardian v18 read-only health scans, owner report dashboard, RLS checks, attachment-storage monitoring and stale-proposal resolution. Owner controls require the verified founder bootstrap.
 
 ## Production database
 
-The following migrations have been applied to the linked Supabase project:
+The following migrations have been applied to the linked Supabase project (including the 2026-12-30 rollout):
 
 - `beta_projects_foundation`
 - `profile_ghost_mode`
@@ -142,7 +142,7 @@ The existing Auth record alone is not proof that the intended founder has comple
 - **Auth leaked-password protection:** native Supabase protection is disabled. Supabase documents it as a Pro-plan-and-above feature; the app's Pwned Passwords k-anonymity check is defense-in-depth only and is not a server-enforced substitute.
 - **Two-account tests are still required** for friendship, DMs, attachments, server membership, realtime messaging, beta grants/revocations, private profiles, and cross-account privacy. Do not simulate these with service-role SQL.
 - **AI provider generation is unverified:** the gateway is deployed, but no live provider request has been proven. Configure credentials only through the approved secure flow and follow provider eligibility and guardian-consent rules. Never commit keys or store them in browser storage.
-- **New video and server-file features are deployed:** the short-video feed, private server-channel attachments, Guardian alert read action, and automation-worker concurrency guard are live on main. Authenticated runtime tests remain pending. The attachment table is RLS-protected; the private server-file bucket is limited to 8 MB.
+- **New video and server-file features are deployed:** the short-video feed, private server-channel attachments, Guardian alert read action, and automation-worker concurrency guard are live on main. Authenticated runtime tests remain pending. The attachment table is RLS-protected; the private server-file bucket is limited to 8 MB. The friendship daily-activity ledger now has no direct anon/authenticated table privileges and remains updated by its SECURITY DEFINER trigger.
 - **Migration history requires reconciliation before future schema changes:** live Supabase has 51 migration records and the repository has 43 versioned SQL files. Nine applied migration names have no matching repository source, nine same-named migrations have different version numbers, and the old `owner_private_allowlist` file is orphaned. The attachment migration itself is already applied. Do not run a blind `db push` or replay historical migrations.
 - **Guardian boundaries:** Guardian v18 is deployed and supports owner alert review, but owner UI depends on verified founder bootstrap. External email/push/SMS delivery and automatic production repair are not implemented. Guardian remains report-only.
 - Online presence and typing indicators still need end-to-end verification. Full Design Studio and complete data import/export remain incomplete.
