@@ -1213,18 +1213,14 @@ async function ensureProfile(user) {
   if (error) { toast('Profil okunamadı: ' + error.message); return; }
   if (data) {
     profile = data;
-    if (isAicOwner && data.visibility !== 'private') {
-      const {error: privacyError} = await sb.from('profiles').update({visibility:'private'}).eq('id',user.id);
-      if (!privacyError) profile.visibility = 'private';
-      else toast('Hayalet modu etkinleştirilemedi; gizlilik migration kurulmalı.');
-    }
+    // Founder privileges stay server-side; the public profile remains an ordinary user profile.
     return;
   }
 
   const base = (user.user_metadata && user.user_metadata.username) || ('kullanici' + user.id.slice(0, 6));
   const tries = [base, base + '-' + Math.floor(1000 + Math.random() * 9000)];
   for (const uname of tries) {
-    const r = await sb.from('profiles').insert({id: user.id, username: uname, display_name: uname, visibility: isAicOwner ? 'private' : 'public'}).select(cols).single();
+    const r = await sb.from('profiles').insert({id: user.id, username: uname, display_name: uname, visibility: 'public'}).select(cols).single();
     if (!r.error) { profile = r.data; return; }
     if (r.error.code !== '23505') { toast('Profil oluşturulamadı: ' + r.error.message); return; }
   }
