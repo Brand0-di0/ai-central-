@@ -15,8 +15,8 @@ The live database currently reports:
 
 - `private.aic_founder_setup.setup_status = awaiting_verified_owner`.
 - No row is currently configured in `public.aic_owner_identity`.
-- The owner-only `beta-admin` v7 and `system-guardian` v17 functions therefore reject owner operations until the canonical identity is initialized.
-- The signup and first founder-session flow has not yet been verified in the live browser.
+- The owner-only `beta-admin` v7 and `system-guardian` v18 functions reject owner operations until the canonical identity is initialized.
+- One confirmed Auth account exists and previously signed in, but the project has 0 profile rows, 0 beta-access rows, and 0 configured owner-identity rows. This does not prove which person owns that account.
 
 Steps:
 
@@ -57,14 +57,18 @@ After the intended founder account has been securely bound and granted the corre
 
 Do not infer that a screen works because it is present in HTML or passes CI. Record each result in the [Closed-Beta Test Matrix](CLOSED-BETA-TEST-MATRIX.md). Cross-account privacy, friend requests, DM isolation, and server membership require a genuinely separate tester session; a SQL/service-role simulation is not a substitute.
 
-## 5. Candidate rollout is separate from founder sign-in
+## 5. Candidate rollout — deployed 2026-12-30
 
-PR #16 is still a draft and is not deployed. It contains a separate short-video feed, private server-channel file attachments, Guardian alert read controls, and scheduled-worker concurrency hardening.
+PR #16 is merged and its frontend is live on GitHub Pages. Main CI and Pages deployment passed for merge commit `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
 
-- Its migration `20261230120000_aic_server_message_attachments` is not applied to the live database.
-- Its updated `aic-automation-worker` and `system-guardian` functions are not deployed.
-- Do not use server-channel file attachments or the new Guardian alert controls as live features until the migration, function deployment, and frontend rollout are completed in dependency order.
-- Before applying the candidate migration, reconcile the live migration history with repository SQL files: 50 live records vs 43 versioned source files, including 9 missing source names and 8 version mismatches. Do not run a blind `db push` or replay historical migrations.
+- Server-channel attachments are live. The applied migration is recorded as `20261230171720_aic_server_message_attachments`; the attachment table has RLS enabled and anonymous SELECT is denied.
+- The `aic-server-files` bucket is private and limited to 8 MB.
+- `system-guardian` v18 and `aic-automation-worker` v2 are deployed.
+- The video feed, attachment upload UI, Guardian alert read action, and AIC orb improvements are available on the deployed app.
+- Runtime tests still need a real admitted browser session. Two-account privacy and membership tests need an independent second account.
+- The live migration history and repository SQL file timestamps still differ; do not run a blind `db push` or replay missing historical migrations.
+
+## 6. Prepare a provider connection test — NOT YET VERIFIED
 
 ## 6. Prepare a provider connection test — NOT YET VERIFIED
 
