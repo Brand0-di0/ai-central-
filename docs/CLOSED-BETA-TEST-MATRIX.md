@@ -137,14 +137,13 @@ Provider account eligibility, billing, and guardian-consent requirements must be
 
 ## Post-rollout verification order
 
-1. Complete verified founder bootstrap through the intended secure setup flow. Do not bind an arbitrary Auth user or manually edit the locked identity table.
-2. Reconcile the live migration history against repository SQL files. Do not run a blind `db push` or replay missing historical migrations.
-3. Review and test PR #16 migration in a separate development project before production rollout.
-4. Confirm schema, RLS policies, Storage bucket privacy, and announcement-channel restrictions.
-5. Deploy the candidate Edge Functions only after migration and code review; confirm the deployed versions match the candidate.
-6. Merge/deploy the frontend only after migration and function dependencies are ready.
-7. Run the first founder browser session, then independent two-account tests, mobile smoke tests, and one real authorized provider request.
-8. Re-run Supabase issues/Guardian checks and document each result before wider beta.
+1. **Rollout complete:** PR #16 is merged, the attachment migration is applied, Guardian v18 and worker v2 are deployed, and main CI / Pages deployment have passed.
+2. Complete verified founder bootstrap through the intended secure setup flow. Do not bind an arbitrary Auth user or manually edit the locked identity table.
+3. Run single-account browser tests for the video feed, server file upload, Guardian UI, AIC orb and mobile navigation.
+4. Run independent two-account tests for profile privacy, friendships, DMs, server membership and attachment isolation. Do not simulate these with service-role SQL.
+5. Verify one real provider-backed AI response through an eligible secure credential flow; do not share API keys in chat.
+6. Reconcile migration source history before any future schema changes; do not run a blind `db push` or replay missing historical migrations.
+7. Re-run Supabase issues/Guardian checks and document each result before inviting a wider beta cohort.
 
 ## Result recording template
 
