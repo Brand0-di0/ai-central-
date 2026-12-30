@@ -191,6 +191,14 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <label class="field">E-posta<input id="betaLoginEmail" type="email" autocomplete="email" placeholder="Davet edildiğin e-posta"></label>
       <label class="field">Parola<input id="betaLoginPass" type="password" autocomplete="current-password"></label>
       <button class="primary" id="btnLogin">Giriş yap</button>
+      <button type="button" id="btnForgotPassword">Şifremi unuttum</button>
+      <div class="card hide" id="passwordRecoveryPanel" style="margin:12px 0">
+        <h3>Yeni parola belirle</h3>
+        <p class="small muted">E-postandaki güvenli bağlantıyla geldikten sonra yeni parolanı belirle.</p>
+        <label class="field">Yeni parola<input id="recoveryNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></label>
+        <label class="field">Yeni parola tekrar<input id="recoveryConfirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Parolanı tekrar yaz"></label>
+        <button type="button" class="primary" id="btnSaveRecoveredPassword">Parolayı güncelle</button>
+      </div>
       <label class="field">Yeni hesap için parola<input id="betaSignupPass" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></label>
       <button id="btnSignup">Hesap oluştur (beta onayı gerekir)</button>
       <button type="button" id="btnResendConfirmation">Doğrulama e-postasını yeniden gönder</button>
@@ -928,6 +936,8 @@ function bind() {
   $('btnExportMyData').addEventListener('click', exportMyData);
   $('btnImportSettings').addEventListener('click', importAicSettings);
   $('btnLogin').addEventListener('click', login);
+  $('btnForgotPassword').addEventListener('click', requestPasswordReset);
+  $('btnSaveRecoveredPassword').addEventListener('click', saveRecoveredPassword);
   $('btnSignup').addEventListener('click', createBetaAccount);
   $('btnResendConfirmation').addEventListener('click', resendConfirmationEmail);
   $('btnBetaLogout').addEventListener('click', logout);
@@ -1119,6 +1129,14 @@ function bind() {
 /* ---------- Oturum ---------- */
 function onAuthChange(event, s) {
   session = s;
+  if (event === 'PASSWORD_RECOVERY') {
+    const panel = $('passwordRecoveryPanel');
+    if (panel) {
+      panel.classList.remove('hide');
+      panel.scrollIntoView({behavior:'smooth',block:'center'});
+    }
+    toast('Güvenli sıfırlama bağlantısı doğrulandı. Yeni parolanı belirle.');
+  }
   setTimeout(async () => {
     betaAccess = false;
     proEntitlement = null;
@@ -1413,6 +1431,51 @@ async function loadBetaFeedback() {
     esc(new Date(item.created_at).toLocaleString('tr-TR')) + ' · ' + esc(item.user_id) +
     '</div><p>' + esc(item.message) + '</p></article>'
   ).join('') : '<div class="empty">Henüz geri bildirim yok.</div>';
+}
+
+async function requestPasswordReset() {
+  if (!sb) return toast('Supabase bağlantısı hazır değil.');
+  const email = $('betaLoginEmail').value.trim().toLowerCase();
+  if (!email) return toast('Önce hesap e-posta adresini yaz.');
+  const button = $('btnForgotPassword');
+  button.disabled = true;
+  try {
+    const redirectTo = window.location.origin + window.location.pathname;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) {
+      const message = String(error.message || '');
+      if (/rate|too many|frequency/i.test(message)) return toast('Çok sık sıfırlama istendi. Bir süre bekleyip tekrar dene.');
+      if (/redirect|url/i.test(message)) return toast('Şifre sıfırlama yönlendirme adresi Supabase izinli URL listesinde değil. Site adresi Auth URL Configuration bölümüne eklenmeli.');
+      return toast('Sıfırlama e-postası isteği başarısız: ' + message);
+    }
+    toast('Sıfırlama isteği alındı. Gelen kutusu ve Spam klasörünü kontrol et.');
+  } catch (error) {
+    toast('Sıfırlama isteği tamamlanamadı: ' + (error?.message || 'Bilinmeyen hata'));
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function saveRecoveredPassword() {
+  if (!sb) return toast('Supabase bağlantısı hazır değil.');
+  const password = $('recoveryNewPassword').value;
+  const confirmPassword = $('recoveryConfirmPassword').value;
+  if (password.length < 8) return toast('Parola en az 8 karakter olmalı.');
+  if (password !== confirmPassword) return toast('Parolalar eşleşmiyor.');
+  const button = $('btnSaveRecoveredPassword');
+  button.disabled = true;
+  try {
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) return toast('Parola güncellenemedi: ' + error.message);
+    $('recoveryNewPassword').value = '';
+    $('recoveryConfirmPassword').value = '';
+    $('passwordRecoveryPanel').classList.add('hide');
+    toast('AI-Central parolan güncellendi. Yeni parolanla giriş yapabilirsin.');
+  } catch (error) {
+    toast('Parola güncellenemedi: ' + (error?.message || 'Bilinmeyen hata'));
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function login() {
