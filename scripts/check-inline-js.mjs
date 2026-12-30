@@ -160,6 +160,18 @@ for (const table of ['aic_ai_usage_events', 'aic_user_provider_connections', 'ai
 assert.match(guardian, /appHtml\.includes\("<title>AI Central"/, 'Guardian must accept the current app title and its descriptive suffix.');
 
 
+
+assert.match(html, /document\.addEventListener\('DOMContentLoaded',init,\{once:true\}\)/, 'AIC controls must initialize after the orb markup is parsed.');
+assert.match(html, /function setupAicOrb\(\)/, 'AIC companion launcher must have an initialized interaction controller.');
+assert.match(html, /function renderAicOrbMenu\(\)/, 'AIC companion menu must render its configured quick actions.');
+assert.match(html, /data-aic-orb-action/, 'AIC quick actions must be wired through accessible menu buttons.');
+assert.match(html, /function saveAicOrbPosition\(wrap\)/, 'AIC companion position must be saved on drag.');
+assert.match(html, /function loadAicOrbPosition\(wrap\)/, 'AIC companion position must be restored on later visits.');
+assert.match(html, /btnSaveAicOrbSettings/, 'Users must be able to save custom AIC quick-action order.');
+assert.match(html, /aicOrbAction4/, 'AIC quick actions must support four configurable slots.');
+assert.match(html, /Escape/, 'AIC companion menu must close using the Escape key.');
+assert.match(html, /body\.beta-locked #aicOrbWrap/, 'AIC companion must remain hidden before beta access is granted.');
+
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, social features, AI provider wiring, safe links, subscription catalog, and Plus gift controls.');
 
 const subscriptionMigration = readFileSync('supabase/migrations/20261224170000_aic_subscription_plan_catalog_and_gifts.sql', 'utf8');
