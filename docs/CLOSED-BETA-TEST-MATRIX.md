@@ -30,6 +30,7 @@ Record app version/commit, date, browser/device, test role, expected result, act
 | G0.5 | Beta access grants | Owner and selected testers have intended active grants; no accidental admin grant | **NOT VERIFIED** — first live founder session and grant review pending |
 | G0.6 | Guardian scheduled scan | Latest run and monitored scope are accurate; critical findings resolved | **PARTIAL** — latest run checked 39 required tables / 26 RLS tables; 0 critical, 1 warning; status warning |
 | G0.7 | Candidate rollout readiness | PR checks pass; database migration and Edge Function versions match the candidate before frontend release | **PARTIAL** — PR #16 CI passed; migration and two Edge Function updates not deployed |
+| G0.8 | Migration source-of-truth parity | Applied migration history and versioned SQL source files are reconciled before any candidate migration is applied | **BLOCKED** — 50 live records vs 43 versioned files; 9 source names missing and 8 version mismatches |
 
 ## Gate 1 — first account, authentication, and beta gate
 
@@ -138,12 +139,13 @@ Provider account eligibility, billing, and guardian-consent requirements must be
 ## Candidate rollout order
 
 1. Complete verified founder bootstrap through the intended secure setup flow. Do not bind an arbitrary Auth user or manually edit the locked identity table.
-2. Review and test PR #16 migration in a separate development project before production rollout.
-3. Confirm schema, RLS policies, Storage bucket privacy, and announcement-channel restrictions.
-4. Deploy the candidate Edge Functions only after migration and code review; confirm the deployed versions match the candidate.
-5. Merge/deploy the frontend only after migration and function dependencies are ready.
-6. Run the first founder browser session, then independent two-account tests, mobile smoke tests, and one real authorized provider request.
-7. Re-run Supabase issues/Guardian checks and document each result before wider beta.
+2. Reconcile the live migration history against repository SQL files. Do not run a blind `db push` or replay missing historical migrations.
+3. Review and test PR #16 migration in a separate development project before production rollout.
+4. Confirm schema, RLS policies, Storage bucket privacy, and announcement-channel restrictions.
+5. Deploy the candidate Edge Functions only after migration and code review; confirm the deployed versions match the candidate.
+6. Merge/deploy the frontend only after migration and function dependencies are ready.
+7. Run the first founder browser session, then independent two-account tests, mobile smoke tests, and one real authorized provider request.
+8. Re-run Supabase issues/Guardian checks and document each result before wider beta.
 
 ## Result recording template
 
