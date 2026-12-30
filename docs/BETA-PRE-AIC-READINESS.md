@@ -1,19 +1,21 @@
 # AI Central — Pre-AIC Beta Readiness Report
 
-> **Current verified snapshot — 2026-12-30 (supersedes older dated notes below)**
-> - Production `main` remains at `e353497b730d9b2d0121a311baed3e7ccadf82a9`; the last successful GitHub Pages deployment and main-branch frontend check were on 2026-12-26.
-> - PR #16, `Beta completion: short videos, server attachments, Guardian alerts and AIC reliability`, remains draft/unmerged. Its candidate branch is 27 commits ahead of main. The latest candidate frontend/Deno check passed on 2026-12-30.
-> - Live Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, and `beta-admin` v7.
-> - The live database has 45 public tables and RLS is enabled on all 45. Guardian's latest run (2026-12-30 16:00 UTC) checked 39 required tables and 26 RLS tables; it completed with zero critical findings and one warning.
-> - The Guardian warning is the missing verified founder identity. The private setup row remains `awaiting_verified_owner`, and `public.aic_owner_identity` has no configured row. The first founder app sign-in and secure owner bootstrap remain outstanding; owner-only admin routes cannot be considered operational.
-> - Separately, the Supabase security advisor reports native leaked-password protection disabled. Supabase documents that feature as available on Pro and above; the frontend k-anonymity check is defense-in-depth, not a server-side substitute.
-> - The short-video feed, private server-channel attachments, Guardian mark-read action, and scheduled-worker claim hardening are on PR #16 only. The candidate server-attachment migration and updated `aic-automation-worker` / `system-guardian` functions are not live.
-> - No saved provider connection or real provider-backed generation has been verified. Two-account privacy and messaging tests are also outstanding.
-> - AIC's full intelligence, personality, orchestration, specialist runtime, and companion/avatar behavior remain out of scope until the beta foundation and owner-side verification gates are cleared.
+> **Current verified snapshot — 2026-12-30 after rollout**
+> - PR #16 is merged into production `main` as `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
+> - Main frontend checks passed (run 422) and GitHub Pages deployment passed (run 251) for that merge commit.
+> - The dedicated short-video feed, private server-channel file attachments, Guardian alert mark-read action, scheduled-worker claim hardening, and fixed/customizable AIC orb are live on main.
+> - The server attachment migration is live as `20261230171720_aic_server_message_attachments`. Its private 8 MB bucket and attachment metadata table are present; table RLS is enabled, anonymous SELECT is denied, and the table is in Realtime.
+> - Live Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v2, `system-guardian` v18, `beta-admin` v7.
+> - Live Supabase inspection found 46 public tables and RLS enabled on all 46.
+> - The latest Guardian run before v18 deployment (2026-12-30 17:00 UTC) checked 39 required tables / 26 RLS tables, with 0 critical findings and one founder-identity warning. The next scheduled run will include the new attachment table and bucket.
+> - Founder setup is still blocked: one confirmed Auth account exists and has signed in before, but there are no profile rows, no beta-access grants, and no configured owner-identity row. The existing account must not be assumed to be the intended founder.
+> - Separately, Supabase's security advisor still reports native leaked-password protection disabled. The frontend k-anonymity check is defense-in-depth only.
+> - No eligible provider connection or real provider-backed generation has been verified; two-account privacy tests remain outstanding.
+> - Migration source-history drift remains a blocker for future schema changes: 51 live records, 43 versioned repository SQL files, 9 missing applied source names, 9 timestamp mismatches, and one orphaned legacy file.
 >
-> The historical notes below are retained as an audit trail; current live status is defined by this snapshot and the [Closed-Beta Test Matrix](CLOSED-BETA-TEST-MATRIX.md).
+> Historical notes below are retained as an audit trail; the deployed state above is authoritative.
 
-**Snapshot:** 2026-12-30 (current verified summary follows; dated audit notes below are historical)  
+**Snapshot:** 2026-12-30 after main deployment  
 **Scope:** Complete and verify the platform foundation up to the point immediately before AIC's actual intelligence/persona implementation. AIC's autonomous orchestration, personality, companion/avatar behavior, and specialist-agent runtime are deliberately out of scope for this stage.
 
 ## Executive result
@@ -26,16 +28,18 @@ Do not invite a wider beta cohort, claim the platform is fully operational, or b
 
 - Production repository: `Brand0-di0/ai-central-`, default branch `main`.
 - GitHub Pages app: https://brand0-di0.github.io/ai-central-/
-- Production main commit: `e353497b730d9b2d0121a311baed3e7ccadf82a9`; last confirmed Pages deployment and main frontend checks passed on 2026-12-26.
-- Candidate PR: [#16](https://github.com/Brand0-di0/ai-central-/pull/16), draft/unmerged, 27 commits ahead of main. Candidate frontend and Edge Function type-check passed on 2026-12-30.
-- Supabase project: AI Central, region `eu-west-1`, active.
-- Active Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, and `beta-admin` v7.
-- 45 public tables are present and all 45 have RLS enabled. This is schema evidence, not proof that every cross-account policy behaves correctly.
-- The latest Guardian scan (2026-12-30 16:00 UTC) checked 39 required tables and 26 RLS tables; status `warning`, 0 critical findings, 1 warning. The finding is `founder-owner-identity`.
-- Supabase's separate security-advisor warning reports native leaked-password protection disabled.
-- PR #16's short-video UI, private server-attachment migration, Guardian alert mark-read, and worker claim changes are not deployed. The new migration is absent from live migration history, and the live worker/Guardian versions remain v1/v17.
-- The deployed AI gateway contains OpenAI, Anthropic, Gemini, and OpenRouter adapters plus a secure user-managed credential path. This confirms implementation, not a successful live provider request.
-- The live database's founder setup record is `awaiting_verified_owner`; the canonical `public.aic_owner_identity` row is absent. See the founder checklist before any owner-only action.
+- Deployed merge commit: `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
+- [AIC frontend checks](https://github.com/Brand0-di0/ai-central-/actions/runs/52800825520) run 422: success.
+- [GitHub Pages deployment](https://github.com/Brand0-di0/ai-central-/actions/runs/52800824028) run 251: success.
+- PR #16 is merged. Its short-video feed, private server-channel attachments, Guardian alert read controls, scheduled-worker concurrency guard, and AIC companion fixes are on main and deployed.
+- Live Supabase project: AI Central, region `eu-west-1`, active.
+- Live Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v2, `system-guardian` v18, and `beta-admin` v7.
+- The server attachment migration is present in live migration history as `20261230171720_aic_server_message_attachments`. The repository source file is `20261230120000_aic_server_message_attachments.sql`.
+- The `public.aic_server_message_attachments` table exists with RLS enabled. Anonymous SELECT is denied; authenticated SELECT/INSERT is granted and row policies enforce beta access, channel membership, sender ownership, and read-only channel restrictions.
+- The `aic-server-files` bucket is private, capped at 8 MB, and uses an allowed MIME-type list. The attachment table is in the Supabase Realtime publication.
+- 46 public tables are present and RLS is enabled on all 46. This confirms schema posture, not all runtime cross-account boundaries.
+- The latest Guardian run before v18 deployment (2026-12-30 17:00 UTC) checked 39 required tables / 26 RLS tables and reported zero critical findings plus one founder-identity warning. The next scheduled run will include the new attachment table/bucket.
+- Founder identity is not initialized; see the first-account blocker below.
 
 ## Current beta capabilities present in the code/database
 
@@ -90,7 +94,29 @@ Do not use service-role SQL or impersonation as evidence of client isolation.
 
 No saved user-provider connection or successful live provider generation has been verified. Before calling AI Workspace operational, test one real request through the approved credential flow and verify the selected provider/model, private conversation history, quota enforcement, honest provider errors, and absence of secrets in browser storage/logs/GitHub. Follow provider eligibility and guardian-consent requirements. Consumer subscriptions must not be represented as API access unless the provider supports that exact flow.
 
-### 5. Candidate rollout is not production-ready
+### 5. Candidate rollout — deployed 2026-12-30
+
+PR #16 is merged into `main`; GitHub Actions and GitHub Pages succeeded for merge commit `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
+
+- The short-video feed, private server-channel attachment UI, Guardian mark-alerts-read feature, and worker compare-and-swap claim guard are live.
+- Migration `20261230171720_aic_server_message_attachments` is applied. The new attachment table, RLS policies, private 8 MB bucket, MIME allowlist, and Realtime entry have been verified in the live database.
+- Live `system-guardian` is v18 and `aic-automation-worker` is v2.
+- Runtime tests for video likes/comments/reposts, uploads, read-only announcement attachment rejection, and concurrent worker claims are still pending. They must be run with real authenticated sessions; cross-user isolation requires two independent accounts.
+- This rollout did not initialize the founder identity, add provider credentials, or enable payment/checkout.
+
+### 6. Migration source-of-truth drift
+
+A fresh comparison of the live Supabase migration history against the `main` branch's `supabase/migrations` directory found:
+
+- 51 migration records in the live project and 43 versioned migration SQL files in the repository.
+- 9 applied migration names have no matching source file in the repository.
+- 9 same-named migration sources use a different version number than the live migration record, including the new attachment migration whose source timestamp differs from its applied timestamp.
+- The repository contains an orphaned `20261214000300_owner_private_allowlist.sql` file whose design does not match the current live implementation.
+- The attachment migration has already been applied successfully and verified. The source-history discrepancy remains a blocker for any future schema push/replay.
+
+Do not use a blind `supabase db push`, replay missing historical migrations, fabricate replacement SQL, or edit the migration-history table to silence the mismatch. Reconcile the actual live schema, historical migration source, and repository versioning in a separate reviewed process.
+
+### 7. Other unresolved release gates
 
 PR #16 remains draft/unmerged. Before rollout:
 
@@ -100,17 +126,29 @@ PR #16 remains draft/unmerged. Before rollout:
 - Confirm deployed function versions and run founder plus two-account browser tests.
 - Merge/deploy the frontend only after schema and function dependencies are ready and production rollout is explicitly approved.
 
+### 5. Candidate rollout — deployed 2026-12-30
+
+PR #16 is merged into `main`; GitHub Actions and GitHub Pages succeeded for merge commit `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
+
+- The short-video feed, private server-channel attachment UI, Guardian mark-alerts-read feature, and worker compare-and-swap claim guard are live.
+- Migration `20261230171720_aic_server_message_attachments` is applied. The new attachment table, RLS policies, private 8 MB bucket, MIME allowlist, and Realtime entry have been verified in the live database.
+- Live `system-guardian` is v18 and `aic-automation-worker` is v2.
+- Runtime tests for video likes/comments/reposts, uploads, read-only announcement attachment rejection, and concurrent worker claims are still pending. They must be run with real authenticated sessions; cross-user isolation requires two independent accounts.
+- This rollout did not initialize the founder identity, add provider credentials, or enable payment/checkout.
+
 ### 6. Migration source-of-truth drift
 
-A fresh comparison of the live Supabase migration history against the candidate branch's `supabase/migrations` directory found:
+A fresh comparison of the live Supabase migration history against the `main` branch's `supabase/migrations` directory found:
 
-- 50 migration records in the live project and 43 versioned migration SQL files in the repository.
+- 51 migration records in the live project and 43 versioned migration SQL files in the repository.
 - 9 applied migration names have no matching source file in the repository.
-- 8 same-named migration sources use a different version number than the live migration record.
+- 9 same-named migration sources use a different version number than the live migration record, including the new attachment migration whose source timestamp differs from its applied timestamp.
 - The repository contains an orphaned `20261214000300_owner_private_allowlist.sql` file whose design does not match the current live implementation.
-- The candidate `20261230120000_aic_server_message_attachments.sql` is intentionally not applied yet.
+- The attachment migration has already been applied successfully and verified. The source-history discrepancy remains a blocker for any future schema push/replay.
 
-This is a release blocker for further schema rollout. Do not use a blind `supabase db push`, replay missing historical migrations, fabricate replacement SQL, or edit the migration-history table to silence the mismatch. Reconcile the actual live schema, historical migration source, and repository versioning in a separate reviewed process before applying the candidate attachment migration.
+Do not use a blind `supabase db push`, replay missing historical migrations, fabricate replacement SQL, or edit the migration-history table to silence the mismatch. Reconcile the actual live schema, historical migration source, and repository versioning in a separate reviewed process.
+
+### 7. Other unresolved release gates
 
 ### 7. Other unresolved release gates
 
@@ -122,10 +160,10 @@ This is a release blocker for further schema rollout. Do not use a blind `supaba
 
 ## Known incomplete or intentionally disabled areas
 
-- AIC's actual intelligence/personality/orchestration, specialist runtime, companion/avatar behavior, and autonomous tool execution: **not started in this stage**.
+- AIC's deeper intelligence/personality orchestration, independent specialist runtime, autonomous external tool execution, and production code/deployment abilities remain incomplete. The compact AIC orb is live, with saved position, voice/screen/new-chat/page-help quick actions, and configurable slots.
 - Per-task context consent and a complete scoped/revocable permission ledger.
-- Guardian external email/push/SMS delivery and automatic production repair; in-app owner alerts remain dependent on the verified owner bootstrap.
-- Short-video feed and private server-channel attachments are implemented on PR #16's candidate branch but are not deployed.
+- Guardian external email/push/SMS delivery and automatic production repair; in-app owner alerts are deployed but owner-only review requires the verified founder bootstrap.
+- Short-video feed and private server-channel attachments are deployed; authenticated runtime tests still need to pass.
 - Online presence and typing indicators need end-to-end verification.
 - Full Design Studio and complete data import/export.
 - Marketplace checkout, refunds, seller payouts, and real-money transactions remain disabled.
