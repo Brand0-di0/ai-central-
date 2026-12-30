@@ -59,104 +59,70 @@ These are implementation/deployment findings. They are not a substitute for auth
 
 ## Blocking items before inviting a wider beta cohort
 
-### 1. First founder account and secure owner bootstrap
+### 1. Intended founder account and secure owner bootstrap
 
-Live checks found:
+Live database checks show:
 
 - `private.aic_founder_setup.setup_status = awaiting_verified_owner`.
-- No configured row exists in `public.aic_owner_identity`.
-- The live `beta-admin` v7 checks that locked owner row and returns `owner_identity_not_configured` while it is absent.
-- Owner-only operations in `system-guardian` are likewise unavailable until the canonical owner identity is initialized.
-- The first real founder sign-in/account flow has not been verified in the app.
+- `public.aic_owner_identity` contains no configured owner row.
+- One email-confirmed Auth user exists and has previously signed in, but `public.profiles` has 0 rows and `public.beta_access` has 0 rows.
+- Deployed `beta-admin` v7 and `system-guardian` v18 require the canonical owner identity. Owner-only UI/actions cannot work until this is safely initialized.
 
-Complete the first founder sign-in using the intended account, verify the email if requested, then use a reviewed one-time secure bootstrap. Do not guess which Auth user is the owner, create an `AIC_OWNER_USER_ID` secret, or edit the locked identity table manually. Do not share passwords, verification codes, session tokens, or UUIDs in chat.
+The account is not automatically assumed to be the founder. Confirm the intended owner account and complete the reviewed one-time bootstrap. Do not bind an arbitrary Auth user, create an `AIC_OWNER_USER_ID` secret, or edit the locked owner table manually. Never share passwords, email codes, session tokens, or UUIDs.
 
 ### 2. Auth security warning and plan limitation
 
 - Supabase's security advisor reports native leaked-password protection disabled.
-- Supabase documentation states native leaked-password protection is available on Pro and above. The app-side Pwned Passwords k-anonymity check is defense-in-depth only; it does not replace server-side Auth enforcement.
+- Supabase documents native leaked-password protection as available on Pro and above. The app-side Pwned Passwords k-anonymity check is defense-in-depth only, not server-side enforcement.
 - Do not change billing or upgrade the project automatically. Record the limitation or obtain a separate owner decision.
 
 ### 3. Real multi-user testing is still missing
 
-The current project has not passed two independent authenticated browser sessions. The following remain blocked until independent tester sessions are available:
+Only one confirmed Auth user exists. The following remain unverified with two independent authenticated sessions:
 
 - Friend request lifecycle and private DM authorization.
 - DM and server attachment read/write isolation.
 - Server membership, channel messaging, and realtime delivery.
-- Beta access grant/revoke behavior for an ordinary tester.
+- Beta grant/revoke behavior for ordinary testers.
 - Profile visibility and private-viewer behavior across accounts.
-- Short-video comments/likes/reposts across accounts after candidate deployment.
+- Short-video likes, comments, reposts, and media access across accounts.
 
-Do not use service-role SQL or impersonation as evidence of client isolation.
+Do not use service-role SQL or impersonation as evidence of client-side isolation.
 
 ### 4. Provider live test is still required
 
-No saved user-provider connection or successful live provider generation has been verified. Before calling AI Workspace operational, test one real request through the approved credential flow and verify the selected provider/model, private conversation history, quota enforcement, honest provider errors, and absence of secrets in browser storage/logs/GitHub. Follow provider eligibility and guardian-consent requirements. Consumer subscriptions must not be represented as API access unless the provider supports that exact flow.
+No saved user-provider connection or successful live provider generation has been verified. Test one real request through the approved credential flow and verify the selected provider/model, private conversation history, quota enforcement, honest provider errors, and absence of secrets in browser storage/logs/GitHub. Follow provider eligibility and guardian-consent rules. Consumer subscriptions must not be represented as API access unless the provider supports that exact flow.
 
 ### 5. Candidate rollout — deployed 2026-12-30
 
-PR #16 is merged into `main`; GitHub Actions and GitHub Pages succeeded for merge commit `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
+PR #16 is merged into `main` as `625b793db1ffecc529ff8ab8eb71a4975a164e8b`. Main frontend checks (run 422) and GitHub Pages deployment (run 251) succeeded.
 
-- The short-video feed, private server-channel attachment UI, Guardian mark-alerts-read feature, and worker compare-and-swap claim guard are live.
-- Migration `20261230171720_aic_server_message_attachments` is applied. The new attachment table, RLS policies, private 8 MB bucket, MIME allowlist, and Realtime entry have been verified in the live database.
+- The short-video feed, private server-channel attachment UI, Guardian mark-alerts-read action, and scheduled-worker compare-and-swap claim guard are live.
+- Migration `20261230171720_aic_server_message_attachments` is applied. The attachment table, RLS policies, private 8 MB bucket, MIME allowlist, and Realtime publication entry are verified in the live database.
 - Live `system-guardian` is v18 and `aic-automation-worker` is v2.
-- Runtime tests for video likes/comments/reposts, uploads, read-only announcement attachment rejection, and concurrent worker claims are still pending. They must be run with real authenticated sessions; cross-user isolation requires two independent accounts.
-- This rollout did not initialize the founder identity, add provider credentials, or enable payment/checkout.
+- Runtime tests for likes/comments/reposts, file uploads, rejection in read-only announcement channels, and concurrent worker claims still need real authenticated browser sessions. Cross-user isolation requires two independent accounts.
+- This rollout did not initialize founder identity, add provider credentials, or enable checkout/payment.
 
 ### 6. Migration source-of-truth drift
 
 A fresh comparison of the live Supabase migration history against the `main` branch's `supabase/migrations` directory found:
 
-- 51 migration records in the live project and 43 versioned migration SQL files in the repository.
+- 51 migration records live and 43 versioned migration SQL files in the repository.
 - 9 applied migration names have no matching source file in the repository.
 - 9 same-named migration sources use a different version number than the live migration record, including the new attachment migration whose source timestamp differs from its applied timestamp.
 - The repository contains an orphaned `20261214000300_owner_private_allowlist.sql` file whose design does not match the current live implementation.
-- The attachment migration has already been applied successfully and verified. The source-history discrepancy remains a blocker for any future schema push/replay.
+- The attachment migration is already applied successfully; the mismatch remains a blocker for future schema pushes/replays.
 
-Do not use a blind `supabase db push`, replay missing historical migrations, fabricate replacement SQL, or edit the migration-history table to silence the mismatch. Reconcile the actual live schema, historical migration source, and repository versioning in a separate reviewed process.
+Do not run a blind `supabase db push`, replay missing historical migrations, fabricate replacement SQL, or edit migration history to silence the mismatch. Reconcile actual live schema, historical migration source, and repository versioning in a separate reviewed process.
 
-### 7. Other unresolved release gates
+### 7. Other release gates
 
-PR #16 remains draft/unmerged. Before rollout:
-
-- Review and apply `20261230120000_aic_server_message_attachments` to an isolated development project first.
-- Verify table RLS, storage bucket privacy, MIME/size limits, member isolation, and read-only announcement restrictions.
-- Deploy the branch versions of `aic-automation-worker` and `system-guardian` only after migration review.
-- Confirm deployed function versions and run founder plus two-account browser tests.
-- Merge/deploy the frontend only after schema and function dependencies are ready and production rollout is explicitly approved.
-
-### 5. Candidate rollout — deployed 2026-12-30
-
-PR #16 is merged into `main`; GitHub Actions and GitHub Pages succeeded for merge commit `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
-
-- The short-video feed, private server-channel attachment UI, Guardian mark-alerts-read feature, and worker compare-and-swap claim guard are live.
-- Migration `20261230171720_aic_server_message_attachments` is applied. The new attachment table, RLS policies, private 8 MB bucket, MIME allowlist, and Realtime entry have been verified in the live database.
-- Live `system-guardian` is v18 and `aic-automation-worker` is v2.
-- Runtime tests for video likes/comments/reposts, uploads, read-only announcement attachment rejection, and concurrent worker claims are still pending. They must be run with real authenticated sessions; cross-user isolation requires two independent accounts.
-- This rollout did not initialize the founder identity, add provider credentials, or enable payment/checkout.
-
-### 6. Migration source-of-truth drift
-
-A fresh comparison of the live Supabase migration history against the `main` branch's `supabase/migrations` directory found:
-
-- 51 migration records in the live project and 43 versioned migration SQL files in the repository.
-- 9 applied migration names have no matching source file in the repository.
-- 9 same-named migration sources use a different version number than the live migration record, including the new attachment migration whose source timestamp differs from its applied timestamp.
-- The repository contains an orphaned `20261214000300_owner_private_allowlist.sql` file whose design does not match the current live implementation.
-- The attachment migration has already been applied successfully and verified. The source-history discrepancy remains a blocker for any future schema push/replay.
-
-Do not use a blind `supabase db push`, replay missing historical migrations, fabricate replacement SQL, or edit the migration-history table to silence the mismatch. Reconcile the actual live schema, historical migration source, and repository versioning in a separate reviewed process.
-
-### 7. Other unresolved release gates
-
-### 7. Other unresolved release gates
-
-- Online presence and typing indicators still need end-to-end verification.
+- Run single-account mobile smoke tests for the deployed UI and orb.
+- Verify online presence and typing indicators end-to-end.
 - Full Design Studio and complete data import/export remain incomplete.
-- Public/server-channel attachment UI is not available on production main.
-- Marketplace checkout, refunds, seller payouts, and real-money transactions remain intentionally disabled.
-- No automatic production repair or external Guardian email/push/SMS delivery is implemented. Guardian remains report-only.
+- The AIC orb is deployed, but deeper independent specialist-agent runtime, general web research, repository editing, and autonomous external tool execution are not implemented.
+- Marketplace checkout, refunds, seller payouts, and real-money transactions remain disabled.
+- Guardian external email/push/SMS delivery and automatic production repair are not implemented; Guardian remains report-only.
 
 ## Known incomplete or intentionally disabled areas
 
