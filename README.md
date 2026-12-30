@@ -4,16 +4,20 @@
 
 AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
-## Current deployment snapshot — 2026-12-26
+## Current deployment snapshot — 2026-12-30
 
-The closed-beta app, AIC core foundation, and backend services are deployed. The latest GitHub Pages deployment and AIC frontend-check workflow both succeeded for commit `a46d2152c7cc9f2e2594d036316b7cf59ec3383e`. Live Supabase functions currently include `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, and `beta-admin` v7.
+This status was checked against the live GitHub repository and linked Supabase project on **2026-12-30**.
 
-AIC now has a distinct system identity and operating rules, provider-backed persona modes, opt-in private memory, task planning and model-backed task execution, specialist profiles, a capability-accurate tool catalog, approval records, audit history, report-only automation, a draggable orb, browser speech input/output, consent-based screen analysis, and mention-triggered in-app server bots. The multi-provider gateway supports OpenAI, Anthropic, Gemini, and OpenRouter, subject to a valid user-owned or platform-managed provider credential and provider eligibility.
+- Production GitHub Pages still serves the `main` branch at commit `e353497b730d9b2d0121a311baed3e7ccadf82a9`; the last successful Pages build and main-branch frontend checks are from 2026-12-26.
+- Pull request [#16 — Beta completion](https://github.com/Brand0-di0/ai-central-/pull/16) is still a **draft and unmerged**. Its `functional-completion-sprint` branch is 23 commits ahead of main, and its frontend/Deno CI check succeeded on 2026-12-29.
+- PR #16 contains the dedicated short-video feed, private server-channel file attachments, Guardian alert read controls, and a safer scheduled-worker claim. These are **branch changes, not live production features**.
+- The PR's migration `20261230120000_aic_server_message_attachments` has **not** been applied to the live Supabase project. The updated `aic-automation-worker` and `system-guardian` functions from that branch have also not been deployed.
+- Live Edge Functions currently report: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, and `beta-admin` v7.
+- The latest live Guardian scan (2026-12-30 16:00 UTC) checked 39 required tables and 26 RLS tables; it completed with **0 critical findings and 1 warning**. The warning is Supabase Auth leaked-password protection being disabled.
+- The production database's founder bootstrap is **not complete**: `private.aic_founder_setup` is `awaiting_verified_owner`, and the locked `public.aic_owner_identity` row is not yet initialized. Owner-only beta administration and Guardian UI operations must not be considered ready until the verified owner binding is completed.
+- The wider beta is **not cleared**. First founder sign-in/account smoke tests, two-account privacy tests, and a real provider-backed AI request remain required. No provider key, payment configuration, or production deployment is changed by this documentation update.
 
-These capabilities must not be overstated: specialist profiles are not independent agent runtimes; AIC does not yet have general web research, repository/code editing, an automated test runner, autonomous external tool execution, or production repair/deployment. Scheduled automations generate private reports only. Server bots reply to direct mentions but cannot enforce moderation. Provider-backed features cannot be live-tested until an eligible provider connection is configured.
-
-The wider beta is **not yet cleared**. Founder-session and two-account end-to-end tests, provider-generation tests, and remaining Auth/security checks still require verification. See [AIC Core status](docs/AIC-CORE.md), [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md), and [Closed Beta Test Matrix](docs/CLOSED-BETA-TEST-MATRIX.md).
-
+See [AIC Core status](docs/AIC-CORE.md), [Pre-AIC Beta Readiness Report](docs/BETA-PRE-AIC-READINESS.md), and [Closed Beta Test Matrix](docs/CLOSED-BETA-TEST-MATRIX.md) for release gates.
 
 ## Multi-provider AI gateway
 
@@ -115,32 +119,33 @@ The following migrations have been applied to the linked Supabase project:
 
 Friendship and direct-message tables have RLS enabled. Public RPCs for friend requests and conversation creation run as SECURITY INVOKER; table policies enforce access. The Supabase security advisor currently reports only informational RLS-without-policy findings for the founder identity and private-viewer tables. Those tables intentionally have no client grants or policies.
 
-## Founder identity setup — completed
+## Founder identity setup — pending verified-owner bootstrap
 
-The founder account is already verified and bound to the single locked row in `public.aic_owner_identity`. The deployed `beta-admin` v5 and `system-guardian` v14 functions use this canonical database identity.
+The live database does **not** currently contain the locked row in `public.aic_owner_identity`. The private setup record remains `awaiting_verified_owner` with no bound owner and no configured timestamp. This contradicts older status notes that described founder setup as completed; the live database is authoritative.
 
-- Do not create or set an `AIC_OWNER_USER_ID` secret; it is no longer required.
-- Do not edit `public.aic_owner_identity` manually.
-- The founder account already has permanent beta access.
-- The remaining founder-side check is to sign in and confirm the owner-only admin screen loads.
+- Do not set an `AIC_OWNER_USER_ID` secret or assign an owner from an unverified account.
+- Do not manually edit `public.aic_owner_identity` or bypass the verified-owner bootstrap.
+- The deployed `beta-admin` v7 returns `owner_identity_not_configured` while the canonical owner row is absent. Owner-only operations in `system-guardian` are also unavailable until the verified binding exists.
+- Complete the founder sign-in and verified-owner binding through the intended secure setup path, then verify that the owner-only admin and Guardian screens load.
+- Keep passwords, service-role keys, provider secrets, and session tokens out of GitHub and chat. Never share credentials in issue reports.
 
-Never put a password, service-role key, or provider secret in this repository or in browser storage. Do not send credentials in chat. Follow the account provider's age and guardian-consent requirements.
+The existing Auth record alone is not proof that the intended founder has completed sign-in, profile creation, beta access, or owner verification.
 
 ## Remaining beta readiness gaps
 
-- Founder identity is configured: the live database has one locked `aic_owner_identity` row and deployed `beta-admin` v5 / `system-guardian` v14 use it. Owner-only UI still needs a founder-session runtime smoke test; do not add an `AIC_OWNER_USER_ID` secret.
-- The community media metadata pair is enforced by a database constraint, missing social foreign-key/media-path indexes are present, and Guardian now verifies RLS across all 26 monitored public tables. The latest scan completed with zero critical findings. The `pg_net` extension was safely re-created under the `extensions` schema using Supabase's documented drop/recreate path; its six stored responses were preserved, and the hourly Guardian cron job was recreated and verified active. The remaining Auth warning is leaked-password protection: Supabase Free cannot enable the native HaveIBeenPwned check. Beta signup now adds client-side Pwned Passwords k-anonymity screening, an 8-character minimum, and mixed-character requirements. This app-side check is defense-in-depth only and can be bypassed by direct Auth API calls; it does not replace Supabase's native server-side protection. A live privilege audit confirmed that the ten RLS-protected founder, Guardian, provider-secret, and usage tables have no `PUBLIC`, `anon`, or `authenticated` table grants; their no-policy lint findings are intentional and do not expose them to client roles.
-- Supabase Auth native leaked-password protection remains disabled due to the Free-plan restriction. The app-side signup check is defense-in-depth, not a server-enforced substitute; set the native minimum password length and complexity in Auth settings before wider onboarding.
-- Only one Auth account currently exists, so friendship, direct messages, attachments, server membership, realtime messaging, beta grants/revocations, and privacy boundaries still need authenticated two-account end-to-end tests.
-- The multi-provider AI gateway is deployed, but there are currently zero saved user-provider connections and no platform provider keys configured in Vault. A successful live provider request has not been verified. Configure provider credentials only through approved server-side secrets or the secure user BYOK flow; never commit keys or put them in browser storage.
-- Public posts support private image/video media. Server-channel attachments are implemented in the functional-completion branch and require its migration to be applied before becoming live. Private direct-message attachments exist in code and storage but still need a two-account authorization test.
-- Guardian creates in-app owner alerts when a scan finds issues, lists them in the founder panel, and now supports marking them read. External email/push/SMS delivery and repair execution are not implemented. Guardian remains read-only: it records proposals and marks stale proposals resolved after clean scans; it never applies production changes.
-- Online presence and typing indicators need end-to-end verification. Full Design Studio and data import/export remain incomplete.
-- Marketplace checkout, refunds, seller payouts, and real-money transactions are intentionally disabled.
+- **Founder bootstrap is blocked:** the live setup state is `awaiting_verified_owner`; `public.aic_owner_identity` has no row. The deployed owner-only functions depend on this binding and must not be treated as operational. Resolve through the verified setup flow; do not manually bind an arbitrary Auth user.
+- **First founder session and account flow:** the owner must complete the first real sign-in/account smoke test. A source-code or CI check cannot prove the live email/confirmation flow.
+- **Auth leaked-password protection:** Supabase currently reports this warning. Supabase documents native leaked-password checking as a Pro-plan-and-above feature; the app's Pwned Passwords k-anonymity check is only defense-in-depth and can be bypassed through direct Auth API calls. Record the plan limitation or enable the native protection before wider onboarding.
+- **Two-account tests are still required** for friendship, DMs, attachments, server membership, realtime messaging, beta grants/revocations, private profiles, and cross-account privacy. Do not simulate these with service-role SQL.
+- **AI provider generation is unverified:** the gateway is deployed, but no live provider request has been proven. Configure provider credentials only through the approved server-side secret or secure user-managed flow. Never commit keys or store them in browser storage. Follow provider account eligibility and guardian-consent rules.
+- **Short-video and server attachment rollout is pending:** the short-video feed exists on PR #16's branch, not on live main. The private server attachment feature requires the pending migration and updated functions before it can be used.
+- **Guardian updates from PR #16 are not live:** owner alert mark-as-read and the server attachment monitor are branch changes. External email/push/SMS delivery and automatic production repair are not implemented. Guardian remains report-only and must not silently change production.
+- Online presence and typing indicators still need end-to-end verification. Full Design Studio and complete data import/export remain incomplete.
+- Marketplace checkout, refunds, seller payouts, and real-money transactions remain disabled.
 - Per-task context consent and a complete scoped/revocable permission ledger remain future work.
-- AIC's actual intelligence, personality, orchestration, specialist agents, and companion/avatar runtime have deliberately not started. The AI gateway is infrastructure, not the finished AIC assistant.
+- AIC's full intelligence/personality/orchestration and companion/avatar runtime are not complete. The AI gateway and task/automation foundations are not the finished AIC assistant.
 
-The AI Workspace must never generate fake model responses. Treat it as operational only after a real authorized provider request succeeds. Consumer subscriptions do not automatically provide API access.
+The AI Workspace must never generate fake model responses. Treat it as operational only after a real authorized provider request succeeds. Consumer AI subscriptions do not automatically provide API access.
 
 ## Deployment and verification
 
