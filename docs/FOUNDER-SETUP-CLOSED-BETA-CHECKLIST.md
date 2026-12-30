@@ -64,6 +64,7 @@ PR #16 is still a draft and is not deployed. It contains a separate short-video 
 - Its migration `20261230120000_aic_server_message_attachments` is not applied to the live database.
 - Its updated `aic-automation-worker` and `system-guardian` functions are not deployed.
 - Do not use server-channel file attachments or the new Guardian alert controls as live features until the migration, function deployment, and frontend rollout are completed in dependency order.
+- Before applying the candidate migration, reconcile the live migration history with repository SQL files: 50 live records vs 43 versioned source files, including 9 missing source names and 8 version mismatches. Do not run a blind `db push` or replay historical migrations.
 
 ## 6. Prepare a provider connection test — NOT YET VERIFIED
 
