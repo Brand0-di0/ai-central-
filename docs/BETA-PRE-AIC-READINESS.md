@@ -100,7 +100,19 @@ PR #16 remains draft/unmerged. Before rollout:
 - Confirm deployed function versions and run founder plus two-account browser tests.
 - Merge/deploy the frontend only after schema and function dependencies are ready and production rollout is explicitly approved.
 
-### 6. Other unresolved release gates
+### 6. Migration source-of-truth drift
+
+A fresh comparison of the live Supabase migration history against the candidate branch's `supabase/migrations` directory found:
+
+- 50 migration records in the live project and 43 versioned migration SQL files in the repository.
+- 9 applied migration names have no matching source file in the repository.
+- 8 same-named migration sources use a different version number than the live migration record.
+- The repository contains an orphaned `20261214000300_owner_private_allowlist.sql` file whose design does not match the current live implementation.
+- The candidate `20261230120000_aic_server_message_attachments.sql` is intentionally not applied yet.
+
+This is a release blocker for further schema rollout. Do not use a blind `supabase db push`, replay missing historical migrations, fabricate replacement SQL, or edit the migration-history table to silence the mismatch. Reconcile the actual live schema, historical migration source, and repository versioning in a separate reviewed process before applying the candidate attachment migration.
+
+### 7. Other unresolved release gates
 
 - Online presence and typing indicators still need end-to-end verification.
 - Full Design Studio and complete data import/export remain incomplete.
