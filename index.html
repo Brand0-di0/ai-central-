@@ -92,6 +92,7 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);
 .beta-points{display:grid;gap:10px;margin:20px 0}
 .beta-social{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
 body.beta-locked #side,body.beta-locked #scrim,body.beta-locked #menuBtn{display:none!important}
+body.beta-locked #aicOrbWrap{display:none!important}
 body.beta-locked main{max-width:520px;padding-top:12px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#20382f;border:1px solid #477965;color:#d9ffed;padding:10px 14px;border-radius:12px;display:none;z-index:30;max-width:92%;text-align:center}
 
@@ -105,12 +106,27 @@ body.beta-locked main{max-width:520px;padding-top:12px}
 .aic-orb-menu button{white-space:nowrap;text-align:left}
 @media(prefers-reduced-motion:no-preference){#aicOrb .aic-orb-core{animation:aicPulse 3.5s ease-in-out infinite}@keyframes aicPulse{50%{transform:scale(1.2);opacity:.78}}}
  .nav-voice-link{display:block;width:100%;text-align:left;text-decoration:none;background:transparent;border:0;color:#aab7c6;margin:2px 0;padding:10px 14px;border-radius:10px;font:inherit}.nav-voice-link:hover{background:#1b2636;color:var(--accent)}
+
+.short-video-feed{display:grid;gap:16px;scroll-snap-type:y proximity}
+.short-video-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;scroll-snap-align:start;overflow:hidden}
+.short-video-card video{display:block;width:100%;max-height:min(72dvh,760px);aspect-ratio:9/16;object-fit:contain;background:#05070b;border-radius:14px;margin:10px auto}
+.short-video-card .video-copy{overflow-wrap:anywhere}
+.short-video-card .row{gap:8px}
+@media(min-width:700px){.short-video-feed{max-width:520px;margin:0 auto}.short-video-card video{max-height:760px}}
+
 </style>
 <style id="aic-identity-styles">
 .aic-identity-card{border-color:#7669b45c;background:radial-gradient(circle at 90% 0%,#7b6bd326,transparent 34%),linear-gradient(145deg,#151d2b,#101722)}
 .aic-identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0}
 .aic-identity-grid .rail-card{background:#0d1522}
 .aic-persona-controls{padding:13px;border:1px solid #8b7cff44;border-radius:15px;background:#0c1420}
+.aic-orb-settings{display:grid;gap:11px;margin-top:13px;padding:14px;border:1px solid #6b83a044;border-radius:15px;background:linear-gradient(145deg,#101a2a,#0d1521)}
+.aic-orb-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.aic-orb-action-grid .field{margin:0}
+.aic-orb-menu{max-width:min(260px,calc(100vw - 28px));max-height:min(65dvh,420px);overflow:auto}
+.aic-orb-menu-items{display:grid;gap:6px}
+.aic-orb-menu button{width:100%;text-align:left}
+@media(max-width:420px){.aic-orb-action-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.aic-identity-grid{grid-template-columns:1fr}}
 </style>
 <style id="social-density-refresh">
@@ -141,6 +157,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <button data-page="pricing">✦ Planlar</button>
     <button data-page="profile">♙ Profilim</button>
     <button data-page="community">◎ Topluluk</button>
+    <button data-page="reels">▶ Kısa videolar</button>
     <button data-page="feedback">✎ Beta geri bildirimi</button>
     <button data-page="customize">✦ Arayüz</button>
     <div class="navlabel">Üretim ve keşif</div>
@@ -219,6 +236,31 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         </label>
         <button type="button" class="primary" id="btnSaveAicPersona">AIC ayarlarını kaydet</button>
         <span class="small muted" id="aicPersonaStatus">AIC kişilik ayarları bu cihazda saklanır.</span>
+      </div>
+      <div class="aic-orb-settings" id="aicOrbSettings">
+        <div>
+          <h3 style="margin:0 0 5px">AIC hızlı erişim</h3>
+          <p class="small muted" style="margin:0">Küreyi sürükleyerek ekrandaki yerini değiştir. Basılı tutarak menüyü aç. Dört kısayolu sırala veya kullanmadıklarını kapat.</p>
+        </div>
+        <div class="aic-orb-action-grid">
+          <label class="field">1. kısayol<select id="aicOrbAction1">
+            <option value="voice">Sesli konuş</option><option value="screen">Ekranımı analiz et</option><option value="new-chat">Yeni sohbet</option><option value="workspace">Sohbet alanı</option><option value="page-help">Bu sayfada yardım</option><option value="">Kapalı</option>
+          </select></label>
+          <label class="field">2. kısayol<select id="aicOrbAction2">
+            <option value="voice">Sesli konuş</option><option value="screen">Ekranımı analiz et</option><option value="new-chat">Yeni sohbet</option><option value="workspace">Sohbet alanı</option><option value="page-help">Bu sayfada yardım</option><option value="">Kapalı</option>
+          </select></label>
+          <label class="field">3. kısayol<select id="aicOrbAction3">
+            <option value="voice">Sesli konuş</option><option value="screen">Ekranımı analiz et</option><option value="new-chat">Yeni sohbet</option><option value="workspace">Sohbet alanı</option><option value="page-help">Bu sayfada yardım</option><option value="">Kapalı</option>
+          </select></label>
+          <label class="field">4. kısayol<select id="aicOrbAction4">
+            <option value="voice">Sesli konuş</option><option value="screen">Ekranımı analiz et</option><option value="new-chat">Yeni sohbet</option><option value="workspace">Sohbet alanı</option><option value="page-help">Bu sayfada yardım</option><option value="">Kapalı</option>
+          </select></label>
+        </div>
+        <div class="row">
+          <button type="button" class="primary" id="btnSaveAicOrbSettings">Kısayolları kaydet</button>
+          <button type="button" id="btnResetAicOrbSettings">Varsayılana dön</button>
+        </div>
+        <span class="small muted" id="aicOrbSettingsStatus">Kısayollar ve küre konumu bu cihazda saklanır.</span>
       </div>
       <div class="row" style="margin-top:12px">
         <button type="button" data-aic-jump="aicCorePanel">Zekâ merkezini aç</button>
@@ -539,7 +581,7 @@ body.beta-locked main{max-width:520px;padding-top:12px}
         </div>
         <button class="primary" id="btnGuardianScan">Şimdi tara</button>
         <p class="small muted" id="guardianStatus">Saatlik otomatik tarama Supabase pg_cron üzerinden çalışır. GitHub Actions yalnızca manuel yedek tarama içindir.</p>
-        <h3>Kurucu bildirimleri</h3>
+        <div class="row" style="justify-content:space-between;align-items:center"><h3>Kurucu bildirimleri</h3><button type="button" id="btnMarkGuardianAlertsRead">Tümünü okundu işaretle</button></div>
         <div id="guardianOwnerAlerts" class="card"><div class="empty">Bildirimleri yükle.</div></div>
         <div id="guardianRuns" class="card"><div class="empty">Henüz tarama raporu yok.</div></div>
         <h3>Bulunan sorunlar</h3>
@@ -594,6 +636,12 @@ body.beta-locked main{max-width:520px;padding-top:12px}
     <div class="card" id="notificationPanel" hidden><div class="small muted">Bildirimler yükleniyor...</div></div>
     <div class="card" id="postList"><div class="empty">Yükleniyor...</div></div>
     <button id="btnReload">Yenile</button>
+  </section>
+
+  <section class="page" id="page-reels">
+    <div class="social-banner"><div><span class="eyebrow">AI-C VIDEO</span><h2>Kısa videoları keşfet.</h2><p>Toplulukta paylaşılan videoları dikey akışta izle. Yeni video yüklemek için Topluluk alanını kullan.</p></div><div class="social-banner-mark">▶</div></div>
+    <div class="row" style="justify-content:space-between;margin:12px 0"><span class="small muted" id="shortVideoCount">Video akışı</span><button type="button" id="btnReloadShortVideos">Yenile</button></div>
+    <div id="shortVideoFeed" class="short-video-feed"><div class="empty">Videolar yükleniyor...</div></div>
   </section>
 
   <section class="page" id="page-feedback">
@@ -742,7 +790,10 @@ body.beta-locked main{max-width:520px;padding-top:12px}
       <h3 id="activeServerChannelTitle">Bir kanal seç</h3>
       <div id="serverMessageList" class="dm-list"><div class="empty">Mesajları görmek için kanal seç.</div></div>
       <label class="field">Mesaj<textarea id="serverMessageInput" maxlength="2000" placeholder="Sunucuya mesaj yaz..." disabled></textarea></label>
-      <button class="primary" id="btnSendServerMessage" disabled>Gönder</button>
+      <label class="field">Dosya ekle (en fazla 8 MB)
+        <input id="serverMessageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" disabled>
+      </label>
+      <div class="row"><button class="primary" id="btnSendServerMessage" disabled>Gönder</button><button id="btnSendServerFile" type="button" disabled>Dosyayı gönder</button></div>
     </div>
   </section>
 
@@ -794,7 +845,7 @@ const THEMES = {
   violet: {bg: '#0d0b17', accent: '#b6a1ff'},
   ember:  {bg: '#130e0e', accent: '#f0a17e'}
 };
-const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', pricing: 'Planlar', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular', data: 'Verilerim'};
+const TITLES = {beta: 'Kapalı Beta', home: 'Ana sayfa', workspace: 'AI Çalışma Alanı', account: 'Hesap', pricing: 'Planlar', 'beta-admin': 'Beta Yönetimi', profile: 'Profilim', community: 'Topluluk', reels: 'Kısa videolar', feedback: 'Beta geri bildirimi', customize: 'Arayüz', projects: 'Proje Pazarı', friends: 'Arkadaşlar', messages: 'Mesajlar', servers: 'Sunucular', data: 'Verilerim'};
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -885,6 +936,7 @@ function bind() {
   $('btnAdminBack').addEventListener('click', () => go(betaAccess ? 'account' : 'beta'));
   $('btnLoadFeedback').addEventListener('click', loadBetaFeedback);
   $('btnGuardianScan').addEventListener('click', runGuardianScan);
+  $('btnMarkGuardianAlertsRead').addEventListener('click', markGuardianAlertsRead);
   $('btnGuardianReload').addEventListener('click', loadGuardianReports);
   $('btnAiSend').addEventListener('click', sendAiMessage);
   $('btnAicCoreRefresh').addEventListener('click', loadAicCorePanel);
@@ -921,6 +973,7 @@ function bind() {
   $('btnAicVoice').addEventListener('click', startAicVoice);
   loadAicPersonaSettings();
   $('btnSaveAicPersona').addEventListener('click', saveAicPersonaSettings);
+  loadAicOrbSettings();
   $('btnAicStartChat').addEventListener('click',()=>{go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);});
   $('btnAicStartVoice').addEventListener('click',()=>{go('workspace');startAicVoice();});
   document.querySelectorAll('[data-aic-jump]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.aicJump)?.scrollIntoView({behavior:'smooth',block:'start'})));
@@ -1018,6 +1071,13 @@ function bind() {
   $('btnSaveProfile').addEventListener('click', saveProfile);
   $('btnUploadAvatar').addEventListener('click', uploadProfileAvatar);
   $('btnPost').addEventListener('click', addPost);
+  $('shortVideoFeed').addEventListener('click', async e => {
+    const like=e.target.closest('[data-like]'),repost=e.target.closest('[data-repost]'),comments=e.target.closest('[data-comments]'),send=e.target.closest('[data-send-comment]');
+    if(like){await togglePostLike(like.dataset.like);await loadShortVideoFeed();}
+    else if(repost){await togglePostRepost(repost.dataset.repost);await loadShortVideoFeed();}
+    else if(comments){await loadPostComments(comments.dataset.comments);}
+    else if(send){await sendPostComment(send.dataset.sendComment);await loadShortVideoFeed();await loadPostComments(send.dataset.sendComment);}
+  });
   $('postList').addEventListener('click', e => {
     const like=e.target.closest('[data-like]'), repost=e.target.closest('[data-repost]'), follow=e.target.closest('[data-follow]'), comments=e.target.closest('[data-comments]'), send=e.target.closest('[data-send-comment]'), del=e.target.closest('[data-del]');
     if(like)togglePostLike(like.dataset.like);
@@ -1032,6 +1092,7 @@ function bind() {
     if(repost)togglePostRepost(repost.dataset.repost);
   });
   $('btnReload').addEventListener('click', loadPosts);
+  $('btnReloadShortVideos').addEventListener('click', loadShortVideoFeed);
   $('btnNotifications').addEventListener('click', () => { const p=$('notificationPanel'); if(p.hidden)loadNotifications(); else p.hidden=true; });
   $('btnFriendSearch').addEventListener('click', searchAicUsers);
   $('friendSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchAicUsers(); });
@@ -1044,6 +1105,7 @@ function bind() {
   $('btnCreateServerChannel').addEventListener('click', createAicServerChannel);
   $('btnLeaveServer').addEventListener('click', leaveAicServer);
   $('btnSendServerMessage').addEventListener('click', sendAicServerMessage);
+  $('btnSendServerFile').addEventListener('click', sendAicServerFile);
   $('directMessageInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDirectMessage(); } });
   $('btnAccent').addEventListener('click', () => saveTheme(null, $('accentInput').value));
   $('btnPublishProject').addEventListener('click', publishProject);
@@ -1991,25 +2053,126 @@ async function analyzeAicScreen() {
     else toast('Ekran analizi başarısız: '+(e.message||'Bilinmeyen hata'));
   } finally {if(stream)stream.getTracks().forEach(track=>track.stop());}
 }
-function setupAicOrb() {
-  const orb=$('aicOrb'),wrap=$('aicOrbWrap'),menu=$('aicOrbMenu');if(!orb||!wrap)return;
+const AIC_ORB_STORAGE_KEY='aic_orb_settings_v1';
+const AIC_ORB_POSITION_KEY='aic_orb_position_v1';
+const AIC_ORB_DEFAULT_ACTIONS=['voice','screen','new-chat','page-help'];
+const AIC_ORB_ACTIONS={
+  voice:{label:'🎙️ Sesli konuş',run:()=>{go('workspace');startAicVoice();}},
+  screen:{label:'▣ Ekranımı analiz et',run:()=>{go('workspace');analyzeAicScreen();}},
+  'new-chat':{label:'＋ Yeni sohbet',run:()=>{go('workspace');startNewAiChat();}},
+  workspace:{label:'✦ Sohbet alanı',run:()=>{go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}},
+  'page-help':{label:'❔ Bu sayfada yardım',run:()=>{
+    const pageName=TITLES[currentPage]||'AI Central';
+    go('workspace');
+    setTimeout(()=>{
+      const input=$('aiMessageInput');
+      if(!input)return;
+      input.value='Şu anda AI-Central içinde "'+pageName+'" sayfasındayım. Bu sayfada ne yapabileceğimi anlamama yardım et. Sayfanın özel içeriğini otomatik paylaşma; önce benden hangi ayrıntıya ihtiyacın olduğunu sor.';
+      input.focus();
+    },140);
+  }}
+};
+function readAicOrbSettings(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(AIC_ORB_STORAGE_KEY)||'{}');
+    const actions=Array.isArray(saved.actions)?saved.actions:[...AIC_ORB_DEFAULT_ACTIONS];
+    return {actions:actions.filter((x,i)=>Object.prototype.hasOwnProperty.call(AIC_ORB_ACTIONS,x)&&actions.indexOf(x)===i).slice(0,4)};
+  }catch{return {actions:[...AIC_ORB_DEFAULT_ACTIONS]};}
+}
+function saveAicOrbSettings(){
+  const selected=[1,2,3,4].map(i=>$('aicOrbAction'+i)?.value||'').filter((x,i,a)=>x&&Object.prototype.hasOwnProperty.call(AIC_ORB_ACTIONS,x)&&a.indexOf(x)===i);
+  const settings={actions:selected.slice(0,4)};
+  localStorage.setItem(AIC_ORB_STORAGE_KEY,JSON.stringify(settings));
+  renderAicOrbMenu();
+  $('aicOrbSettingsStatus').textContent='Kaydedildi · '+new Date().toLocaleString('tr-TR');
+  toast('AIC kısayolları kaydedildi.');
+}
+function loadAicOrbSettings(){
+  const settings=readAicOrbSettings();
+  const actions=settings.actions;
+  [1,2,3,4].forEach((slot,i)=>{const el=$('aicOrbAction'+slot);if(el)el.value=actions[i]||'';});
+  renderAicOrbMenu();
+}
+function renderAicOrbMenu(){
+  const target=$('aicOrbMenuItems');if(!target)return;
+  const actions=readAicOrbSettings().actions;
+  target.innerHTML=actions.length?actions.map(action=>'<button type="button" data-aic-orb-action="'+action+'">'+esc(AIC_ORB_ACTIONS[action].label)+'</button>').join(''):'<div class="small muted">Henüz kısayol seçilmedi. Ayarlardan ekleyebilirsin.</div>';
+}
+function saveAicOrbPosition(wrap){
+  const left=parseFloat(wrap.style.left),top=parseFloat(wrap.style.top);
+  if(!Number.isFinite(left)||!Number.isFinite(top))return;
+  localStorage.setItem(AIC_ORB_POSITION_KEY,JSON.stringify({left,top}));
+}
+function clampAicOrbPosition(wrap){
+  const left=parseFloat(wrap.style.left),top=parseFloat(wrap.style.top);
+  if(!Number.isFinite(left)||!Number.isFinite(top))return;
+  wrap.style.left=Math.min(Math.max(4,left),Math.max(4,window.innerWidth-70))+'px';
+  wrap.style.top=Math.min(Math.max(4,top),Math.max(4,window.innerHeight-70))+'px';
+}
+function loadAicOrbPosition(wrap){
+  try{
+    const saved=JSON.parse(localStorage.getItem(AIC_ORB_POSITION_KEY)||'null');
+    if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top)){
+      wrap.style.left=saved.left+'px';wrap.style.top=saved.top+'px';
+      wrap.style.right='auto';wrap.style.bottom='auto';clampAicOrbPosition(wrap);
+    }
+  }catch{}
+}
+function setupAicOrb(){
+  const orb=$('aicOrb'),wrap=$('aicOrbWrap'),menu=$('aicOrbMenu'),items=$('aicOrbMenuItems');
+  if(!orb||!wrap||!menu||!items)return;
   let timer=null,moved=false,longPressed=false,startX=0,startY=0;
+  loadAicOrbPosition(wrap);
+  renderAicOrbMenu();
+  [1,2,3,4].forEach(i=>$('aicOrbAction'+i)?.addEventListener('change',()=>{
+    const value=$('aicOrbAction'+i).value;
+    if(!value)return;
+    [1,2,3,4].forEach(j=>{if(j!==i&&$('aicOrbAction'+j)?.value===value)$('aicOrbAction'+j).value='';});
+  }));
+  $('btnSaveAicOrbSettings')?.addEventListener('click',saveAicOrbSettings);
+  $('btnResetAicOrbSettings')?.addEventListener('click',()=>{
+    [1,2,3,4].forEach((i)=>{const el=$('aicOrbAction'+i);if(el)el.value=AIC_ORB_DEFAULT_ACTIONS[i-1]||'';});
+    saveAicOrbSettings();
+  });
   orb.addEventListener('pointerdown',e=>{
+    if(e.button!==undefined&&e.button!==0)return;
     moved=false;longPressed=false;startX=e.clientX;startY=e.clientY;
     try{orb.setPointerCapture(e.pointerId);}catch{}
-    timer=setTimeout(()=>{longPressed=true;menu.hidden=false;},550);
+    timer=setTimeout(()=>{longPressed=true;renderAicOrbMenu();menu.hidden=false;},550);
   });
   orb.addEventListener('pointermove',e=>{
-    if(Math.abs(e.clientX-startX)>8||Math.abs(e.clientY-startY)>8){moved=true;clearTimeout(timer);
-      const x=Math.min(window.innerWidth-70,Math.max(4,e.clientX-31)),y=Math.min(window.innerHeight-70,Math.max(4,e.clientY-31));
+    if(Math.abs(e.clientX-startX)>10||Math.abs(e.clientY-startY)>10){
+      moved=true;clearTimeout(timer);
+      const x=Math.min(Math.max(4,e.clientX-31),Math.max(4,window.innerWidth-70));
+      const y=Math.min(Math.max(4,e.clientY-31),Math.max(4,window.innerHeight-70));
       wrap.style.left=x+'px';wrap.style.top=y+'px';wrap.style.right='auto';wrap.style.bottom='auto';
     }
   });
-  const finish=()=>{clearTimeout(timer);if(!moved&&!longPressed){go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}};
-  orb.addEventListener('pointerup',finish);orb.addEventListener('pointercancel',()=>clearTimeout(timer));
-  $('aicOrbVoice').addEventListener('click',()=>{menu.hidden=true;go('workspace');startAicVoice();});
-  $('aicOrbScreen').addEventListener('click',()=>{menu.hidden=true;go('workspace');analyzeAicScreen();});
-  $('aicOrbNewChat').addEventListener('click',()=>{menu.hidden=true;go('workspace');startNewAiChat();});
+  const finish=()=>{
+    clearTimeout(timer);
+    if(moved){clampAicOrbPosition(wrap);saveAicOrbPosition(wrap);}
+    if(!moved&&!longPressed){menu.hidden=true;go('workspace');setTimeout(()=>$('aiMessageInput')?.focus(),120);}
+  };
+  orb.addEventListener('pointerup',finish);
+  orb.addEventListener('pointercancel',()=>{clearTimeout(timer);if(moved)saveAicOrbPosition(wrap);});
+  menu.addEventListener('click',e=>{
+    const actionButton=e.target.closest('[data-aic-orb-action]');
+    if(actionButton){
+      const action=AIC_ORB_ACTIONS[actionButton.dataset.aicOrbAction];
+      if(!action)return;
+      menu.hidden=true;action.run();return;
+    }
+    if(e.target.closest('#aicOrbCustomize')){
+      menu.hidden=true;go('workspace');
+      setTimeout(()=>$('aicOrbSettings')?.scrollIntoView({behavior:'smooth',block:'center'}),140);
+    }
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(menu.hidden)return;
+    if(!wrap.contains(e.target))menu.hidden=true;
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.hidden=true;});
+  window.addEventListener('resize',()=>{clampAicOrbPosition(wrap);saveAicOrbPosition(wrap);});
 }
 
 const AIC_PERSONA_STORAGE_KEY = 'aic_persona_v1';
@@ -2206,6 +2369,21 @@ async function loadGuardianReports() {
   }
 }
 
+async function markGuardianAlertsRead(){
+  if(!session||!isAicOwner)return toast('Bildirimleri yalnızca kurucu işaretleyebilir.');
+  const button=$('btnMarkGuardianAlertsRead');
+  button.disabled=true;
+  try{
+    const data=await guardianCall({action:'mark_alerts_read'});
+    toast((data.updated||0)+' bildirim okundu olarak işaretlendi.');
+    await loadGuardianReports();
+  }catch(e){
+    toast('Bildirimler güncellenemedi: '+(e.message||'Bilinmeyen hata'));
+  }finally{
+    button.disabled=false;
+  }
+}
+
 async function runGuardianScan() {
   if (!session || !isAicOwner) return toast('Guardian taraması yalnızca kurucuya açıktır.');
   $('btnGuardianScan').disabled = true;
@@ -2342,6 +2520,8 @@ async function openAicServerChannel(channelId, channelName) {
   $('activeServerChannelTitle').textContent = (channel.read_only?'🔒 ':'# ') + channelName;
   $('serverMessageInput').disabled = !canSend;
   $('btnSendServerMessage').disabled = !canSend;
+  $('serverMessageFile').disabled = !canSend;
+  $('btnSendServerFile').disabled = !canSend;
   $('serverMessageInput').placeholder = canSend ? 'Mesaj yaz...' : 'Bu kanal yalnızca yöneticiler tarafından kullanılabilir.';
   if (serverMessageRealtime) { await sb.removeChannel(serverMessageRealtime); serverMessageRealtime = null; }
   await loadAicServerMessages();
@@ -2362,9 +2542,22 @@ async function loadAicServerMessages() {
     .order('created_at',{ascending:true})
     .limit(100);
   if (error) { target.innerHTML = '<div class="empty">Mesajlar yüklenemedi: ' + esc(error.message) + '</div>'; return; }
+  const messageIds=(data||[]).map(m=>m.id),attachmentsByMessage={};
+  if(messageIds.length){
+    const {data:attachments,error:attachmentError}=await sb.from('aic_server_message_attachments')
+      .select('id,message_id,object_path,file_name,size_bytes').in('message_id',messageIds);
+    if(attachmentError){target.innerHTML='<div class="empty">Ekler yüklenemedi: '+esc(attachmentError.message)+'</div>';return;}
+    for(const attachment of attachments||[]){
+      const {data:signed,error:signedError}=await sb.storage.from('aic-server-files').createSignedUrl(attachment.object_path,3600);
+      if(!signedError&&signed?.signedUrl)attachmentsByMessage[attachment.message_id]={
+        url:signed.signedUrl,file_name:attachment.file_name,size_bytes:attachment.size_bytes
+      };
+    }
+  }
   target.innerHTML = data && data.length ? data.map(m => {
-    const mine = m.sender_id === session.user.id;
-    return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div><div class="small muted">' + (m.sender_kind==='bot' ? '🤖 '+esc(m.sender_label||'AIC Bot') : (mine ? 'Sen' : 'Üye')) + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
+    const mine = m.sender_id === session.user.id,attachment=attachmentsByMessage[m.id];
+    const fileLink=attachment?'<div class="small"><a href="'+esc(attachment.url)+'" target="_blank" rel="noopener noreferrer">📎 '+esc(attachment.file_name)+' · '+(attachment.size_bytes/1024/1024).toFixed(2)+' MB</a></div>':'';
+    return '<div class="dm-message ' + (mine ? 'mine' : '') + '"><div>' + esc(m.content) + '</div>'+fileLink+'<div class="small muted">' + (m.sender_kind==='bot' ? '🤖 '+esc(m.sender_label||'AIC Bot') : (mine ? 'Sen' : 'Üye')) + ' · ' + esc(new Date(m.created_at).toLocaleString('tr-TR')) + '</div></div>';
   }).join('') : '<div class="empty">Henüz mesaj yok.</div>';
 }
 
@@ -2401,6 +2594,39 @@ async function sendAicServerMessage() {
   $('serverMessageInput').value = '';
   await loadAicServerMessages();
   await runAicServerBots(content);
+}
+
+async function sendAicServerFile(){
+  if(!activeServerChannelId||!session||!betaAccess)return toast('Önce bir sunucu kanalı seç.');
+  const channelId=activeServerChannelId;
+  const input=$('serverMessageFile'),file=input.files&&input.files[0];
+  if(!file)return toast('Önce bir dosya seç.');
+  const allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','application/pdf':'pdf','text/plain':'txt'};
+  if(!allowed[file.type])return toast('Yalnızca JPG, PNG, WEBP, GIF, PDF veya TXT dosyaları gönderilebilir.');
+  if(file.size<1||file.size>8388608)return toast('Dosya 8 MB sınırını aşmamalı.');
+  $('btnSendServerFile').disabled=true;
+  const path=channelId+'/'+session.user.id+'/'+crypto.randomUUID()+'.'+allowed[file.type];
+  try{
+    const {error:uploadError}=await sb.storage.from('aic-server-files').upload(path,file,{
+      cacheControl:'3600',upsert:false,contentType:file.type
+    });
+    if(uploadError)throw uploadError;
+    const {data,error}=await sb.rpc('create_aic_server_attachment_message',{
+      p_channel_id:channelId,p_object_path:path,
+      p_file_name:file.name.slice(0,180),p_mime_type:file.type,p_size_bytes:file.size
+    });
+    if(error||!data){
+      await sb.storage.from('aic-server-files').remove([path]);
+      throw error||new Error('Dosya mesajı kaydedilemedi.');
+    }
+    input.value='';
+    toast('Dosya sunucu kanalına gönderildi.');
+    await loadAicServerMessages();
+  }catch(e){
+    toast('Dosya gönderilemedi: '+(e.message||'Bilinmeyen hata'));
+  }finally{
+    $('btnSendServerFile').disabled=!activeServerChannelId||$('serverMessageInput').disabled;
+  }
 }
 
 async function leaveAicServer() {
@@ -2748,6 +2974,38 @@ async function loadHomePosts(){
   const enriched=await enrichPosts(list);
   $('homePosts').innerHTML=enriched.length?enriched.map(p=>postHtml(p,names,false)).join(''):'<div class="empty">Henüz gönderi yok.</div>';
 }
+
+async function loadShortVideoFeed(){
+  if(!session||!betaAccess){$('shortVideoFeed').innerHTML='<div class="empty">Video akışını görmek için beta hesabınla giriş yapmalısın.</div>';return;}
+  const target=$('shortVideoFeed');
+  target.innerHTML='<div class="empty">Videolar yükleniyor...</div>';
+  const {data,error}=await sb.from('posts')
+    .select('id,user_id,content,created_at,media_path,media_type')
+    .eq('media_type','video').not('media_path','is',null)
+    .order('created_at',{ascending:false}).limit(60);
+  if(error){target.innerHTML='<div class="empty">Video akışı yüklenemedi: '+esc(error.message)+'</div>';return;}
+  const rows=data||[];
+  if(!rows.length){$('shortVideoCount').textContent='0 video';target.innerHTML='<div class="empty">Henüz kısa video paylaşılmamış. İlk videoyu Topluluk alanından paylaşabilirsin.</div>';return;}
+  const ids=[...new Set(rows.map(p=>p.user_id))],names={};
+  if(ids.length){
+    const people=await sb.from('profiles').select('id,username,display_name').in('id',ids);
+    if(people.error){target.innerHTML='<div class="empty">Video sahipleri yüklenemedi: '+esc(people.error.message)+'</div>';return;}
+    (people.data||[]).forEach(p=>names[p.id]=p);
+  }
+  const enriched=await enrichPosts(rows);
+  $('shortVideoCount').textContent=enriched.length+' video';
+  target.innerHTML=enriched.map(p=>{
+    const person=names[p.user_id],who=person?(person.display_name||('@'+person.username)):'AIC kullanıcısı';
+    const video=p._mediaUrl?'<video controls playsinline preload="metadata" aria-label="'+esc(who)+' tarafından paylaşılan video" src="'+esc(p._mediaUrl)+'"></video>':'<div class="empty">Video şu anda açılamıyor.</div>';
+    return '<article class="short-video-card" data-post-id="'+esc(p.id)+'"><div class="row" style="justify-content:space-between"><b>'+esc(who)+'</b><span class="small muted">'+esc(new Date(p.created_at).toLocaleDateString('tr-TR'))+'</span></div>'+video+
+      (p.content?'<p class="video-copy">'+esc(p.content)+'</p>':'')+
+      '<div class="row">'+
+      '<button data-like="'+esc(p.id)+'" aria-pressed="'+!!p._liked+'">'+(p._liked?'♥ Beğendin':'♡ Beğen')+' · '+(p._likeCount||0)+'</button>'+
+      '<button data-comments="'+esc(p.id)+'">Yorumlar · '+(p._commentCount||0)+'</button>'+
+      '<button data-repost="'+esc(p.id)+'" aria-pressed="'+!!p._reposted+'">'+(p._reposted?'↻ Paylaşımından kaldır':'↻ Yeniden paylaş')+' · '+(p._repostCount||0)+'</button>'+
+      '</div><div class="post-comments" id="comments-'+esc(p.id)+'" hidden></div></article>';
+  }).join('');
+}
 async function addPost(){
   if(!session||!betaAccess)return toast('Gönderi paylaşmak için aktif beta erişimi gerekli.');
   const content=$('postInput').value.trim().slice(0,800),file=$('postMediaInput').files?.[0];
@@ -2959,6 +3217,7 @@ function go(id) {
   setSide(false);
   window.scrollTo(0, 0);
   if (id === 'community') loadPosts();
+  if (id === 'reels') loadShortVideoFeed();
   if (id === 'home') loadHomePosts();
   if (id === 'pricing') loadPlanCatalog();
   if (id === 'profile') renderProfile();
@@ -3137,13 +3396,12 @@ async function publishProject() {
   updateCommissionPreview(); toast('Projen yayınlandı!'); loadProjects();
 }
 
-init();
+document.addEventListener('DOMContentLoaded',init,{once:true});
 </script>
   <div id="aicOrbWrap" aria-label="AIC hızlı erişim">
     <div id="aicOrbMenu" class="aic-orb-menu" hidden>
-      <button type="button" id="aicOrbVoice">🎙️ Sesli konuş</button>
-      <button type="button" id="aicOrbScreen">▣ Ekranımı analiz et</button>
-      <button type="button" id="aicOrbNewChat">＋ Yeni sohbet</button>
+      <div id="aicOrbMenuItems" class="aic-orb-menu-items"></div>
+      <button type="button" id="aicOrbCustomize">⚙️ Kısayolları düzenle</button>
     </div>
     <button type="button" id="aicOrb" aria-label="AIC'yi aç; sürükle veya basılı tut">
       <span class="aic-orb-core"></span><span class="aic-orb-label">AIC</span>

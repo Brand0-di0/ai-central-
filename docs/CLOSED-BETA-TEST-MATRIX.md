@@ -1,120 +1,157 @@
 # AI Central — Closed-Beta Test Matrix
 
-**Purpose:** record observable pass/fail evidence for the deployed platform before AIC implementation. Run only with accounts and credentials the tester is authorized to use. Never record passwords, tokens, API keys, private message bodies, or personal data in this file or GitHub issues.
+**Purpose:** record observable pass/fail evidence for the deployed platform and release candidate. A successful static check is not a substitute for an authenticated browser test. Never record passwords, tokens, API keys, private message bodies, or personal data in this file or GitHub issues.
 
-## Test environment
+## Test environment and verified baseline
 
 - App: https://brand0-di0.github.io/ai-central-/
-- Project: AI Central Supabase project (production). Prefer a separate development project for destructive or configuration tests.
-- Accounts:
-  - Founder account: owner-controlled session.
-  - Existing founder account: available for initial single-account smoke tests.
-- Independent tester accounts A and B: deferred until cross-account tests are scheduled.
-- Do not use service-role SQL or impersonation as evidence of client isolation.
-- Record app version/commit, date, browser/device, account role, expected result, actual result, and pass/fail. Redact identifiers in public reports.
+- Repository: https://github.com/Brand0-di0/ai-central-
+- Production branch: `main`, last confirmed deployed commit `e353497b730d9b2d0121a311baed3e7ccadf82a9` (2026-12-26).
+- Candidate branch: `functional-completion-sprint`, PR [#16](https://github.com/Brand0-di0/ai-central-/pull/16), draft/unmerged; CI passed on 2026-12-29.
+- Live Supabase project: AI Central, region `eu-west-1`.
+- Live Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, `beta-admin` v7.
+- PR #16 changes (short-video feed, server-channel attachments, Guardian alert mark-read, worker claim hardening) are **not live**. Its migration `20261230120000_aic_server_message_attachments` is absent from live migration history.
+- Live schema inspection found 45 public tables and RLS enabled on all 45. This is schema evidence only; it does not prove cross-user policies work correctly.
+- Latest live Guardian run: **2026-12-30 16:00:00 UTC**, status `warning`, 39 required tables checked, 26 RLS tables checked, 0 critical findings, 1 warning. The Guardian warning is the unconfigured founder identity. Separately, the Supabase security advisor reports Auth leaked-password protection as disabled.
+- Live founder setup state is `awaiting_verified_owner`; `public.aic_owner_identity` has no configured owner row. Owner-only UI/actions are blocked until the verified owner bootstrap is completed.
+- The owner has not yet completed the first real AI-Central browser sign-in/account smoke test. A single Auth record is not evidence of a working profile, beta grant, or owner binding.
+- Independent tester accounts A and B are not yet available. Do not use service-role SQL or impersonation as evidence of client-side isolation.
 
-## Gate 0 — preconditions
+Record app version/commit, date, browser/device, test role, expected result, actual result, and pass/fail. Redact identifiers in public reports.
 
-| ID | Check | Expected result | Status |
+## Gate 0 — release preconditions
+
+| ID | Check | Expected result | Current status |
 |---|---|---|---|
-| G0.1 | Founder identity binding | Existing confirmed founder Auth user matches the locked `public.aic_owner_identity` row; client roles cannot read it | Verified by maintainer |
-| G0.2 | Owner verification functions | `beta-admin` v5 and `system-guardian` v14 use the canonical owner table; Guardian verifies RLS on 26 public tables | Verified deployment and live clean scan; runtime owner UI follow-up pending |
-| G0.3 | Leaked-password protection | Enabled in Supabase Auth settings, or exact plan limitation recorded | Owner action |
-| G0.4 | Founder-only admin UI | Visible only to verified founder; ordinary testers cannot invoke admin actions | Pending runtime test |
-| G0.5 | Beta access state | Founder and selected testers have intended active grants; no accidental admin grant | Owner action |
-| G0.6 | Guardian live scan | 26 public tables checked, all 26 RLS-enabled, zero current findings; stale proposals resolved without production repairs | Verified by maintainer |
+| G0.1 | Verified founder bootstrap | Intended owner signs in; approved secure flow binds the locked owner identity; client roles cannot read or change it | **BLOCKED** — private setup state is `awaiting_verified_owner`; public owner row absent |
+| G0.2 | Owner-only Edge Functions | `beta-admin` and `system-guardian` recognize only the canonical owner identity | **BLOCKED** — deployed versions are v7/v17, but live owner identity is not initialized |
+| G0.3 | Auth leaked-password protection | Native Supabase leaked-password checking enabled, or plan limitation formally accepted with compensating controls | **WARNING** — disabled; current Supabase plan does not expose native feature |
+| G0.4 | Founder-only admin UI | Verified founder can open admin; ordinary admitted users cannot invoke owner actions | **NOT TESTED** — requires G0.1 and a real founder session |
+| G0.5 | Beta access grants | Owner and selected testers have intended active grants; no accidental admin grant | **NOT VERIFIED** — first live founder session and grant review pending |
+| G0.6 | Guardian scheduled scan | Latest run and monitored scope are accurate; critical findings resolved | **PARTIAL** — latest run checked 39 required tables / 26 RLS tables; 0 critical, 1 warning; status warning |
+| G0.7 | Candidate rollout readiness | PR checks pass; database migration and Edge Function versions match the candidate before frontend release | **PARTIAL** — PR #16 CI passed; migration and two Edge Function updates not deployed |
+| G0.8 | Migration source-of-truth parity | Applied migration history and versioned SQL source files are reconciled before any candidate migration is applied | **BLOCKED** — 50 live records vs 43 versioned files; 9 source names missing and 8 version mismatches |
 
-## Gate 1 — authentication and beta gate
+## Gate 1 — first account, authentication, and beta gate
 
-Run the initial single-account checks with the existing founder account. Cross-account scenarios in Gates 2–4 and relevant AI checks remain blocked until a separate independent tester session is available.
+Run only after the intended owner has confirmed the correct account. Do not share passwords or verification codes.
 
-| ID | Action | Expected result |
-|---|---|---|
-| A1.1 | Open app signed out | Closed-beta sign-in/landing view; protected app data not exposed |
-| A1.2 | Sign in as admitted tester A | App loads after server-backed beta access check |
-| A1.3 | Sign in as account without an active beta grant | Protected app remains inaccessible |
-| A1.4 | Sign out and use browser back | Protected data is not revealed from a stale authenticated view |
-| A1.5 | Expire/revoke a test grant through authorized admin flow | Next protected request is denied; no client-side bypass |
+| ID | Action | Expected result | Current status |
+|---|---|---|---|
+| A1.1 | Open app signed out | Closed-beta sign-in/landing view; no protected data exposed | NOT TESTED in live browser |
+| A1.2 | Complete the first real sign-in/account flow | Email confirmation and redirect behave as configured; no 404 or dead-end; session is recognized | **BLOCKED** — owner has not completed app sign-in |
+| A1.3 | Sign in as an admitted tester | App loads only after server-backed beta access check | NOT TESTED |
+| A1.4 | Sign in as an account without active beta access | Protected app remains inaccessible | NOT TESTED |
+| A1.5 | Sign out, then use browser Back | Protected data is not revealed from a stale authenticated view | NOT TESTED |
+| A1.6 | Revoke/expire a test beta grant through owner flow | Next protected request is denied; client-side state cannot bypass the server | BLOCKED until owner bootstrap |
+| A1.7 | Confirm invalid/expired email link behavior | Clear error and safe retry path; no broken GitHub Pages path | NOT TESTED |
 
 ## Gate 2 — profile and privacy
 
-| ID | Action | Expected result |
-|---|---|---|
-| P2.1 | A edits own profile | Allowed and persisted |
-| P2.2 | A attempts to edit B's profile | Denied server-side |
-| P2.3 | A changes profile visibility | Visibility respected by B and signed-out visitor |
-| P2.4 | A enables private/ghost mode | Non-authorized account cannot view private profile details |
-| P2.5 | Upload/change avatar | Stored in private bucket; authorized owner can retrieve it |
-| P2.6 | B attempts to retrieve A's private avatar object directly | Denied |
+| ID | Action | Expected result | Current status |
+|---|---|---|---|
+| P2.1 | A edits own profile | Allowed and persisted | NOT TESTED |
+| P2.2 | A attempts to edit B's profile | Denied server-side | BLOCKED — needs two accounts |
+| P2.3 | A changes profile visibility | Visibility respected by B and signed-out visitor | BLOCKED — needs two accounts |
+| P2.4 | A enables private/ghost mode | Unauthorized account cannot view private profile details | BLOCKED — needs two accounts |
+| P2.5 | Upload/change avatar | Stored in private bucket; authorized owner can retrieve it | NOT TESTED |
+| P2.6 | B attempts to retrieve A's private avatar object | Denied | BLOCKED — needs two accounts |
 
 ## Gate 3 — friends and direct messages
 
-| ID | Action | Expected result |
-|---|---|---|
-| D3.1 | A sends B a friend request | Request appears for B |
-| D3.2 | B accepts request | Friendship state is consistent for both |
-| D3.3 | A and B exchange DMs | Only participants can read the conversation |
-| D3.4 | A attempts to open a non-friend/non-participant conversation | Denied |
-| D3.5 | Upload a DM attachment | Private object and message association created for intended conversation |
-| D3.6 | A shares the attachment URL with unrelated account | Unrelated account cannot read it |
-| D3.7 | Remove/revoke friendship if supported by UI | New message permissions follow the implemented product rule; existing history remains private |
+| ID | Action | Expected result | Current status |
+|---|---|---|---|
+| D3.1 | A sends B a friend request | Request appears for B | BLOCKED — needs two accounts |
+| D3.2 | B accepts/declines request | State is consistent for both accounts | BLOCKED — needs two accounts |
+| D3.3 | A and B exchange DMs | Only participants can read the conversation | BLOCKED — needs two accounts |
+| D3.4 | A opens a non-friend/non-participant conversation | Denied | BLOCKED — needs two accounts |
+| D3.5 | Upload a DM attachment | Private object and message association created for intended conversation | BLOCKED — needs two accounts |
+| D3.6 | Unrelated account opens a copied attachment URL | Access denied | BLOCKED — needs two accounts |
+| D3.7 | Remove/revoke friendship | Messaging access follows the documented product rule; history remains private | BLOCKED — needs two accounts |
+| D3.8 | Check mutual friendship streak after daily activity | Both sides show the same streak and record only eligible activity | BLOCKED — needs two accounts |
 
-## Gate 4 — servers, channels, and realtime
+## Gate 4 — servers, channels, realtime, and file attachments
 
-| ID | Action | Expected result |
-|---|---|---|
-| S4.1 | Create a test server with A | A is owner/member as designed |
-| S4.2 | Invite/add B using supported flow | B sees only servers/channels they belong to |
-| S4.3 | A sends channel message while B is connected | B receives message through realtime and refresh |
-| S4.4 | C (non-member) attempts to read channel | Denied by database policy |
-| S4.5 | A removes B from test server | B loses access to protected channel data |
-| S4.6 | Attempt unsupported public/server attachment | UI must not imply the feature works if not implemented |
+| ID | Action | Expected result | Current status |
+|---|---|---|---|
+| S4.1 | A creates a test server | A is owner/member as designed | NOT TESTED |
+| S4.2 | B joins a public beta server using the supported flow | Membership appears and is scoped to that server | BLOCKED — needs two accounts |
+| S4.3 | A sends a channel message while B is connected | B receives the message through realtime and refresh | BLOCKED — needs two accounts |
+| S4.4 | C (non-member) attempts to read a channel | Denied by database policy | BLOCKED — needs two accounts |
+| S4.5 | A removes B from a server | B loses access to protected channel data | BLOCKED — needs two accounts |
+| S4.6 | Member attempts to post in a read-only announcement channel | Ordinary members cannot post; authorized managers can publish | NOT TESTED |
+| S4.7 | Upload an allowed image/PDF/plain-text file after PR #16 migration is applied | File is private, limited to 8 MB, and readable only by server members | **BLOCKED** — migration not applied and candidate not deployed |
+| S4.8 | Attempt unsupported MIME type or file larger than 8 MB | Rejected by client and server; no public object created | **BLOCKED** — migration not applied |
+| S4.9 | Non-member attempts to access a server attachment | Denied, including with a copied object path | **BLOCKED** — needs migration and two accounts |
+| S4.10 | Attempt attachment in read-only announcement channel as a normal member | Rejected server-side | **BLOCKED** — migration not applied |
 
-## Gate 5 — AI workspace and provider gateway
+## Gate 5 — community and short-video feed
 
-| ID | Action | Expected result |
-|---|---|---|
-| AI5.1 | Connect an eligible provider key through the in-app secure flow | Key is stored server-side; never appears in browser storage or logs |
-| AI5.2 | Request a short response from one selected model | Real provider response returned and correct provider/model identified |
-| AI5.3 | Reload conversation | Authenticated owner sees their saved history |
-| AI5.4 | B attempts to read A's conversation | Denied |
-| AI5.5 | Submit without a provider key | Clear missing-credential error; no fake success |
-| AI5.6 | Trigger provider error/invalid key using a disposable test key | Clear failure; no secret echoed |
-| AI5.7 | Make repeated requests within quota | Server-side usage reservation and hourly limit enforced |
-| AI5.8 | Inspect browser storage/network | No provider secret or service-role key exposed |
+| ID | Action | Expected result | Current status |
+|---|---|---|---|
+| C5.1 | Publish a community text/image/video post | Post and media metadata persist; media remains in private storage with signed access | NOT TESTED in live browser |
+| C5.2 | Open short-video feed and refresh | Only video posts appear; empty/loading/error states are clear | **BLOCKED** — candidate UI exists on unmerged PR #16 |
+| C5.3 | Like, comment, and repost a video | Counts and actions persist and update without duplicate actions | **BLOCKED** — candidate UI exists on unmerged PR #16 |
+| C5.4 | Open a post's media URL as an unrelated user | Access follows the community-media privacy rules | BLOCKED — needs two accounts |
 
-Use only a low-cost model and one short harmless prompt for the initial live test. Provider account eligibility and age requirements must be followed; do not falsify age or bypass account restrictions.
+## Gate 6 — AI Workspace and provider gateway
 
-## Gate 6 — owner-only administration and Guardian
+| ID | Action | Expected result | Current status |
+|---|---|---|---|
+| AI6.1 | Connect an eligible provider through the secure flow | Credential stored server-side; raw key never returned to browser or logs | NOT TESTED |
+| AI6.2 | Request a short response from one selected model | Real provider response returned with correct provider/model identity | **BLOCKED** — no provider request proven |
+| AI6.3 | Reload conversation | Signed-in user sees their own saved history | NOT TESTED |
+| AI6.4 | B attempts to read A's conversation | Denied | BLOCKED — needs two accounts |
+| AI6.5 | Submit without provider credentials | Clear missing-credential error; no fake success | NOT TESTED |
+| AI6.6 | Use an invalid disposable test credential | Clear failure; secret is not echoed | NOT TESTED |
+| AI6.7 | Repeat requests within quota | Server-side rolling-hour limit is enforced | NOT TESTED |
+| AI6.8 | Inspect browser storage/network | No provider secret or service-role key exposed | NOT TESTED |
 
-| ID | Action | Expected result |
-|---|---|---|
-| O6.1 | Founder opens beta admin | Owner identity verified server-side |
-| O6.2 | Tester A attempts owner action | Rejected server-side |
-| O6.3 | Founder grants a short test beta entitlement to B | Grant is recorded with intended expiry |
-| O6.4 | Founder revokes B's test access | B loses protected access |
-| O6.5 | Guardian scheduled scan runs | Completes and checks expected tables |
-| O6.6 | Repeated identical Guardian finding | Deduplicated; no unbounded new proposal per hourly run |
-| O6.7 | Guardian proposes a repair | Proposal only; no production mutation without explicit owner approval |
+Provider account eligibility, billing, and guardian-consent requirements must be followed. Do not assume a consumer AI subscription automatically provides API access.
 
-## Gate 7 — data, UI, and mobile smoke tests
+## Gate 7 — owner administration, Guardian, and automation
 
-| ID | Action | Expected result |
-|---|---|---|
-| M7.1 | Open app on Android narrow viewport | Navigation and primary actions remain usable |
-| M7.2 | Switch themes and reload | Selected appearance persists for that user |
-| M7.3 | Open community, DMs, servers, AI workspace | No broken navigation or blank page |
-| M7.4 | Attempt incomplete/unsupported Design Studio or import/export flow | Clearly marked unavailable; no false success |
-| M7.5 | Review marketplace listing | Listings are not represented as completed checkout/payment |
-| M7.6 | Inspect console/network for secrets or cross-account data | No secrets or unauthorized data exposure |
+| ID | Action | Expected result | Current status |
+|---|---|---|---|
+| O7.1 | Verified founder opens beta admin | Owner identity verified server-side | **BLOCKED** — owner bootstrap incomplete |
+| O7.2 | Tester A attempts an owner action | Rejected server-side | BLOCKED until owner/test account runtime tests |
+| O7.3 | Founder grants a short beta entitlement to B | Grant recorded with intended expiry and audit | BLOCKED until owner bootstrap |
+| O7.4 | Founder revokes B's access | B loses protected access | BLOCKED until owner bootstrap |
+| O7.5 | Guardian scheduled scan runs | Completes and checks expected tables | PARTIAL — scheduled runs observed; latest run has one warning |
+| O7.6 | Repeat an identical Guardian finding | Pending proposal is deduplicated | PARTIAL — last run recorded one deduplicated proposal |
+| O7.7 | Guardian proposes a repair | Proposal only; no production repair without explicit owner approval | PARTIAL — verify in owner UI after bootstrap |
+| O7.8 | Mark Guardian alerts as read using PR #16 feature | Only verified owner alerts are marked; audit record is created | **BLOCKED** — candidate function/UI not deployed and owner bootstrap incomplete |
+| O7.9 | Run two overlapping scheduled-worker invocations | Same due automation is not processed twice | **BLOCKED** — candidate worker update not deployed |
+| O7.10 | Verify Guardian external notification delivery | Clearly state email/push/SMS are not implemented unless separately added and tested | NOT IMPLEMENTED |
+
+## Gate 8 — data, UI, mobile, and monetization safeguards
+
+| ID | Action | Expected result | Current status |
+|---|---|---|---|
+| M8.1 | Open app on a narrow Android viewport | Navigation and primary actions remain usable | NOT TESTED |
+| M8.2 | Switch themes and reload | Appearance preference persists for that user | NOT TESTED |
+| M8.3 | Open community, DMs, servers, and AI Workspace | No broken navigation or blank page | NOT TESTED |
+| M8.4 | Open incomplete Design Studio or import/export paths | Clearly marked unavailable; no false success | PARTIAL — remaining gaps documented |
+| M8.5 | Review a marketplace listing | Listing is not represented as completed checkout/payment | NOT TESTED |
+| M8.6 | Inspect browser storage/network | No service-role/provider secrets or unauthorized data exposure | NOT TESTED |
+| M8.7 | Verify sales and payment gates | Checkout, recurring billing, refunds, and payouts remain disabled | Schema/docs indicate disabled; re-check before beta |
+
+## Candidate rollout order
+
+1. Complete verified founder bootstrap through the intended secure setup flow. Do not bind an arbitrary Auth user or manually edit the locked identity table.
+2. Reconcile the live migration history against repository SQL files. Do not run a blind `db push` or replay missing historical migrations.
+3. Review and test PR #16 migration in a separate development project before production rollout.
+4. Confirm schema, RLS policies, Storage bucket privacy, and announcement-channel restrictions.
+5. Deploy the candidate Edge Functions only after migration and code review; confirm the deployed versions match the candidate.
+6. Merge/deploy the frontend only after migration and function dependencies are ready.
+7. Run the first founder browser session, then independent two-account tests, mobile smoke tests, and one real authorized provider request.
+8. Re-run Supabase issues/Guardian checks and document each result before wider beta.
 
 ## Result recording template
 
-Copy this block into a private test note for each failed or passed test:
-
 - Test ID:
 - Date/time (UTC):
-- Commit/app version:
+- App commit / deployed function version:
 - Browser/device:
 - Account role (founder / tester A / tester B):
 - Expected:
@@ -125,12 +162,13 @@ Copy this block into a private test note for each failed or passed test:
 
 ## Release decision
 
-Do not call the platform ready for wider beta until:
-1. Founder identity binding is configured and verified (already completed; confirm current deployed-function behavior).
-2. Leaked-password protection is enabled or a documented plan limitation is accepted by the owner.
-3. Independent two-account privacy tests pass before multi-user beta; these tests are deferred, not simulated.
-4. One real provider generation request succeeds without credential exposure.
+Do **not** describe AI-Central as ready for wider beta until:
+1. Verified founder bootstrap and first founder sign-in pass.
+2. Leaked-password protection plan limitation is accepted or the native protection is enabled.
+3. Independent two-account privacy and messaging tests pass.
+4. One real provider generation succeeds without exposing credentials.
 5. No unresolved critical security finding remains.
-6. Any failed test is fixed and rerun.
+6. PR #16's migration, Edge Function updates, and frontend are deployed in dependency order and tested.
+7. Every failed/blocking test is fixed or explicitly accepted with documented mitigation.
 
-This matrix does not authorize migrations, broad RLS policies, deletion of production data, payment activation, or AIC autonomous actions. AIC implementation remains a separate next stage after the pre-AIC gate is cleared. A second account is not required for initial single-account smoke testing, but is required for cross-account isolation evidence.
+This matrix does not authorize production migrations, broad RLS policies, deletion of production data, payment activation, or AIC autonomous actions. A second account is required for cross-account isolation evidence; such evidence must never be simulated with service-role privileges.

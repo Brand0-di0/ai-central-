@@ -118,6 +118,7 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
     "aic_server_members",
     "aic_server_channels",
     "aic_server_messages",
+    "aic_server_message_attachments",
     "aic_ai_conversations",
     "aic_ai_messages",
     "aic_ai_usage_events",
@@ -200,6 +201,22 @@ async function runScan(admin: any, triggerSource: "hourly" | "manual", ownerConf
       detail: "community-media deposu bulunamadı veya private/50 MB ayarı doğrulanamadı.",
       recommendation: "Supabase Storage bölümünde community-media deposunun private olduğunu, dosya boyutu sınırını ve nesne RLS politikalarını elle kontrol et.",
       fingerprint: "community-media-bucket-private",
+    });
+  }
+
+  const { data: serverFilesBucket, error: serverFilesBucketError } = await admin.storage.getBucket("aic-server-files");
+  const serverFilesMimeTypes = ["image/jpeg","image/png","image/webp","image/gif","application/pdf","text/plain"];
+  const serverFilesMimeTypesValid = Array.isArray(serverFilesBucket?.allowed_mime_types)
+    && serverFilesMimeTypes.every((mime) => serverFilesBucket.allowed_mime_types.includes(mime));
+  if (serverFilesBucketError || !serverFilesBucket || serverFilesBucket.public ||
+      Number(serverFilesBucket.file_size_limit) !== 8388608 || !serverFilesMimeTypesValid) {
+    add({
+      severity: "warning",
+      category: "storage",
+      title: "Sunucu eki deposu beklenen özel ayarda değil",
+      detail: "aic-server-files deposu bulunamadı, public durumda veya 8 MB sınırı doğrulanamadı.",
+      recommendation: "Sunucu eki deposunun private olduğunu, 8 MB dosya sınırını ve nesne RLS politikalarını kontrol et.",
+      fingerprint: "server-files-bucket-private",
     });
   }
 
@@ -388,7 +405,7 @@ Deno.serve(async (req: Request) => {
     return await runScan(admin, "hourly", ownerConfigured, anonKey || "");
   }
 
-  if (!["run_scan", "list_reports", "review_proposal", "settings_get", "settings_update"].includes(String(action))) {
+  if (!["run_scan", "list_reports", "mark_alerts_read", "review_proposal", "settings_get", "settings_update"].includes(String(action))) {
     return json({ error: "unsupported_action" }, 400);
   }
   if (!anonKey || !ownerConfigured) return json({ error: "owner_setup_required" }, 503);
@@ -435,6 +452,21 @@ Deno.serve(async (req: Request) => {
     if (runs.error || findings.error || proposals.error) return json({ error: "guardian_reports_read_failed" }, 500);
     if (alerts.error) return json({ error: "guardian_alerts_read_failed" }, 500);
     return json({ ok: true, runs: runs.data ?? [], findings: findings.data ?? [], proposals: proposals.data ?? [], alerts: alerts.data ?? [] });
+  }
+
+  if (action === "mark_alerts_read") {
+    const { data, error } = await admin.from("aic_owner_alerts")
+      .update({ read_at: new Date().toISOString() })
+      .eq("owner_id", ownerUserId).is("read_at", null)
+      .select("id");
+    if (error) return json({ error: "guardian_alerts_mark_read_failed" }, 500);
+    await admin.from("aic_audit_events").insert({
+      actor_id: ownerUserId,
+      event_type: "guardian.alerts.marked_read",
+      summary: "Owner marked Guardian alerts as read.",
+      metadata: { updated_count: data?.length ?? 0 },
+    });
+    return json({ ok: true, updated: data?.length ?? 0 });
   }
 
   const proposalId = typeof body.proposal_id === "string" ? body.proposal_id : "";

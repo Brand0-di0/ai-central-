@@ -1,41 +1,41 @@
 # AI Central — Pre-AIC Beta Readiness Report
 
-> **Current verified snapshot — 2026-12-23 (supersedes older dated notes below)**
-> - GitHub `main` now includes the Guardian v15 timestamp/reporting and scheduler corrections, plus README updates. The preceding frontend CI run passed; this latest documentation-only commit is awaiting its own workflow result.
-> - Supabase Edge Functions are active: `ai-gateway` v3, `ai-chat` v6, `beta-admin` v5, `system-guardian` v15.
-> - The hourly Guardian schedule is active through Supabase pg_cron + Vault. GitHub Actions is manual-only to avoid duplicate hourly scans.
-> - The latest live security scan reports no critical findings. Two warnings remain: leaked-password protection is disabled because Supabase Free cannot enable HaveIBeenPwned checks, and `pg_net` is in `public`. `pg_net` is non-relocatable in this project and is required by the Guardian schedule; do not move it blindly.
-> - A live SQL privilege audit confirmed that all ten RLS-enabled/no-policy founder, Guardian, provider-secret, and usage tables have no `PUBLIC`, `anon`, or `authenticated` table grants. Their no-policy findings are intentional service-managed/private tables, not client-accessible tables.
-> - The owner identity is configured. One Auth account exists, so owner-session confirmation, two-account end-to-end tests, and provider-generation tests remain outstanding.
-> - AIC's actual intelligence/personality/orchestration has not started. This remains the pre-AIC foundation stage.
+> **Current verified snapshot — 2026-12-30 (supersedes older dated notes below)**
+> - Production `main` remains at `e353497b730d9b2d0121a311baed3e7ccadf82a9`; the last successful GitHub Pages deployment and main-branch frontend check were on 2026-12-26.
+> - PR #16, `Beta completion: short videos, server attachments, Guardian alerts and AIC reliability`, remains draft/unmerged. Its candidate branch is 27 commits ahead of main. The latest candidate frontend/Deno check passed on 2026-12-30.
+> - Live Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, and `beta-admin` v7.
+> - The live database has 45 public tables and RLS is enabled on all 45. Guardian's latest run (2026-12-30 16:00 UTC) checked 39 required tables and 26 RLS tables; it completed with zero critical findings and one warning.
+> - The Guardian warning is the missing verified founder identity. The private setup row remains `awaiting_verified_owner`, and `public.aic_owner_identity` has no configured row. The first founder app sign-in and secure owner bootstrap remain outstanding; owner-only admin routes cannot be considered operational.
+> - Separately, the Supabase security advisor reports native leaked-password protection disabled. Supabase documents that feature as available on Pro and above; the frontend k-anonymity check is defense-in-depth, not a server-side substitute.
+> - The short-video feed, private server-channel attachments, Guardian mark-read action, and scheduled-worker claim hardening are on PR #16 only. The candidate server-attachment migration and updated `aic-automation-worker` / `system-guardian` functions are not live.
+> - No saved provider connection or real provider-backed generation has been verified. Two-account privacy and messaging tests are also outstanding.
+> - AIC's full intelligence, personality, orchestration, specialist runtime, and companion/avatar behavior remain out of scope until the beta foundation and owner-side verification gates are cleared.
 >
-> The historical notes below are retained as an audit trail; any earlier function versions, account counts, proposal counts, or founder-identity warnings are superseded by this snapshot.
->
-**Snapshot:** 2026-12-20  
+> The historical notes below are retained as an audit trail; current live status is defined by this snapshot and the [Closed-Beta Test Matrix](CLOSED-BETA-TEST-MATRIX.md).
+
+**Snapshot:** 2026-12-30 (current verified summary follows; dated audit notes below are historical)  
 **Scope:** Complete and verify the platform foundation up to the point immediately before AIC's actual intelligence/persona implementation. AIC's autonomous orchestration, personality, companion/avatar behavior, and specialist-agent runtime are deliberately out of scope for this stage.
 
 ## Executive result
 
-**The closed-beta web app is deployed, and its core backend foundation is substantially present. It is not yet ready to be described as a fully verified, multi-user beta.** The latest verified main commit `2e0178630e9207d954e29339ebf8eebc1b056ad1` passed the frontend workflow. The Pages deployment workflow also succeeded for this main commit.
+**The core web app and backend are deployed, but AI-Central is not ready for wider beta.** The latest live project inspection confirms active services and a successful scheduled Guardian run, but the canonical founder identity is not initialized. The owner-only admin functions consequently cannot authorize an owner. The first founder sign-in, cross-account privacy tests, and live provider-generation test remain unverified.
 
-Do not start AIC implementation until the founder setup and security blockers below are reviewed and the real multi-account flows have been tested.
+Do not invite a wider beta cohort, claim the platform is fully operational, or begin the AIC intelligence/persona phase until the current release gates are cleared.
 
 ## Verified deployment
 
-- GitHub default branch: `main`.
+- Production repository: `Brand0-di0/ai-central-`, default branch `main`.
 - GitHub Pages app: https://brand0-di0.github.io/ai-central-/
-- Latest AIC frontend workflow: success.
-- Latest Pages build/deployment workflow: success (`50618787018`, commit `9dee384a47fc5d0dd8cca0169a69420da4d03a02`).
-- Latest frontend checks: success (`50621709055`, Guardian deduplication commit `eb9eb07afa4fd7e96090eac18a1d4ae052acf6ec`).
-- Latest Pages build/deployment: success (`50621708092`, same commit).
-- Supabase project: `AI Central`, status `ACTIVE_HEALTHY`, region `eu-west-1`.
-- Supabase migration history: 29 migrations present.
-- Active Edge Functions: `ai-gateway`, `ai-chat`, `beta-admin`, and `system-guardian` (Guardian deployed at version 6 after proposal deduplication).
-- The hourly Guardian cron job is active at `0 * * * *`.
-- Private Storage buckets `aic-avatars` and `aic-dm-files` exist.
-- The deployed database contains beta access/entitlement, profile, post, feedback, project, friendship, direct-message, server/channel, AI conversation, provider-connection, and Guardian tables.
-- The deployed AI gateway contains adapters for OpenAI, Anthropic, Gemini, and OpenRouter, supports user-managed provider keys stored through Vault, and enforces a server-side rolling-hour usage reservation. This confirms deployed code, not a successful live provider request.
-- `ai-gateway` was deployed as version 2 on 2026-12-20 after the Gemini API-key transport fix merged to `main`. The live source was retrieved and verified to use `x-goog-api-key` for Gemini model-catalog and generation requests, with no Gemini `?key=` URL. The deployed function SHA is `c4ad210e321c9c2e631b145b65c432d77e4be973a42d766f080af1ff62722384`.
+- Production main commit: `e353497b730d9b2d0121a311baed3e7ccadf82a9`; last confirmed Pages deployment and main frontend checks passed on 2026-12-26.
+- Candidate PR: [#16](https://github.com/Brand0-di0/ai-central-/pull/16), draft/unmerged, 27 commits ahead of main. Candidate frontend and Edge Function type-check passed on 2026-12-30.
+- Supabase project: AI Central, region `eu-west-1`, active.
+- Active Edge Functions: `aic-core` v4, `ai-gateway` v7, `ai-chat` v6, `aic-automation-worker` v1, `system-guardian` v17, and `beta-admin` v7.
+- 45 public tables are present and all 45 have RLS enabled. This is schema evidence, not proof that every cross-account policy behaves correctly.
+- The latest Guardian scan (2026-12-30 16:00 UTC) checked 39 required tables and 26 RLS tables; status `warning`, 0 critical findings, 1 warning. The finding is `founder-owner-identity`.
+- Supabase's separate security-advisor warning reports native leaked-password protection disabled.
+- PR #16's short-video UI, private server-attachment migration, Guardian alert mark-read, and worker claim changes are not deployed. The new migration is absent from live migration history, and the live worker/Guardian versions remain v1/v17.
+- The deployed AI gateway contains OpenAI, Anthropic, Gemini, and OpenRouter adapters plus a secure user-managed credential path. This confirms implementation, not a successful live provider request.
+- The live database's founder setup record is `awaiting_verified_owner`; the canonical `public.aic_owner_identity` row is absent. See the founder checklist before any owner-only action.
 
 ## Current beta capabilities present in the code/database
 
@@ -55,62 +55,87 @@ These are implementation/deployment findings. They are not a substitute for auth
 
 ## Blocking items before inviting a wider beta cohort
 
-### 1. Founder identity is not initialized
+### 1. First founder account and secure owner bootstrap
 
-Live database checks found:
-- One Auth user account.
-- One currently active beta-access grant.
-- Zero rows in `public.aic_owner_identity`.
-- The latest Guardian scan reports that `AIC_OWNER_USER_ID` is missing or invalid.
+Live checks found:
 
-Until the correct founder Auth UUID is configured as the server-side Supabase Edge Function secret `AIC_OWNER_USER_ID`, the owner-only beta administration and Guardian report controls cannot be considered fully initialized. Do not send passwords, service-role keys, or provider keys in chat or commit them to Git.
+- `private.aic_founder_setup.setup_status = awaiting_verified_owner`.
+- No configured row exists in `public.aic_owner_identity`.
+- The live `beta-admin` v7 checks that locked owner row and returns `owner_identity_not_configured` while it is absent.
+- Owner-only operations in `system-guardian` are likewise unavailable until the canonical owner identity is initialized.
+- The first real founder sign-in/account flow has not been verified in the app.
 
-### 2. Resolved Supabase RLS finding
+Complete the first founder sign-in using the intended account, verify the email if requested, then use a reviewed one-time secure bootstrap. Do not guess which Auth user is the owner, create an `AIC_OWNER_USER_ID` secret, or edit the locked identity table manually. Do not share passwords, verification codes, session tokens, or UUIDs in chat.
 
-The live table `private.profile_name_change_events` now has RLS enabled through migration `20261220110246_enable_rls_profile_name_change_events`. Inspection confirmed that the table has no client-role grants, no RLS policies, and no user-facing trigger. It remains inaccessible to direct client roles; no broad client policy was added. The post-change database check confirms `relrowsecurity = true`.
+### 2. Auth security warning and plan limitation
 
-### 3. Remaining Supabase advisor findings
+- Supabase's security advisor reports native leaked-password protection disabled.
+- Supabase documentation states native leaked-password protection is available on Pro and above. The app-side Pwned Passwords k-anonymity check is defense-in-depth only; it does not replace server-side Auth enforcement.
+- Do not change billing or upgrade the project automatically. Record the limitation or obtain a separate owner decision.
 
-- Warning: leaked-password protection is disabled in Supabase Auth.
-- Warning: `pg_net` is installed in the `public` schema.
-- Informational: ten RLS-enabled tables have no client policies. Several are intentionally restricted to service-role/Edge Function access; verify each intended access path and keep them private.
-- The two application Storage buckets checked are private.
+### 3. Real multi-user testing is still missing
 
-### 4. Real multi-user testing is still missing
+The current project has not passed two independent authenticated browser sessions. The following remain blocked until independent tester sessions are available:
 
-The project currently has only one Auth user, so the following have not been verified with two independent accounts:
-- Friend request lifecycle and private DM access boundaries.
-- DM attachment upload/download authorization.
+- Friend request lifecycle and private DM authorization.
+- DM and server attachment read/write isolation.
 - Server membership, channel messaging, and realtime delivery.
-- Beta access grant/revoke behavior for an ordinary invited tester.
-- Profile visibility and private-viewer behavior across different accounts.
+- Beta access grant/revoke behavior for an ordinary tester.
+- Profile visibility and private-viewer behavior across accounts.
+- Short-video comments/likes/reposts across accounts after candidate deployment.
 
-No testers have been invited through the verified live account data, and no feedback or AI chat records currently exist.
+Do not use service-role SQL or impersonation as evidence of client isolation.
 
-### 5. Provider live test is still required
+### 4. Provider live test is still required
 
-The multi-provider gateway is deployed, but this inspection did not reveal provider secrets (secrets are intentionally not readable here) and no AI conversation records exist. Before calling AI Workspace operational, test a real request with an authorized provider credential and verify that:
-- The selected provider/model is accurately identified.
-- No credential reaches browser storage or GitHub.
-- Usage reservation and rate limits work.
-- Provider failures and unavailable credentials are shown honestly.
+No saved user-provider connection or successful live provider generation has been verified. Before calling AI Workspace operational, test one real request through the approved credential flow and verify the selected provider/model, private conversation history, quota enforcement, honest provider errors, and absence of secrets in browser storage/logs/GitHub. Follow provider eligibility and guardian-consent requirements. Consumer subscriptions must not be represented as API access unless the provider supports that exact flow.
 
-Consumer subscriptions must not be represented as API access unless the provider officially supports that exact flow. Follow provider account eligibility and guardian-consent requirements.
+### 5. Candidate rollout is not production-ready
+
+PR #16 remains draft/unmerged. Before rollout:
+
+- Review and apply `20261230120000_aic_server_message_attachments` to an isolated development project first.
+- Verify table RLS, storage bucket privacy, MIME/size limits, member isolation, and read-only announcement restrictions.
+- Deploy the branch versions of `aic-automation-worker` and `system-guardian` only after migration review.
+- Confirm deployed function versions and run founder plus two-account browser tests.
+- Merge/deploy the frontend only after schema and function dependencies are ready and production rollout is explicitly approved.
+
+### 6. Migration source-of-truth drift
+
+A fresh comparison of the live Supabase migration history against the candidate branch's `supabase/migrations` directory found:
+
+- 50 migration records in the live project and 43 versioned migration SQL files in the repository.
+- 9 applied migration names have no matching source file in the repository.
+- 8 same-named migration sources use a different version number than the live migration record.
+- The repository contains an orphaned `20261214000300_owner_private_allowlist.sql` file whose design does not match the current live implementation.
+- The candidate `20261230120000_aic_server_message_attachments.sql` is intentionally not applied yet.
+
+This is a release blocker for further schema rollout. Do not use a blind `supabase db push`, replay missing historical migrations, fabricate replacement SQL, or edit the migration-history table to silence the mismatch. Reconcile the actual live schema, historical migration source, and repository versioning in a separate reviewed process before applying the candidate attachment migration.
+
+### 7. Other unresolved release gates
+
+- Online presence and typing indicators still need end-to-end verification.
+- Full Design Studio and complete data import/export remain incomplete.
+- Public/server-channel attachment UI is not available on production main.
+- Marketplace checkout, refunds, seller payouts, and real-money transactions remain intentionally disabled.
+- No automatic production repair or external Guardian email/push/SMS delivery is implemented. Guardian remains report-only.
 
 ## Known incomplete or intentionally disabled areas
 
-- AIC's actual personality, orchestration/agent runtime, persistent companion behavior, and self-directed tool use: **not started in this stage**.
-- AIC mascot/character visual design and its movable companion interaction: design decisions still pending.
+- AIC's actual intelligence/personality/orchestration, specialist runtime, companion/avatar behavior, and autonomous tool execution: **not started in this stage**.
 - Per-task context consent and a complete scoped/revocable permission ledger.
-- Automated owner notifications and automated repair execution. Guardian is read-only; proposal review does not apply production changes.
-- Attachments in public posts and server chat.
-- Online presence and typing indicators.
-- Full Design Studio and data import/export.
-- Marketplace checkout, refunds, seller payouts, and real-money transactions.
+- Guardian external email/push/SMS delivery and automatic production repair; in-app owner alerts remain dependent on the verified owner bootstrap.
+- Short-video feed and private server-channel attachments are implemented on PR #16's candidate branch but are not deployed.
+- Online presence and typing indicators need end-to-end verification.
+- Full Design Studio and complete data import/export.
+- Marketplace checkout, refunds, seller payouts, and real-money transactions remain disabled.
 - Complete premium feature enforcement beyond the current temporary entitlement records.
 
+The AI Workspace must not generate fake model responses. Treat it as operational only after a real authorized provider request succeeds.
 
-## Latest Supabase permission and security audit (2026-12-20)
+## Historical audit trail — superseded by the 2026-12-30 snapshot
+
+### Latest Supabase permission and security audit (2026-12-20)
 
 - The connected Supabase integration has the required project, database read/write, Edge Function read/write, and environment read/write scopes. A read-only project check and a live SQL read both succeeded.
 - The beta-safe security migration `20261220112326_security_hardening_preserve_beta_access` was applied and verified. The four post/profile write policies still require `private.has_beta_access()`; the pending migration was corrected before execution because its earlier draft would have introduced permissive policies that omitted the beta gate.

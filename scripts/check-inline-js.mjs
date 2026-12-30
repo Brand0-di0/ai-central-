@@ -66,6 +66,8 @@ assert.match(html, /Add-Padding/, 'Breach screening must request padded response
 assert.match(html, /password.length < 8/, 'Beta signup must require at least eight characters.');
 assert.ok(html.includes('Parola büyük/küçük harf, rakam ve sembol içermeli'), 'Beta signup must enforce mixed character classes.');
 assert.match(html, /createBetaAccount/, 'Beta users must be able to create accounts before owner approval.');
+assert.ok(html.includes('emailRedirectTo: window.location.origin + window.location.pathname'), 'Signup confirmation must return to the current GitHub Pages app path, not the repository host root.');
+assert.ok(html.includes('detectSessionInUrl: true'), 'Supabase Auth must process the confirmation callback on the app landing page.');
 assert.match(html, /beta onayı gerekir/, 'New accounts must remain gated pending owner approval.');
 assert.match(html, /isEmail/, 'Owner beta admin must accept a tester email as the target.');
 assert.match(html, /friends:\s*'Arkadaşlar'/, 'Friend page must be registered.');
@@ -158,6 +160,18 @@ for (const table of ['aic_ai_usage_events', 'aic_user_provider_connections', 'ai
 assert.match(guardian, /appHtml\.includes\("<title>AI Central"/, 'Guardian must accept the current app title and its descriptive suffix.');
 
 
+
+assert.match(html, /document\.addEventListener\('DOMContentLoaded',init,\{once:true\}\)/, 'AIC controls must initialize after the orb markup is parsed.');
+assert.match(html, /function setupAicOrb\(\)/, 'AIC companion launcher must have an initialized interaction controller.');
+assert.match(html, /function renderAicOrbMenu\(\)/, 'AIC companion menu must render its configured quick actions.');
+assert.match(html, /data-aic-orb-action/, 'AIC quick actions must be wired through accessible menu buttons.');
+assert.match(html, /function saveAicOrbPosition\(wrap\)/, 'AIC companion position must be saved on drag.');
+assert.match(html, /function loadAicOrbPosition\(wrap\)/, 'AIC companion position must be restored on later visits.');
+assert.match(html, /btnSaveAicOrbSettings/, 'Users must be able to save custom AIC quick-action order.');
+assert.match(html, /aicOrbAction4/, 'AIC quick actions must support four configurable slots.');
+assert.match(html, /Escape/, 'AIC companion menu must close using the Escape key.');
+assert.match(html, /body\.beta-locked #aicOrbWrap/, 'AIC companion must remain hidden before beta access is granted.');
+
 console.log('AIC checks passed: inline JavaScript syntax, beta safeguards, social features, AI provider wiring, safe links, subscription catalog, and Plus gift controls.');
 
 const subscriptionMigration = readFileSync('supabase/migrations/20261224170000_aic_subscription_plan_catalog_and_gifts.sql', 'utf8');
@@ -183,3 +197,42 @@ assert.match(html, /Ronin · Seri yayın hesabı/, 'Creator publishing account m
 assert.match(betaAdmin, /update_plan_config/, 'Owner-only server must support plan configuration.');
 assert.match(betaAdmin, /sales_enabled = false/, 'Plan edits must never silently enable checkout.');
 assert.match(betaAdmin, /invalid_monthly_price/, 'Plan prices must be validated server-side.');
+
+
+assert.match(html, /reels:\s*'Kısa videolar'/, 'Short-video feed must be registered in the page router.');
+assert.match(html, /id="page-reels"/, 'A dedicated short-video page must exist.');
+assert.match(html, /async function loadShortVideoFeed\(/, 'Short-video feed must load its own video posts.');
+assert.match(html, /\.eq\('media_type','video'\)/, 'Short-video feed must query only video posts.');
+assert.match(html, /id="btnReloadShortVideos"/, 'Short-video feed must be refreshable.');
+assert.match(html, /data-repost=/, 'Video feed must preserve repost interactions.');
+assert.match(html, /aic_friendship_streaks/, 'Friend list must read the mutual friendship streak.');
+assert.match(html, /gün seri \(rekor/, 'Friend list must display the current and longest streak.');
+
+
+const automationWorker = readFileSync('supabase/functions/aic-automation-worker/index.ts', 'utf8');
+assert.match(automationWorker, /select\("id,user_id,name,description,steps,schedule_minutes,model_provider,model_id,next_run_at"\)/, 'Scheduled worker must read the due timestamp for compare-and-swap claims.');
+assert.match(automationWorker, /eq\("next_run_at",job\.next_run_at\)/, 'Scheduled worker must claim only the exact due schedule row it read.');
+assert.match(automationWorker, /eq\("next_run_at",leaseUntil\)/, 'Scheduled worker must only finalize the lease it successfully claimed.');
+assert.match(automationWorker, /already_claimed/, 'Concurrent duplicate workers must skip jobs claimed by another invocation.');
+
+const serverAttachmentMigration = readFileSync('supabase/migrations/20261230120000_aic_server_message_attachments.sql', 'utf8');
+assert.match(html, /id="serverMessageFile"/, 'Server chat must expose a file attachment input.');
+assert.match(html, /async function sendAicServerFile\(/, 'Server chat must upload private file attachments.');
+assert.match(html, /aic-server-files/, 'Server chat files must use a dedicated private storage bucket.');
+assert.match(html, /create_aic_server_attachment_message/, 'Server attachments must create a message and metadata through the guarded RPC.');
+assert.match(html, /aic_server_message_attachments/, 'Server chat must load message attachment metadata.');
+assert.match(serverAttachmentMigration, /alter table public\.aic_server_message_attachments enable row level security/, 'Server attachment metadata must have RLS enabled.');
+assert.match(serverAttachmentMigration, /Server members can read private files/, 'Only server members may read private server files.');
+assert.match(serverAttachmentMigration, /Members can attach files to their own messages/, 'Only members may attach files to their own server messages.');
+assert.match(serverAttachmentMigration, /p_size_bytes not between 1 and 8388608/, 'Server attachment size must be validated by the database.');
+
+assert.match(serverAttachmentMigration, /aic_server_message_attachments\.channel_id/, 'Attachment RLS must bind message metadata to its explicit channel.');
+assert.match(serverAttachmentMigration, /not c\.read_only or \(select private\.is_aic_server_manager/, 'Read-only announcement channels must reject member file uploads.');
+
+assert.match(guardian, /"aic_server_message_attachments"/, 'System Guardian must monitor the server attachment metadata table.');
+assert.match(guardian, /getBucket\("aic-server-files"\)/, 'System Guardian must verify that server attachment storage remains private.');
+
+assert.match(html, /id="btnMarkGuardianAlertsRead"/, 'Owner Guardian panel must allow marking alerts as read.');
+assert.match(html, /async function markGuardianAlertsRead\(/, 'Owner must be able to mark Guardian alerts as read.');
+assert.match(guardian, /action === "mark_alerts_read"/, 'System Guardian must expose the owner-authenticated mark-read action.');
+assert.match(guardian, /\.eq\("owner_id", ownerUserId\)\.is\("read_at", null\)/, 'Guardian mark-read must be scoped to the verified owner and unread alerts.');
