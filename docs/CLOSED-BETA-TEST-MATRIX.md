@@ -4,6 +4,15 @@
 
 ## Test environment and verified baseline
 
+- Current main: commit 46945460351b020ca690b84424973bbdabf117e5; AIC frontend checks run 52837588710 and GitHub Pages deployment run 52837587086 both succeeded on 2026-12-30 20:51 UTC.
+- Live Edge Functions: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, beta-admin v7.
+- Live database: 46 public tables, all with RLS enabled; 52 migration records versus 44 versioned repository SQL files.
+- One confirmed Auth account, one profile, one active beta grant, and one public owner-identity row currently exist. The separate private founder setup record still says awaiting_verified_owner and has no owner binding/configured timestamp. Therefore secure founder bootstrap remains NOT VERIFIED despite the public row; do not infer the bootstrap gate passed.
+- Latest Guardian run: 2026-12-31 05:00 UTC, completed, 0 critical findings, 0 warnings, 40 tables and 26 RLS tables checked.
+- Independent second-account tests and one real provider-backed AI request remain outstanding.
+
+Historical baseline notes below are retained for audit context; the current evidence above supersedes older counts and statuses.
+
 - App: https://brand0-di0.github.io/ai-central-/
 - Repository: https://github.com/Brand0-di0/ai-central-
 - Production branch: `main`, deployed merge commit `625b793db1ffecc529ff8ab8eb71a4975a164e8b` (2026-12-30).
