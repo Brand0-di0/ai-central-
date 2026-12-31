@@ -1,6 +1,13 @@
 # AI Central — Pre-AIC Beta Readiness Report
 
-> **Current verified snapshot — 2026-12-30 after rollout**
+> **Current verified snapshot — 2026-12-31**
+> - Current main is commit 46945460351b020ca690b84424973bbdabf117e5. The profile creation path no longer forces the founder profile to private visibility; this does not change an existing profile's saved visibility.
+> - AIC frontend checks (run 52837588710) and GitHub Pages deployment (run 52837587086) both completed successfully for this commit on 2026-12-30 20:51 UTC.
+> - Live Edge Functions remain active: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, and beta-admin v7.
+> - Supabase has 46 public tables, all with RLS enabled. Migration history is 52 live records versus 44 versioned repository SQL files; future schema changes remain blocked pending source-history reconciliation.
+> - The database now contains one Auth account, one profile, one active beta grant, and one row in public.aic_owner_identity matching the existing confirmed account. The separate private.aic_founder_setup row still reports awaiting_verified_owner, with no owner_user_id and no configured_at timestamp. This inconsistency means the secure founder bootstrap is NOT verified; do not treat the public identity row alone as proof that the reviewed bootstrap completed.
+> - The latest Guardian run at 2026-12-31 05:00 UTC completed with 0 critical findings and 0 warnings; it checked 40 required tables and 26 RLS tables.
+> - No independent two-account privacy test or real authorized provider-backed generation has been proven. Native Supabase leaked-password protection remains disabled on the current plan.
 > - PR #16 is merged into production `main` as `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
 > - Main frontend checks passed (run 422) and GitHub Pages deployment passed (run 251) for that merge commit.
 > - The dedicated short-video feed, private server-channel file attachments, Guardian alert mark-read action, scheduled-worker claim hardening, and fixed/customizable AIC orb are live on main.
