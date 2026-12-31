@@ -27,7 +27,7 @@
 
 ## Executive result
 
-**The core web app and backend are deployed, but AI-Central is not ready for wider beta.** The latest live project inspection confirms active services and a successful scheduled Guardian run, but the canonical founder identity is not initialized. The owner-only admin functions consequently cannot authorize an owner. The first founder sign-in, cross-account privacy tests, and live provider-generation test remain unverified.
+**The core web app and backend are deployed, but AI-Central is not ready for wider beta.** One confirmed Auth account, one profile, one active beta grant, and one public owner-identity row now exist. However, the separate private founder setup record remains `awaiting_verified_owner` with no owner binding or configured timestamp. The two records disagree, so the secure founder bootstrap and owner-only runtime behavior are not verified. Cross-account privacy tests and a live provider-generation test also remain unverified.
 
 Do not invite a wider beta cohort, claim the platform is fully operational, or begin the AIC intelligence/persona phase until the current release gates are cleared.
 
@@ -46,7 +46,7 @@ Do not invite a wider beta cohort, claim the platform is fully operational, or b
 - The `aic-server-files` bucket is private, capped at 8 MB, and uses an allowed MIME-type list. The attachment table is in the Supabase Realtime publication.
 - 46 public tables are present and RLS is enabled on all 46. This confirms schema posture, not all runtime cross-account boundaries.
 - The latest Guardian run before v18 deployment (2026-12-30 17:00 UTC) checked 39 required tables / 26 RLS tables and reported zero critical findings plus one founder-identity warning. The next scheduled run will include the new attachment table/bucket.
-- Founder identity is not initialized; see the first-account blocker below.
+- A public owner-identity row currently matches the only confirmed Auth account, but the private founder setup record remains `awaiting_verified_owner` with no owner binding/configured timestamp. Treat secure founder bootstrap as unverified until those records are reconciled through the reviewed flow.
 
 ## Current beta capabilities present in the code/database
 
@@ -68,12 +68,12 @@ These are implementation/deployment findings. They are not a substitute for auth
 
 ### 1. Intended founder account and secure owner bootstrap
 
-Live database checks show:
+Live database checks on 2026-12-31 show:
 
-- `private.aic_founder_setup.setup_status = awaiting_verified_owner`.
-- `public.aic_owner_identity` contains no configured owner row.
-- One email-confirmed Auth user exists and has previously signed in, but `public.profiles` has 0 rows and `public.beta_access` has 0 rows.
-- Deployed `beta-admin` v7 and `system-guardian` v18 require the canonical owner identity. Owner-only UI/actions cannot work until this is safely initialized.
+- `private.aic_founder_setup.setup_status = awaiting_verified_owner`, with `owner_user_id` and `configured_at` both null.
+- `public.aic_owner_identity` has one row matching the only confirmed Auth account. This public row exists, but it does not reconcile or prove completion of the separate private bootstrap record.
+- One email-confirmed Auth user exists and has previously signed in; one profile and one active beta grant also exist.
+- Deployed `beta-admin` v7 and `system-guardian` v18 are active. Owner-only runtime authorization still needs an authenticated founder-session test. Do not edit either owner table manually or infer that the secure bootstrap passed.
 
 The account is not automatically assumed to be the founder. Confirm the intended owner account and complete the reviewed one-time bootstrap. Do not bind an arbitrary Auth user, create an `AIC_OWNER_USER_ID` secret, or edit the locked owner table manually. Never share passwords, email codes, session tokens, or UUIDs.
 
