@@ -91,6 +91,8 @@ assert.match(html, /async function createAicServer\(/, 'Beta users must be able 
 assert.match(html, /async function createAicServerChannel\(/, 'Server managers must be able to create channels.');
 assert.match(html, /async function sendAicServerMessage\(/, 'Server members must be able to send channel messages.');
 assert.doesNotMatch(html, /data-soon="Sunucular"/, 'Servers must not remain a placeholder.');
+assert.match(html, /\.insert\(\{id: user\.id, username: uname, display_name: uname, visibility: 'public'\}\)/, 'New profiles must start with user-controlled public visibility.');
+assert.doesNotMatch(html, /if\s*\(isAicOwner\s*&&\s*data\.visibility\s*!==\s*'private'\)/, 'Founder profile visibility must not be silently forced to private.');
 assert.match(html, /id="pAvatarFile"/, 'Profile photo upload input must exist.');
 assert.match(html, /async function uploadProfileAvatar\(/, 'Profile photos must use the private storage upload flow.');
 assert.match(html, /aic-avatars/, 'Profile photos must use the private AIC avatar bucket.');
