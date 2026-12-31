@@ -22,7 +22,7 @@ Historical baseline notes below are retained for audit context; the current evid
 - PR #16 changes are **live on main and deployed**: short-video feed, private server-channel attachments, Guardian alert mark-read, worker claim hardening, and the repaired AIC orb. The migration is recorded live as `20261230171720_aic_server_message_attachments`.
 - Live schema inspection found 46 public tables and RLS enabled on all 46. The new server-attachment table is among them. The friendship daily-activity ledger has no direct anon/authenticated table privileges; its trigger-owned function remains able to update it. This is schema evidence only; it does not prove cross-user policies work correctly.
 - Latest live Guardian run before v18 deployment: **2026-12-30 17:00:00 UTC**, status `warning`, 39 required tables checked, 26 RLS tables checked, 0 critical findings, 1 warning. The warning is the unconfigured founder identity. The next scheduled run after v18 will also monitor the newly added server-attachment table/bucket. Separately, the Supabase security advisor reports Auth leaked-password protection as disabled.
-- Live founder setup state is `awaiting_verified_owner`; `public.aic_owner_identity` has no configured owner row. One confirmed Auth user exists and has previously signed in, but the live database still has 0 profile rows and 0 beta grants. Do not assume the existing account is the intended founder. Owner-only UI/actions remain blocked until the intended owner confirms the account and completes secure bootstrap.
+- Live founder setup state is still `awaiting_verified_owner`, with no owner binding/configured timestamp in the private setup record. Separately, one public owner-identity row currently matches the only confirmed Auth account; one profile and one active beta grant exist. These records are inconsistent, so secure founder bootstrap and owner-only runtime authorization remain unverified.
 - Independent tester accounts A and B are not yet available. Do not use service-role SQL or impersonation as evidence of client-side isolation.
 
 Record app version/commit, date, browser/device, test role, expected result, actual result, and pass/fail. Redact identifiers in public reports.
@@ -31,11 +31,11 @@ Record app version/commit, date, browser/device, test role, expected result, act
 
 | ID | Check | Expected result | Current status |
 |---|---|---|---|
-| G0.1 | Verified founder bootstrap | Intended owner signs in; approved secure flow binds the locked owner identity; client roles cannot read or change it | **BLOCKED** — private setup state is `awaiting_verified_owner`; public owner row absent |
-| G0.2 | Owner-only Edge Functions | `beta-admin` and `system-guardian` recognize only the canonical owner identity | **BLOCKED** — deployed versions are v7/v18, but live owner identity is not initialized |
+| G0.1 | Verified founder bootstrap | Intended owner signs in; approved secure flow binds the locked owner identity; client roles cannot read or change it | **BLOCKED** — private setup record is still `awaiting_verified_owner` with no binding/configured timestamp; a separate public owner row exists but does not prove the reviewed bootstrap completed |
+| G0.2 | Owner-only Edge Functions | `beta-admin` and `system-guardian` recognize only the canonical owner identity | **NOT VERIFIED** — active versions v7/v18 and a public owner row exist, but authenticated owner-session and non-owner denial tests are outstanding |
 | G0.3 | Auth leaked-password protection | Native Supabase leaked-password checking enabled, or plan limitation formally accepted with compensating controls | **WARNING** — disabled; current Supabase plan does not expose native feature |
 | G0.4 | Founder-only admin UI | Verified founder can open admin; ordinary admitted users cannot invoke owner actions | **NOT TESTED** — requires G0.1 and a real founder session |
-| G0.5 | Beta access grants | Owner and selected testers have intended active grants; no accidental admin grant | **NOT VERIFIED** — first live founder session and grant review pending |
+| G0.5 | Beta access grants | Owner and selected testers have intended active grants; no accidental admin grant | **PARTIAL** — one active grant exists for the only account; owner-session validation and tester grant review remain outstanding |
 | G0.6 | Guardian scheduled scan | Latest run and monitored scope are accurate; critical findings resolved | **PARTIAL** — 17:00 UTC run checked 39 required tables / 26 RLS tables; 0 critical, 1 founder-identity warning. v18 is deployed; next scheduled scan will check the extra attachment table/bucket. |
 | G0.7 | Candidate rollout readiness | PR checks pass; database migration, Edge Functions, and frontend match the deployed release | **PASS** — PR #16 merged; migration applied; Guardian v18, worker v2, frontend checks run 422 and Pages run 251 succeeded |
 | G0.8 | Migration source-of-truth parity | Applied migration history and versioned SQL source files are reconciled before future schema changes | **BLOCKED for future migrations** — 52 live records vs 44 versioned files; 9 source names missing, 9 version mismatches, 1 orphaned legacy file. The additive attachment migration itself is already applied. |
@@ -47,7 +47,7 @@ Run only after the intended owner has confirmed the correct account. Do not shar
 | ID | Action | Expected result | Current status |
 |---|---|---|---|
 | A1.1 | Open app signed out | Closed-beta sign-in/landing view; no protected data exposed | NOT TESTED in live browser |
-| A1.2 | Complete the first real sign-in/account flow | Email confirmation and redirect behave as configured; no 404 or dead-end; session is recognized | **BLOCKED** — owner has not completed app sign-in |
+| A1.2 | Complete the first real sign-in/account flow | Email confirmation and redirect behave as configured; no 404 or dead-end; session is recognized | **PARTIAL** — email-confirmed account, previous successful sign-in, profile, and active beta grant are present; full live browser redirect/back-flow test is still not recorded |
 | A1.3 | Sign in as an admitted tester | App loads only after server-backed beta access check | NOT TESTED |
 | A1.4 | Sign in as an account without active beta access | Protected app remains inaccessible | NOT TESTED |
 | A1.5 | Sign out, then use browser Back | Protected data is not revealed from a stale authenticated view | NOT TESTED |
