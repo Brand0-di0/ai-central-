@@ -4,7 +4,21 @@
 
 AI Central is a mobile-first web application in a closed-beta stage. It currently provides account access, profiles, a community feed, beta administration, project listings, friend requests, and private one-to-one messaging.
 
-## Current deployment snapshot — 2026-12-30
+## Current deployment snapshot — 2026-12-31
+
+This status was rechecked against the live main branch, GitHub Actions, and linked Supabase project on 2026-12-31.
+
+- Current main is commit 46945460351b020ca690b84424973bbdabf117e5 (profile creation no longer forces founder profiles to private visibility).
+- GitHub Actions passed for this commit: [AIC frontend checks](https://github.com/Brand0-di0/ai-central-/actions/runs/52837588710) and [GitHub Pages deployment](https://github.com/Brand0-di0/ai-central-/actions/runs/52837587086), both completed successfully on 2026-12-30 20:51 UTC.
+- Live Edge Functions remain active: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, and beta-admin v7.
+- Live Supabase has 46 public tables with RLS enabled on all 46. Migration history remains at 52 records versus 44 versioned repository SQL files; do not run blind migration replay or db push.
+- The current database has one confirmed Auth account, one profile, one active beta grant, and one public owner-identity row matching that account. However, the private founder setup record still says awaiting_verified_owner with no owner binding/configured timestamp. The canonical identity and private bootstrap record therefore disagree; secure founder bootstrap is NOT verified and must not be inferred from the public row alone.
+- The latest Guardian run (2026-12-31 05:00 UTC) completed with 0 critical findings, 0 warnings, and checked 40 required tables / 26 RLS tables.
+- Independent two-account privacy tests and one real authorized provider-backed AI request remain outstanding. Supabase native leaked-password protection remains disabled on the current plan. Payments remain disabled.
+
+See docs/AIC-CORE.md, docs/BETA-PRE-AIC-READINESS.md, and docs/CLOSED-BETA-TEST-MATRIX.md for the remaining release gates.
+
+## Archived deployment notes — 2026-12-30
 
 This status was checked against the live GitHub repository and linked Supabase project after the 2026-12-30 rollout.
 
