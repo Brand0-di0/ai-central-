@@ -4,12 +4,13 @@
 
 ## Test environment and verified baseline
 
-- Current main: commit 46945460351b020ca690b84424973bbdabf117e5; AIC frontend checks run 52837588710 and GitHub Pages deployment run 52837587086 both succeeded on 2026-12-30 20:51 UTC.
-- Live Edge Functions: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, beta-admin v7.
-- Live database: 46 public tables, all with RLS enabled; 52 migration records versus 44 versioned repository SQL files.
-- One confirmed Auth account, one profile, one active beta grant, and one public owner-identity row currently exist. The separate private founder setup record still says awaiting_verified_owner and has no owner binding/configured timestamp. Therefore secure founder bootstrap remains NOT VERIFIED despite the public row; do not infer the bootstrap gate passed.
-- Latest Guardian run: 2026-12-31 05:00 UTC, completed, 0 critical findings, 0 warnings, 40 tables and 26 RLS tables checked.
-- Independent second-account tests and one real provider-backed AI request remain outstanding.
+- Current main: [70c90df5e60584b4d07b51d5cacf3baa485885f2](https://github.com/Brand0-di0/ai-central-/commit/70c90df5e60584b4d07b51d5cacf3baa485885f2).
+- [AIC frontend checks](https://github.com/Brand0-di0/ai-central-/actions/runs/52908304298) and [Pages deployment](https://github.com/Brand0-di0/ai-central-/actions/runs/52908302903) succeeded for that commit on 2026-12-31 05:25 UTC. Direct live-page HTTP/browser verification was not available in this run.
+- Live Edge Functions: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, beta-admin v7; all six are ACTIVE.
+- Live database: 46 public tables, RLS enabled on all 46; 52 migration records versus 44 versioned repository SQL files.
+- Current counts: 1 Auth account, 1 profile, 1 active beta grant, 0 saved provider connections, and 1 public owner-identity row. The private founder setup record remains awaiting_verified_owner with no owner binding/configured timestamp. Since beta-admin v7 reads the public owner-identity row directly, the public identity and private bootstrap records represent an authorization/bootstrap inconsistency. Founder bootstrap is NOT VERIFIED; do not infer that the reviewed secure flow passed.
+- Latest Guardian run: 2027-01-01 05:00 UTC, completed, 0 critical findings, 0 warnings, 40 tables and 26 RLS tables checked.
+- Independent second-account tests and one real authorized provider-backed AI request remain outstanding.
 
 Historical baseline notes below are retained for audit context; the current evidence above supersedes older counts and statuses.
 
