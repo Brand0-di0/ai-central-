@@ -1,13 +1,13 @@
 # AI Central — Pre-AIC Beta Readiness Report
 
-> **Current verified snapshot — 2026-12-31**
-> - Current main is commit 46945460351b020ca690b84424973bbdabf117e5. The profile creation path no longer forces the founder profile to private visibility; this does not change an existing profile's saved visibility.
-> - AIC frontend checks (run 52837588710) and GitHub Pages deployment (run 52837587086) both completed successfully for this commit on 2026-12-30 20:51 UTC.
-> - Live Edge Functions remain active: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, and beta-admin v7.
-> - Supabase has 46 public tables, all with RLS enabled. Migration history is 52 live records versus 44 versioned repository SQL files; future schema changes remain blocked pending source-history reconciliation.
-> - The database now contains one Auth account, one profile, one active beta grant, and one row in public.aic_owner_identity matching the existing confirmed account. The separate private.aic_founder_setup row still reports awaiting_verified_owner, with no owner_user_id and no configured_at timestamp. This inconsistency means the secure founder bootstrap is NOT verified; do not treat the public identity row alone as proof that the reviewed bootstrap completed.
-> - The latest Guardian run at 2026-12-31 05:00 UTC completed with 0 critical findings and 0 warnings; it checked 40 required tables and 26 RLS tables.
-> - No independent two-account privacy test or real authorized provider-backed generation has been proven. Native Supabase leaked-password protection remains disabled on the current plan.
+> **Current verified snapshot — 2027-01-01**
+> - Current main is commit [70c90df5e60584b4d07b51d5cacf3baa485885f2](https://github.com/Brand0-di0/ai-central-/commit/70c90df5e60584b4d07b51d5cacf3baa485885f2).
+> - [AIC frontend checks](https://github.com/Brand0-di0/ai-central-/actions/runs/52908304298) and [GitHub Pages deployment](https://github.com/Brand0-di0/ai-central-/actions/runs/52908302903) both succeeded for that exact commit on 2026-12-31 05:25 UTC. A direct live-page HTTP/browser probe was unavailable in this run; deployment workflow success is not a substitute for that smoke test.
+> - All six deployed Edge Functions are ACTIVE: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, and beta-admin v7.
+> - Supabase has 46 public tables with RLS enabled on all 46. The live migration ledger has 52 records versus 44 versioned repository SQL files. Future schema changes remain blocked pending source-history reconciliation.
+> - Current database counts: 1 Auth account, 1 profile, 1 active beta grant, 0 saved provider connections, and 1 public owner-identity row. The separate private.aic_founder_setup record remains awaiting_verified_owner, with null owner_user_id and configured_at. beta-admin v7 reads the public owner-identity row for its owner check, so this is an authorization/bootstrap inconsistency requiring the reviewed founder flow; do not edit the locked owner table or mark bootstrap verified from the public row alone.
+> - Latest Guardian run completed at 2027-01-01 05:00 UTC with 0 critical findings, 0 warnings, 40 required tables, and 26 RLS tables checked.
+> - Independent two-account privacy tests and one real authorized provider-backed generation remain unproven. Native Supabase leaked-password protection remains disabled on the current plan.
 > - PR #16 is merged into production `main` as `625b793db1ffecc529ff8ab8eb71a4975a164e8b`.
 > - Main frontend checks passed (run 422) and GitHub Pages deployment passed (run 251) for that merge commit.
 > - The dedicated short-video feed, private server-channel file attachments, Guardian alert mark-read action, scheduled-worker claim hardening, and fixed/customizable AIC orb are live on main.
