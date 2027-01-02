@@ -4,13 +4,14 @@
 
 ## Test environment and verified baseline
 
-- Current main: [70c90df5e60584b4d07b51d5cacf3baa485885f2](https://github.com/Brand0-di0/ai-central-/commit/70c90df5e60584b4d07b51d5cacf3baa485885f2).
-- [AIC frontend checks](https://github.com/Brand0-di0/ai-central-/actions/runs/52908304298) and [Pages deployment](https://github.com/Brand0-di0/ai-central-/actions/runs/52908302903) succeeded for that commit on 2026-12-31 05:25 UTC. Direct live-page HTTP/browser verification was not available in this run.
-- Live Edge Functions: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, beta-admin v7; all six are ACTIVE.
-- Live database: 46 public tables, RLS enabled on all 46; 52 migration records versus 44 versioned repository SQL files.
-- Current counts: 1 Auth account, 1 profile, 1 active beta grant, 0 saved provider connections, and 1 public owner-identity row. The private founder setup record remains awaiting_verified_owner with no owner binding/configured timestamp. Since beta-admin v7 reads the public owner-identity row directly, the public identity and private bootstrap records represent an authorization/bootstrap inconsistency. Founder bootstrap is NOT VERIFIED; do not infer that the reviewed secure flow passed.
-- Latest Guardian run: 2027-01-01 05:00 UTC, completed, 0 critical findings, 0 warnings, 40 tables and 26 RLS tables checked.
-- Independent second-account tests and one real authorized provider-backed AI request remain outstanding.
+- Current main: [55a4035e7cdf0faaae3d21c4ac24797e7ff32a15](https://github.com/Brand0-di0/ai-central-/commit/55a4035e7cdf0faaae3d21c4ac24797e7ff32a15).
+- [AIC frontend checks](https://github.com/Brand0-di0/ai-central-/actions/runs/53092755614) and [GitHub Pages deployment](https://github.com/Brand0-di0/ai-central-/actions/runs/53092754791) both completed successfully for this exact commit on 2027-01-01 05:10 UTC. The public Pages URL could not be independently opened by the available web probe; workflow success is not represented as a browser smoke test.
+- All six deployed Edge Functions are ACTIVE: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, and beta-admin v7.
+- Live database inspection: 46 public tables, RLS enabled on all 46; 52 migration records versus 44 versioned repository SQL files. Do not run blind migration replay or db push.
+- Current counts: 1 Auth account, 1 profile, 1 active beta grant, 0 saved provider connections, and 1 public owner-identity row. The private founder setup record remains `awaiting_verified_owner`, with no owner binding or configured timestamp. The public owner row and private bootstrap record remain inconsistent; founder bootstrap is NOT VERIFIED.
+- The latest Guardian result recorded in the existing evidence remains the 2027-01-01 05:00 UTC run: 0 critical findings, 0 warnings, 40 required tables and 26 RLS tables checked. No newer Guardian result was independently established in this run.
+- Supabase security issues check completed and still reports native leaked-password protection disabled (warning; current plan limitation documented in the founder checklist).
+- Independent two-account privacy tests and one real authorized provider-backed AI request remain outstanding. Do not mark the beta ready based on CI or deployment alone.
 
 Historical baseline notes below are retained for audit context; the current evidence above supersedes older counts and statuses.
 
