@@ -1,7 +1,7 @@
 # AI Central — Pre-AIC Beta Readiness Report
 
 > **Current verified snapshot — 2027-01-02**
-> - Current main: [55a4035e7cdf0faaae3d21c4ac24797e7ff32a15](https://github.com/Brand0-di0/ai-central-/commit/55a4035e7cdf0faaae3d21c4ac24797e7ff32a15).
+> - Verified application baseline: [55a4035e7cdf0faaae3d21c4ac24797e7ff32a15](https://github.com/Brand0-di0/ai-central-/commit/55a4035e7cdf0faaae3d21c4ac24797e7ff32a15); later commits in this snapshot only refresh documentation and do not change application code.
 > - [AIC frontend checks](https://github.com/Brand0-di0/ai-central-/actions/runs/53092755614) and [GitHub Pages deployment](https://github.com/Brand0-di0/ai-central-/actions/runs/53092754791) both completed successfully for this exact commit on 2027-01-01 05:10 UTC. The public Pages URL could not be independently opened by the available web probe; workflow success is not represented as a browser smoke test.
 > - All six deployed Edge Functions are ACTIVE: aic-core v4, ai-gateway v7, ai-chat v6, aic-automation-worker v2, system-guardian v18, and beta-admin v7.
 > - Live database inspection: 46 public tables, RLS enabled on all 46; 52 migration records versus 44 versioned repository SQL files. Do not run blind migration replay or db push.
